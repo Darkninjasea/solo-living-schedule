@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./backend-h76YNW0c.js","./backend-B242IyK6.js"])))=>i.map(i=>d[i]);
+import{R as e}from"./query-client-CX9bTCzA.js";async function t(t,n,r=`text/csv`){{let{waitForClaude:r}=await e(async()=>{let{waitForClaude:e}=await import(`./backend-h76YNW0c.js`);return{waitForClaude:e}},__vite__mapDeps([0,1]),import.meta.url),i=await(await r(3e3))?.use(`downloads`);if(!i)throw Error(`Downloads aren't available in this view.`);await i.save({filename:t,data:n});return}}export{t};

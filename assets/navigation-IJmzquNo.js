@@ -1,0 +1,1 @@
+function e(e){let t=e?.from;return typeof t!=`string`||!t.startsWith(`/`)||t.startsWith(`//`)||t===`/login`||t===`/setup`?`/`:t}export{e as t};

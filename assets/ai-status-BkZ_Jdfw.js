@@ -1,0 +1,1 @@
+import{a as e}from"./misc-DRDWjJW5.js";import{n as t,r as n}from"./query-client-CX9bTCzA.js";function r(){return e({queryKey:t.aiStatus,queryFn:async()=>(await n.status()).status,staleTime:6e4})}var i=e=>!!(e?.available&&e.enabled);export{r as n,i as t};

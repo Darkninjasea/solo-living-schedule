@@ -1,0 +1,1 @@
+import{r as e}from"./useAuth-B6uybB0h.js";var t={role:`OWNER`,workspaceId:``,ownerId:``,ownerName:``,partner:null,permissions:[]};function n(){let n=e(),r=n.data?.access??t,i=r.role===`PARTNER`;return{access:r,isPartner:i,isOwner:!i,userId:n.data?.user.id??``,can:e=>!i||r.permissions.includes(e),ownerName:r.ownerName,shared:i||r.partner!==null}}export{n as t};

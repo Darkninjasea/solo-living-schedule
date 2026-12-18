@@ -1,0 +1,14 @@
+# Extra settings for a server with about 1 GB of memory (Google Cloud e2-micro,
+# Oracle VM.Standard.E2.1.Micro). Add swap first; see docs/DEPLOYMENT.md.
+#   docker compose -f docker-compose.prod.yml -f docker-compose.small.yml up -d --build
+services:
+  mysql:
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=128M
+      - --max-connections=40
+  app:
+    environment:
+      NODE_OPTIONS: --max-old-space-size=256

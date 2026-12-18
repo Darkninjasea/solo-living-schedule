@@ -1,0 +1,17 @@
+node_modules
+**/node_modules
+.env
+.env.*
+!.env.example
+.git
+apps/web/dist
+apps/web/dist-claude*
+apps/desktop/dist
+apps/desktop/release
+server/dist
+server/src/generated
+backups
+test-results
+playwright-report
+coverage
+*.log

@@ -1,0 +1,71 @@
+# Performance
+
+Measured on 16 December 2026 (session 10) in the development sandbox: 2 × Intel Xeon at
+2.30 GHz, Node 22.23.5, MySQL 8 on the same machine. These are numbers from one machine with
+generated test data, not from real use; a real server will differ.
+
+## How it was measured
+
+```bash
+npx tsx tests/perf/measure.ts          # KEEP_DATA=1 keeps the generated data afterwards
+```
+
+The script creates a separate owner with a year of data: 1,800 transactions, 600 tasks,
+162 schedules (12 of them daily) and 365 sleep logs. It then calls each endpoint through the
+full app (sessions, CSRF, validation, permission checks) 40 times after a warm-up, and reports
+the median (p50) and the 95th percentile (p95) in milliseconds.
+
+## Results
+
+| Endpoint             | Before p50 | Before p95 | After p50 | After p95 |
+| -------------------- | ---------: | ---------: | --------: | --------: |
+| Dashboard            |      233.5 |      301.3 |     134.0 |     187.3 |
+| Schedule, month view |       59.3 |       85.7 |      25.4 |      40.5 |
+| Tasks list           |       24.7 |            |      26.9 |           |
+| Transactions list    |       12.8 |            |      13.1 |           |
+| Finance summary      |        6.3 |            |       9.9 |           |
+| Weekly report        |      125.6 |            |      97.8 |           |
+| Monthly report       |      165.2 |            |     121.2 |           |
+| Notifications        |        7.8 |            |       6.8 |           |
+| Command Center       |      211.0 |      233.4 |      39.8 |      50.4 |
+
+For the other endpoints only the median was recorded; they were already fast and changed
+little.
+
+Other measurements:
+
+- A full encrypted backup of that data: 103 KB, made in 445 ms.
+- Dashboard widgets after the change: suggestions 113 ms, weekly productivity 60 ms, task
+  progress 40 ms.
+- The production server used about 220 MB of memory after start-up and a few requests.
+
+## What changed
+
+1. **Repeating schedules start near the requested range.** Expanding a daily schedule for one
+   week used to step through every day since the schedule began, a year of days for a year-old
+   schedule. `expandOccurrences` in `packages/shared/src/recurrence.ts` now skips to a few days
+   before the range (allowing for events that run past midnight) before converting times.
+   This is what helped the Dashboard, the Schedule and the reports.
+2. **The Command Center expands schedules once.** It needed occurrences for the schedule block,
+   the reminders and the consistency score, and expanded them three times. It now expands one
+   range (six days back to two days ahead) and shares the result.
+3. **Responses are compressed.** The server gzips responses (not the live-update stream), so
+   the main script goes from 486 KB to about 151 KB over the network.
+4. **Faster repeat visits.** The service worker keeps the app's files, so a second visit loads
+   them from the device, and the last data you saw is shown at once while fresh data loads.
+
+## Web bundle
+
+| Part        |   Size | Gzipped |
+| ----------- | -----: | ------: |
+| Main script | 486 KB |  152 KB |
+| Styles      |  79 KB | 13.7 KB |
+
+Pages load as separate chunks on demand. Most of the main script is React, React DOM and the
+router. The `dist` folder is 7.1 MB in total because it includes source maps, which are not
+downloaded by browsers unless developer tools are open.
+
+## Not done
+
+- No load test with many users at once: this is a one- or two-person app.
+- The in-memory rate limiter and the live-update hub assume one server process.

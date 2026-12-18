@@ -1,0 +1,285 @@
+import { useEffect, useState } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Download, Plus, Search } from 'lucide-react';
+import { monthRange, todayLocal, type TransactionDTO, type TransactionType } from '@sls/shared';
+import {
+  Badge,
+  Button,
+  Dialog,
+  Input,
+  SegmentedControl,
+  Select,
+  Skeleton,
+  cn,
+  toast,
+} from '@sls/ui';
+import {
+  CategoryBars,
+  DailyBars,
+  MonthPicker,
+  PageHeader,
+  Stat,
+  TransactionDialog,
+  currentMonth,
+  dayLabel,
+  peso,
+  refreshFinance,
+  useFinanceOptions,
+} from '../features/finance/finance-ui';
+import { errorMessage } from '../services/api';
+import { financeApi } from '../services/endpoints';
+import { queryKeys } from '../services/query-client';
+import { saveTextFile } from '../services/save-file';
+import { useAccess } from '../hooks/useAccess';
+
+const PAGE_SIZE = 50;
+type TypeFilter = 'ALL' | TransactionType;
+
+export function FinancePage() {
+  const qc = useQueryClient();
+  const { isPartner, ownerName } = useAccess();
+  const options = useFinanceOptions();
+  const [month, setMonth] = useState(currentMonth);
+  const [type, setType] = useState<TypeFilter>('ALL');
+  const [category, setCategory] = useState('');
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [pages, setPages] = useState(1);
+  const [dialog, setDialog] = useState<{ tx: TransactionDTO | null; type: TransactionType } | null>(
+    null,
+  );
+  const { start, end } = monthRange(month);
+
+  useEffect(() => {
+    document.title = 'Finance · SOLO LIVING SCHEDULE';
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(search.trim()), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const filters = {
+    from: start,
+    to: end,
+    type: type === 'ALL' ? undefined : type,
+    category: category || undefined,
+    q: query || undefined,
+    page: 1,
+    pageSize: PAGE_SIZE * pages,
+  };
+  const summary = useQuery({
+    queryKey: queryKeys.financeSummary(month),
+    queryFn: () => financeApi.summary(month),
+  });
+  const list = useQuery({
+    queryKey: queryKeys.transactions(filters),
+    queryFn: () => financeApi.transactions(filters),
+    placeholderData: keepPreviousData,
+  });
+
+  const exportCsv = async () => {
+    try {
+      const csv = await financeApi.exportCsv(start, end);
+      await saveTextFile(`transactions-${month}.csv`, csv);
+    } catch (err) {
+      toast.error("The CSV wasn't saved", {
+        description: err instanceof Error ? errorMessage(err, err.message) : undefined,
+      });
+    }
+  };
+
+  const categoryOptions =
+    type === 'INCOME'
+      ? options.data?.incomeCategories
+      : type === 'EXPENSE'
+        ? options.data?.expenseCategories
+        : [...(options.data?.expenseCategories ?? []), ...(options.data?.incomeCategories ?? [])];
+  const totals = summary.data?.totals;
+  const net = totals ? Number(totals.net) : 0;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Finance"
+        subtitle={
+          isPartner
+            ? `${ownerName}’s income and expenses, in pesos.`
+            : 'Income and expenses, in pesos.'
+        }
+        actions={
+          <>
+            <Button variant="outline" onClick={exportCsv}>
+              <Download aria-hidden />
+              Export CSV
+            </Button>
+            <Button variant="secondary" onClick={() => setDialog({ tx: null, type: 'INCOME' })}>
+              <Plus aria-hidden />
+              Add income
+            </Button>
+            <Button onClick={() => setDialog({ tx: null, type: 'EXPENSE' })}>
+              <Plus aria-hidden />
+              Add expense
+            </Button>
+          </>
+        }
+      />
+
+      <MonthPicker
+        month={month}
+        onChange={(m) => {
+          setMonth(m);
+          setPages(1);
+        }}
+      />
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        {totals ? (
+          <>
+            <Stat label="Income" value={peso(totals.income)} />
+            <Stat label="Expenses" value={peso(totals.expenses)} />
+            <Stat
+              label="Net"
+              value={peso(totals.net, { signed: true })}
+              tone={net < 0 ? 'bad' : undefined}
+            />
+          </>
+        ) : (
+          [0, 1, 2].map((i) => <Skeleton key={i} className="h-24" />)
+        )}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section aria-labelledby="by-category" className="glass rounded-panel p-5">
+          <h2 id="by-category" className="mb-4 font-display text-base font-semibold">
+            Spending by category
+          </h2>
+          {summary.data ? (
+            <CategoryBars items={summary.data.byCategory} />
+          ) : (
+            <Skeleton className="h-32" />
+          )}
+        </section>
+        <section aria-labelledby="by-day" className="glass rounded-panel p-5">
+          <h2 id="by-day" className="mb-4 font-display text-base font-semibold">
+            Spending by day
+          </h2>
+          {summary.data ? (
+            <DailyBars days={summary.data.byDay} today={todayLocal()} />
+          ) : (
+            <Skeleton className="h-32" />
+          )}
+        </section>
+      </div>
+
+      <section aria-labelledby="entries" className="flex flex-col gap-3">
+        <h2 id="entries" className="font-display text-lg font-semibold">
+          Entries
+        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <SegmentedControl
+            label="Show"
+            value={type}
+            onValueChange={(v) => {
+              setType(v);
+              setCategory('');
+            }}
+            options={[
+              { value: 'ALL', label: 'All' },
+              { value: 'EXPENSE', label: 'Expenses' },
+              { value: 'INCOME', label: 'Income' },
+            ]}
+          />
+          <Select
+            aria-label="Category"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-44"
+          >
+            <option value="">All categories</option>
+            {categoryOptions?.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+          <div className="relative min-w-48 flex-1">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              aria-label="Search descriptions"
+              placeholder="Search"
+              className="pl-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {list.isError && <p className="text-sm text-destructive">{errorMessage(list.error)}</p>}
+        {list.isPending && <Skeleton className="h-40" />}
+        {list.data && list.data.items.length === 0 && (
+          <div className="glass rounded-panel p-6 text-sm text-muted-foreground">
+            {query || category || type !== 'ALL'
+              ? 'Nothing matches these filters.'
+              : 'Nothing recorded this month yet. Add your first expense or income.'}
+          </div>
+        )}
+        {list.data && list.data.items.length > 0 && (
+          <ul className="glass divide-y divide-border/70 rounded-panel" aria-label="Entries">
+            {list.data.items.map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => setDialog({ tx: t, type: t.type })}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-card/40 focus-visible:outline-2 focus-visible:outline-primary"
+                >
+                  <span className="w-14 shrink-0 text-sm text-muted-foreground tabular">
+                    {dayLabel(t.date)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 font-medium">
+                      <span className="truncate">{t.description}</span>
+                      {t.bill && <Badge variant="outline">Bill</Badge>}
+                    </span>
+                    <span className="block truncate text-sm text-muted-foreground">
+                      {t.categoryName}
+                      {t.paymentMethod ? `, ${t.paymentMethod.name}` : ''}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      'shrink-0 font-medium tabular',
+                      t.type === 'INCOME' && 'text-success',
+                    )}
+                  >
+                    {t.type === 'INCOME' ? '+' : '−'}
+                    {peso(t.amount)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {list.data && list.data.total > list.data.items.length && (
+          <Button variant="outline" className="self-start" onClick={() => setPages((p) => p + 1)}>
+            Show more ({list.data.total - list.data.items.length} left)
+          </Button>
+        )}
+      </section>
+
+      <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
+        {dialog && (
+          <TransactionDialog
+            key={dialog.tx?.id ?? `new-${dialog.type}`}
+            transaction={dialog.tx}
+            defaultType={dialog.type}
+            onClose={() => setDialog(null)}
+            onSaved={() => refreshFinance(qc)}
+          />
+        )}
+      </Dialog>
+    </div>
+  );
+}

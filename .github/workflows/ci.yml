@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-root-password"
+          --health-interval=5s --health-timeout=3s --health-retries=20
+
+    env:
+      DATABASE_URL: mysql://root:ci-root-password@127.0.0.1:3306/solo_living_schedule
+      TEST_DATABASE_URL: mysql://root:ci-root-password@127.0.0.1:3306/solo_living_schedule_test
+      SESSION_SECRET: ci-only-session-secret-value-0123456789abcdef
+      CI: true
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npx prettier --check "**/*.{ts,tsx,json,css}"
+      - run: npm run test:unit
+      - run: npm run test:integration
+      - name: Verify migrations match the Prisma schema
+        run: |
+          mysql -h 127.0.0.1 -uroot -pci-root-password -e "CREATE DATABASE solo_living_schedule"
+          npm run db:deploy
+          npm run db:check   # exits non-zero if the migrated database differs from schema.prisma
+      - run: npx playwright install --with-deps chromium
+      # The desktop (Electron) tests need a display: xvfb provides one.
+      - run: xvfb-run -a npm run test:e2e
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report

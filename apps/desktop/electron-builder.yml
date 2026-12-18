@@ -1,0 +1,48 @@
+# Windows installer for SOLO LIVING SCHEDULE.
+#   npm run dist:win -w @sls/desktop      (on Windows: the .exe gets its icon and version info)
+# Building on Linux or macOS needs Wine to edit the .exe; without it, see docs/DESKTOP.md.
+appId: com.sololivingschedule.desktop
+productName: SOLO LIVING SCHEDULE
+executableName: SoloLivingSchedule
+copyright: Copyright © 2026 SOLO LIVING SCHEDULE
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - renderer/**
+  - package.json
+  - '!**/*.map'
+asar: true
+# Electron's own switches, fixed into the .exe: it can't be run as plain Node.js, ignores
+# NODE_OPTIONS and --inspect, loads the app only from its checked app.asar, and encrypts cookies.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  enableCookieEncryption: true
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  artifactName: SOLO-LIVING-SCHEDULE-${version}-win-${arch}.${ext}
+nsis:
+  artifactName: SOLO-LIVING-SCHEDULE-Setup-${version}.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: SOLO LIVING SCHEDULE
+  uninstallDisplayName: SOLO LIVING SCHEDULE
+  # Uninstalling keeps the settings file and the sign-in; the data itself lives on the server.
+  deleteAppDataOnUninstall: false
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+# Updates: set a feed when publishing, e.g.
+#   npx electron-builder --win -c.publish.provider=generic -c.publish.url=https://downloads.example.com/sls/
+# The app then checks it at start (electron-updater) and installs new versions on quit.
+publish: null

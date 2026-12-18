@@ -1,0 +1,20 @@
+{
+  "name": "@sls/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SOLO LIVING SCHEDULE for Windows: a secure Electron shell around the same web app and API.",
+  "author": "SOLO LIVING SCHEDULE",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dist:win": "npm run build && electron-builder --win --x64",
+    "dist:dir": "npm run build && electron-builder --dir"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11"
+  }
+}

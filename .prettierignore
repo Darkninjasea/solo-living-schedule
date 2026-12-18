@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-claude
+dist-claude-local
+coverage
+playwright-report
+test-results
+server/src/generated
+database/migrations
+package-lock.json

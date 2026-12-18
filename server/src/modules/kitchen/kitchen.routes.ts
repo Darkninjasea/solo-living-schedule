@@ -1,0 +1,268 @@
+import { Router } from 'express';
+import {
+  foodInputSchema,
+  foodListQuerySchema,
+  foodLogInputSchema,
+  foodPatchSchema,
+  completeListSchema,
+  idParamSchema,
+  inventoryAdjustSchema,
+  inventoryItemInputSchema,
+  inventoryItemPatchSchema,
+  inventoryListQuerySchema,
+  listFromPlanSchema,
+  shoppingItemInputSchema,
+  shoppingItemPatchSchema,
+  shoppingListInputSchema,
+  shoppingListPatchSchema,
+  useRecipeSchema,
+  mealEatenSchema,
+  mealPlanInputSchema,
+  mealPlanPatchSchema,
+  mealPlanRangeQuerySchema,
+  nutritionDayQuerySchema,
+  nutritionTargetsSchema,
+  recipeInputSchema,
+  recipeListQuerySchema,
+  recipePatchSchema,
+  waterLogInputSchema,
+} from '@sls/validation';
+import { getAuth } from '../../middleware/auth.ts';
+import type { Services } from '../../services/index.ts';
+import { parseWith } from '../../utils/http.ts';
+
+type Req = Parameters<typeof getAuth>[0];
+const userId = (req: Req) => getAuth(req).user.id;
+
+/** /recipes: the recipe library. */
+export function createRecipesRouter(services: Services): Router {
+  const router = Router();
+  router.get('/', async (req, res) => {
+    res.json({
+      items: await services.recipes.list(userId(req), parseWith(recipeListQuerySchema, req.query)),
+    });
+  });
+  router.post('/', async (req, res) => {
+    const recipe = await services.recipes.create(
+      userId(req),
+      parseWith(recipeInputSchema, req.body),
+    );
+    res.status(201).json({ recipe });
+  });
+  router.get('/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json({ recipe: await services.recipes.get(userId(req), id) });
+  });
+  router.patch('/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json({
+      recipe: await services.recipes.update(
+        userId(req),
+        id,
+        parseWith(recipePatchSchema, req.body),
+      ),
+    });
+  });
+  router.delete('/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    await services.recipes.remove(userId(req), id);
+    res.status(204).end();
+  });
+  return router;
+}
+
+/** /nutrition: foods, targets, daily log, water and the weekly report. */
+export function createNutritionRouter(services: Services): Router {
+  const router = Router();
+  const n = services.nutrition;
+  router.get('/foods', async (req, res) => {
+    res.json({
+      items: await n.listFoods(userId(req), parseWith(foodListQuerySchema, req.query).q),
+    });
+  });
+  router.post('/foods', async (req, res) => {
+    res
+      .status(201)
+      .json({ food: await n.createFood(userId(req), parseWith(foodInputSchema, req.body)) });
+  });
+  router.patch('/foods/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json({ food: await n.updateFood(userId(req), id, parseWith(foodPatchSchema, req.body)) });
+  });
+  router.delete('/foods/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    await n.removeFood(userId(req), id);
+    res.status(204).end();
+  });
+  router.get('/targets', async (req, res) => {
+    res.json({ targets: await n.getTargets(userId(req)) });
+  });
+  router.put('/targets', async (req, res) => {
+    res.json({
+      targets: await n.setTargets(userId(req), parseWith(nutritionTargetsSchema, req.body)),
+    });
+  });
+  router.get('/day', async (req, res) => {
+    const { date } = parseWith(nutritionDayQuerySchema, req.query);
+    res.json(await n.day(userId(req), date));
+  });
+  router.get('/week', async (req, res) => {
+    const { date } = parseWith(nutritionDayQuerySchema, req.query);
+    const settings = await services.settings.getSettings(getAuth(req).user.id);
+    const day = date ?? (await n.day(userId(req))).date;
+    res.json(await n.week(userId(req), day, settings.settings.weekStartsOn));
+  });
+  router.post('/logs', async (req, res) => {
+    res
+      .status(201)
+      .json({ entry: await n.addLog(userId(req), parseWith(foodLogInputSchema, req.body)) });
+  });
+  router.delete('/logs/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    await n.removeLog(userId(req), id);
+    res.status(204).end();
+  });
+  router.post('/water', async (req, res) => {
+    res
+      .status(201)
+      .json({ water: await n.addWater(userId(req), parseWith(waterLogInputSchema, req.body)) });
+  });
+  router.delete('/water/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    await n.removeWater(userId(req), id);
+    res.status(204).end();
+  });
+  return router;
+}
+
+/** /meal-plans: the meal planner. A plan only becomes a meal when the owner confirms it. */
+export function createMealPlansRouter(services: Services): Router {
+  const router = Router();
+  const plans = services.mealPlans;
+  router.get('/', async (req, res) => {
+    res.json(await plans.range(userId(req), parseWith(mealPlanRangeQuerySchema, req.query)));
+  });
+  router.get('/groceries', async (req, res) => {
+    res.json(await plans.groceries(userId(req), parseWith(mealPlanRangeQuerySchema, req.query)));
+  });
+  router.post('/', async (req, res) => {
+    res
+      .status(201)
+      .json({ plan: await plans.create(userId(req), parseWith(mealPlanInputSchema, req.body)) });
+  });
+  router.patch('/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json({
+      plan: await plans.update(userId(req), id, parseWith(mealPlanPatchSchema, req.body)),
+    });
+  });
+  router.delete('/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    await plans.remove(userId(req), id);
+    res.status(204).end();
+  });
+  router.post('/:id/eaten', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json(await plans.markEaten(userId(req), id, parseWith(mealEatenSchema, req.body)));
+  });
+  router.post('/:id/skip', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json({ plan: await plans.markSkipped(userId(req), id) });
+  });
+  router.post('/:id/undo', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json({ plan: await plans.undo(userId(req), id) });
+  });
+  return router;
+}
+
+/** /groceries: shopping lists. Estimated prices never count as spending. */
+export function createGroceriesRouter(services: Services): Router {
+  const router = Router();
+  const g = services.groceries;
+  router.get('/lists', async (req, res) => {
+    res.json({ items: await g.lists(userId(req)) });
+  });
+  router.post('/lists', async (req, res) => {
+    res
+      .status(201)
+      .json(await g.createList(userId(req), parseWith(shoppingListInputSchema, req.body)));
+  });
+  router.post('/lists/from-plan', async (req, res) => {
+    res
+      .status(201)
+      .json(await g.listFromPlan(userId(req), parseWith(listFromPlanSchema, req.body)));
+  });
+  router.get('/lists/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json(await g.detail(userId(req), id));
+  });
+  router.patch('/lists/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json(await g.updateList(userId(req), id, parseWith(shoppingListPatchSchema, req.body)));
+  });
+  router.delete('/lists/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    await g.removeList(userId(req), id);
+    res.status(204).end();
+  });
+  router.post('/lists/:id/items', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.status(201).json({
+      item: await g.addItem(userId(req), id, parseWith(shoppingItemInputSchema, req.body)),
+    });
+  });
+  router.post('/lists/:id/complete', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json(await g.complete(userId(req), id, parseWith(completeListSchema, req.body)));
+  });
+  router.patch('/items/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json({
+      item: await g.updateItem(userId(req), id, parseWith(shoppingItemPatchSchema, req.body)),
+    });
+  });
+  router.delete('/items/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    await g.removeItem(userId(req), id);
+    res.status(204).end();
+  });
+  return router;
+}
+
+/** /inventory: pantry, fridge, freezer and household stock, with its usage history. */
+export function createInventoryRouter(services: Services): Router {
+  const router = Router();
+  const g = services.groceries;
+  router.get('/', async (req, res) => {
+    res.json(await g.inventory(userId(req), parseWith(inventoryListQuerySchema, req.query)));
+  });
+  router.post('/', async (req, res) => {
+    res.status(201).json({
+      item: await g.createStock(userId(req), parseWith(inventoryItemInputSchema, req.body)),
+    });
+  });
+  router.post('/use-recipe', async (req, res) => {
+    res.json(await g.useRecipe(userId(req), parseWith(useRecipeSchema, req.body)));
+  });
+  router.patch('/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json({
+      item: await g.updateStock(userId(req), id, parseWith(inventoryItemPatchSchema, req.body)),
+    });
+  });
+  router.delete('/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    await g.removeStock(userId(req), id);
+    res.status(204).end();
+  });
+  router.post('/:id/adjust', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json({ item: await g.adjust(userId(req), id, parseWith(inventoryAdjustSchema, req.body)) });
+  });
+  router.get('/:id/usage', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json({ items: await g.usage(userId(req), id) });
+  });
+  return router;
+}

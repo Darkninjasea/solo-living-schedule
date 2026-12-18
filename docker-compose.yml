@@ -1,0 +1,33 @@
+# Optional local MySQL 8 for development.
+#   docker compose up -d mysql
+# Then use in .env:
+#   DATABASE_URL=mysql://sls:sls-dev-password@127.0.0.1:3306/solo_living_schedule
+#   TEST_DATABASE_URL=mysql://sls:sls-dev-password@127.0.0.1:3306/solo_living_schedule_test
+# Development only: the credentials below are not secrets.
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3306:3306'
+    environment:
+      MYSQL_ROOT_PASSWORD: sls-dev-root-password
+      MYSQL_DATABASE: solo_living_schedule
+      MYSQL_USER: sls
+      MYSQL_PASSWORD: sls-dev-password
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - sls-mysql-data:/var/lib/mysql
+      - ./database/docker-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-usls', '-psls-dev-password']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  sls-mysql-data:

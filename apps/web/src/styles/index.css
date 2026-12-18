@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+@import '../../../../packages/ui/src/styles/theme.css';
+
+/* Tailwind scans the shared component package as well as this app. */
+@source '../../../../packages/ui/src';
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}

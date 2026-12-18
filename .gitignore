@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+dist-claude/
+dist-claude-local/
+dist-electron/
+release/
+*.tsbuildinfo
+
+# Generated Prisma client
+server/src/generated/
+
+# Environment and secrets — never commit real values
+.env
+.env.*
+!.env.example
+!.env.production.example
+*.pem
+*.key
+
+# Backups may contain sensitive personal data
+backups/
+*.sql.gz
+*.sls-backup
+*.slsbackup
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Test output
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

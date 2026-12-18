@@ -1,0 +1,436 @@
+import type { NotificationType, OccurrenceDTO, PersonRef, TaskDTO } from './api-types.js';
+
+/**
+ * The shared partner workspace: one owner invites one partner, who works on the owner's
+ * schedule, tasks and notes within the permissions the owner sets. Permissions are checked on
+ * the server for every request; these definitions are shared so screens can explain them.
+ */
+
+export const WORKSPACE_ROLES = ['OWNER', 'PARTNER'] as const;
+export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
+
+export interface PermissionDefinition {
+  key: PartnerPermission;
+  label: string;
+  description: string;
+  defaultAllowed: boolean;
+  /** Locked permissions can never be given to a partner. */
+  locked?: boolean;
+}
+
+export const PARTNER_PERMISSION_KEYS = [
+  'schedule.view',
+  'schedule.create',
+  'schedule.edit',
+  'schedule.reschedule',
+  'schedule.delete',
+  'reminders.manage',
+  'tasks.assign',
+  'tasks.progress',
+  'notes.add',
+  'productivity.view',
+  'routines.suggest',
+  'events.view',
+  'finance.manage',
+  'security.manage',
+  'account.delete',
+  'system.settings',
+] as const;
+export type PartnerPermission = (typeof PARTNER_PERMISSION_KEYS)[number];
+
+export const PARTNER_PERMISSIONS: readonly PermissionDefinition[] = [
+  {
+    key: 'schedule.view',
+    label: 'View daily schedule',
+    description: "Today's events and routines.",
+    defaultAllowed: true,
+  },
+  {
+    key: 'schedule.create',
+    label: 'Create schedules',
+    description: 'Add events and routines to your calendar.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'schedule.edit',
+    label: 'Edit schedules',
+    description: 'Change titles, times, details, status and routine steps.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'schedule.reschedule',
+    label: 'Reschedule activities',
+    description: 'Move one occurrence to another time or day.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'schedule.delete',
+    label: 'Delete schedules (with confirmation)',
+    description: 'Delete events and routines; each deletion must be confirmed.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'reminders.manage',
+    label: 'Create and manage reminders',
+    description: 'Set or change reminder times on events, routines and tasks.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'tasks.assign',
+    label: 'Create and assign tasks',
+    description: 'Add tasks for you, with deadlines, priorities and instructions.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'tasks.progress',
+    label: 'Update task progress',
+    description: 'Edit tasks and mark them done or not done.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'notes.add',
+    label: 'Add notes',
+    description: 'Leave messages, suggestions, reminders and instructions.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'productivity.view',
+    label: 'View daily and weekly productivity',
+    description: 'Tasks done, routine and habit consistency. Never health or sleep records.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'routines.suggest',
+    label: 'Suggest changes to routines',
+    description: 'Send routine suggestions for you to accept or ignore.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'events.view',
+    label: 'View upcoming events',
+    description: 'Your calendar beyond today.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'finance.manage',
+    label: 'Manage financial transactions',
+    description: 'View and record income and expenses.',
+    defaultAllowed: false,
+  },
+  {
+    key: 'security.manage',
+    label: 'Change account security settings',
+    description: 'Never available to a partner: your password and devices stay yours.',
+    defaultAllowed: false,
+    locked: true,
+  },
+  {
+    key: 'account.delete',
+    label: "Delete the owner's account",
+    description: 'Never available to a partner.',
+    defaultAllowed: false,
+    locked: true,
+  },
+  {
+    key: 'system.settings',
+    label: 'Modify system-wide settings',
+    description: 'Never available to a partner: region, week start and AI settings stay yours.',
+    defaultAllowed: false,
+    locked: true,
+  },
+];
+
+export const isPartnerPermission = (v: unknown): v is PartnerPermission =>
+  typeof v === 'string' && (PARTNER_PERMISSION_KEYS as readonly string[]).includes(v);
+
+export const LOCKED_PERMISSIONS = new Set<PartnerPermission>(
+  PARTNER_PERMISSIONS.filter((p) => p.locked).map((p) => p.key),
+);
+
+/** Stored choices over the defaults; locked permissions are always false. */
+export function resolvePermissions(
+  stored: Array<{ permission: string; allowed: boolean }>,
+): Record<PartnerPermission, boolean> {
+  const byKey = new Map(stored.map((s) => [s.permission, s.allowed]));
+  return Object.fromEntries(
+    PARTNER_PERMISSIONS.map((p) => [
+      p.key,
+      p.locked ? false : (byKey.get(p.key) ?? p.defaultAllowed),
+    ]),
+  ) as Record<PartnerPermission, boolean>;
+}
+
+/** Who the signed-in person is in the workspace, sent with /auth/me. */
+export interface WorkspaceAccessDTO {
+  role: WorkspaceRole;
+  workspaceId: string;
+  /** The owner whose schedule the workspace is about */
+  ownerId: string;
+  ownerName: string;
+  /** The partner, when there is one */
+  partner: { id: string; displayName: string } | null;
+  /** For a partner: what she may do. For the owner: everything. */
+  permissions: PartnerPermission[];
+}
+
+export interface PartnerDTO {
+  id: string;
+  email: string;
+  displayName: string;
+  status: 'ACTIVE' | 'REVOKED';
+  joinedAt: string;
+  revokedAt: string | null;
+  lastLoginAt: string | null;
+}
+
+export interface InvitationDTO {
+  id: string;
+  email: string;
+  name: string | null;
+  createdAt: string;
+  expiresAt: string;
+  status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
+  /** LINK: the owner shares the link; EMAIL: the server emailed it. */
+  delivery: InvitationDelivery;
+  emailSentAt: string | null;
+}
+
+export const WORKSPACE_TYPES = ['SOLO', 'PARTNER'] as const;
+export type WorkspaceType = (typeof WORKSPACE_TYPES)[number];
+export const INVITATION_DELIVERIES = ['LINK', 'EMAIL'] as const;
+export type InvitationDelivery = (typeof INVITATION_DELIVERIES)[number];
+
+export interface WorkspaceResponse {
+  workspaceId: string;
+  /** SOLO: private. PARTNER: shared with a partner, or waiting for one. */
+  type: WorkspaceType;
+  name: string | null;
+  /** True when the server can email invitations. */
+  emailDelivery: boolean;
+  /** Set when this person is a partner in someone else's workspace: they can't invite then. */
+  partnerElsewhere: { ownerName: string } | null;
+  partner: PartnerDTO | null;
+  invitations: InvitationDTO[];
+  permissions: Record<PartnerPermission, boolean>;
+}
+
+export interface InvitationCreatedResponse {
+  invitation: InvitationDTO;
+  /** Shown once to the owner, who sends it to the partner; only its hash is stored. */
+  link: string;
+}
+
+/** Public: what the join page may show about an invitation link. */
+export interface InvitationPreview {
+  valid: boolean;
+  reason: 'expired' | 'used' | 'revoked' | 'unknown' | 'partner_exists' | null;
+  ownerName: string | null;
+  email: string | null;
+  expiresAt: string | null;
+  /** True when an account with the invited email already exists: that person signs in to accept. */
+  accountExists: boolean;
+}
+
+/** What the join page tells a signed-in person about accepting with their own account. */
+export interface JoinResult {
+  ownerName: string;
+  workspaceId: string;
+}
+
+export const INVITATION_DAYS = 7;
+
+/** Progress of a scheduled activity. */
+export const ACTIVITY_STATUSES = ['PENDING', 'COMPLETED', 'POSTPONED', 'CANCELLED'] as const;
+export type ActivityStatus = (typeof ACTIVITY_STATUSES)[number];
+export const ACTIVITY_STATUS_LABELS: Record<ActivityStatus, string> = {
+  PENDING: 'Pending',
+  COMPLETED: 'Completed',
+  POSTPONED: 'Postponed',
+  CANCELLED: 'Cancelled',
+};
+
+// ── Notification preferences (per person) ──────────────────────────────────
+
+export interface NotificationPreferences {
+  /** A type set to false is not created for this person; missing means on. */
+  types: Partial<Record<NotificationType, boolean>>;
+  /** Show a browser notification while the app is open in a tab (asked for by the browser). */
+  browser: boolean;
+  /** Also send by email. Needs a mail server configured on the installation. */
+  email: boolean;
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  types: {},
+  browser: false,
+  email: false,
+};
+
+/** The notification types a person can switch, grouped for the settings screen. */
+export const NOTIFICATION_PREFERENCE_TYPES: ReadonlyArray<{
+  type: NotificationType;
+  label: string;
+  description: string;
+  shared: boolean;
+}> = [
+  {
+    type: 'SCHEDULE_CHANGE',
+    label: 'Schedule changes',
+    description: 'Added, edited, moved, completed or deleted by the other person.',
+    shared: true,
+  },
+  {
+    type: 'TASK_UPDATE',
+    label: 'Task updates',
+    description: 'Tasks assigned to you, and tasks completed.',
+    shared: true,
+  },
+  {
+    type: 'NOTE_POSTED',
+    label: 'Notes',
+    description: 'Notes, suggestions and instructions from the other person.',
+    shared: true,
+  },
+  {
+    type: 'MESSAGE_RECEIVED',
+    label: 'Messages',
+    description: 'Messages and replies in shared discussions.',
+    shared: true,
+  },
+  {
+    type: 'DEADLINE_SOON',
+    label: 'Deadlines approaching',
+    description: 'Tasks due within the next 24 hours.',
+    shared: false,
+  },
+  {
+    type: 'EVENT_REMINDER',
+    label: 'Event reminders',
+    description: 'Before events with a reminder set.',
+    shared: false,
+  },
+  {
+    type: 'TASK_REMINDER',
+    label: 'Task reminders',
+    description: 'At the reminder time set on a task.',
+    shared: false,
+  },
+  {
+    type: 'AUTOMATION',
+    label: 'Briefings and reviews',
+    description: 'Morning briefing, evening review and other automations.',
+    shared: false,
+  },
+];
+
+export function parseNotificationPreferences(raw: unknown): NotificationPreferences {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_NOTIFICATION_PREFERENCES, types: {} };
+  const r = raw as Record<string, unknown>;
+  const types: Partial<Record<NotificationType, boolean>> = {};
+  if (r.types && typeof r.types === 'object') {
+    for (const [k, v] of Object.entries(r.types as Record<string, unknown>)) {
+      if (typeof v === 'boolean') types[k as NotificationType] = v;
+    }
+  }
+  return { types, browser: r.browser === true, email: r.email === true };
+}
+
+export const notificationAllowed = (prefs: NotificationPreferences, type: NotificationType) =>
+  prefs.types[type] !== false;
+
+// ── Assistant Command Center ────────────────────────────────────────────────
+
+export interface CommandCenterDTO {
+  date: string;
+  ownerName: string;
+  /** Null when the partner may not see the schedule. */
+  schedule: {
+    current: OccurrenceDTO[];
+    upcoming: OccurrenceDTO[];
+    /** Ended today and still pending */
+    missed: OccurrenceDTO[];
+    completed: OccurrenceDTO[];
+  } | null;
+  /** Null without a task permission. */
+  tasks: {
+    overdue: TaskDTO[];
+    dueToday: TaskDTO[];
+    open: TaskDTO[];
+    completedToday: TaskDTO[];
+    openCount: number;
+  } | null;
+  /** Reminders due in the next 24 hours (events and tasks with a reminder). */
+  reminders: Array<{ id: string; title: string; at: string; kind: 'event' | 'task'; link: string }>;
+  /** Null without "View productivity". Last 7 days, from completed activities and tasks. */
+  consistency: {
+    from: string;
+    to: string;
+    activities: { completed: number; total: number };
+    routines: { completed: number; total: number };
+    tasksCompleted: number;
+    byCategory: Array<{
+      slug: string;
+      name: string;
+      color: string;
+      completed: number;
+      total: number;
+    }>;
+  } | null;
+  notes: { open: number; important: number; suggestionsWaiting: number };
+}
+
+// ── Notes and messages ──────────────────────────────────────────────────────
+
+export const NOTE_KINDS = ['MESSAGE', 'SUGGESTION', 'REMINDER', 'INSTRUCTION', 'JOURNAL'] as const;
+export type NoteKind = (typeof NOTE_KINDS)[number];
+export const NOTE_KIND_LABELS: Record<NoteKind, string> = {
+  MESSAGE: 'Personal message',
+  SUGGESTION: 'Suggestion',
+  REMINDER: 'Reminder',
+  INSTRUCTION: 'Instruction',
+  JOURNAL: 'Journal entry',
+};
+export const NOTE_STATUSES = ['OPEN', 'DONE', 'ACCEPTED', 'DECLINED'] as const;
+export type NoteStatus = (typeof NOTE_STATUSES)[number];
+
+export interface NoteDTO {
+  id: string;
+  kind: NoteKind;
+  title: string | null;
+  body: string;
+  important: boolean;
+  pinned: boolean;
+  status: NoteStatus;
+  author: PersonRef;
+  resolvedBy: PersonRef | null;
+  resolvedAt: string | null;
+  schedule: { id: string; title: string } | null;
+  task: { id: string; title: string } | null;
+  replies: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const THREAD_TYPES = ['GENERAL', 'SCHEDULE', 'TASK', 'NOTE'] as const;
+export type ThreadType = (typeof THREAD_TYPES)[number];
+
+export const REACTIONS = ['👍', '❤️', '✅', '😂', '🙏', '👀'] as const;
+
+export interface MessageDTO {
+  id: string;
+  threadType: ThreadType;
+  threadId: string | null;
+  body: string;
+  author: PersonRef;
+  reactions: Array<{ emoji: string; count: number; mine: boolean; people: string[] }>;
+  createdAt: string;
+  editedAt: string | null;
+}
+
+export interface ThreadSummaryDTO {
+  threadType: ThreadType;
+  threadId: string | null;
+  title: string;
+  lastMessage: { body: string; author: string; createdAt: string } | null;
+  count: number;
+}

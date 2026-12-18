@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="sls-tile" x1="10" y1="2" x2="54" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#182A40"/><stop offset="1" stop-color="#0B1220"/>
+    </linearGradient>
+    <linearGradient id="sls-rim" x1="32" y1="2" x2="32" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#65D9FF" stop-opacity="0.42"/>
+      <stop offset="0.5" stop-color="#65D9FF" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#65D9FF" stop-opacity="0.03"/>
+    </linearGradient>
+    <radialGradient id="sls-glow" cx="16.84" cy="40.75" r="12" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#65D9FF" stop-opacity="0.7"/><stop offset="1" stop-color="#65D9FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#sls-tile)"/>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="17.5" stroke="url(#sls-rim)"/>
+  <path d="M32.64 14.51A17.5 17.5 0 0 1 35.91 14.94" stroke="#65D9FF" stroke-opacity="0.35" stroke-width="4.6"/>
+  <path d="M37.15 15.27A17.5 17.5 0 0 1 40.19 16.53" stroke="#65D9FF" stroke-opacity="0.38" stroke-width="4.6"/>
+  <path d="M41.30 17.18A17.5 17.5 0 0 1 43.91 19.18" stroke="#65D9FF" stroke-opacity="0.40" stroke-width="4.6"/>
+  <path d="M44.82 20.09A17.5 17.5 0 0 1 46.82 22.70" stroke="#65D9FF" stroke-opacity="0.43" stroke-width="4.6"/>
+  <path d="M47.47 23.81A17.5 17.5 0 0 1 48.73 26.85" stroke="#65D9FF" stroke-opacity="0.47" stroke-width="4.6"/>
+  <path d="M49.06 28.09A17.5 17.5 0 0 1 49.49 31.36" stroke="#65D9FF" stroke-opacity="0.51" stroke-width="4.6"/>
+  <path d="M49.49 32.64A17.5 17.5 0 0 1 49.06 35.91" stroke="#65D9FF" stroke-opacity="0.55" stroke-width="4.6"/>
+  <path d="M48.73 37.15A17.5 17.5 0 0 1 47.47 40.19" stroke="#65D9FF" stroke-opacity="0.59" stroke-width="4.6"/>
+  <path d="M46.82 41.30A17.5 17.5 0 0 1 44.82 43.91" stroke="#65D9FF" stroke-opacity="0.63" stroke-width="4.6"/>
+  <path d="M43.91 44.82A17.5 17.5 0 0 1 41.30 46.82" stroke="#65D9FF" stroke-opacity="0.68" stroke-width="4.6"/>
+  <path d="M40.19 47.47A17.5 17.5 0 0 1 37.15 48.73" stroke="#65D9FF" stroke-opacity="0.73" stroke-width="4.6"/>
+  <path d="M35.91 49.06A17.5 17.5 0 0 1 32.64 49.49" stroke="#65D9FF" stroke-opacity="0.78" stroke-width="4.6"/>
+  <path d="M31.36 49.49A17.5 17.5 0 0 1 28.09 49.06" stroke="#65D9FF" stroke-opacity="0.83" stroke-width="4.6"/>
+  <path d="M26.85 48.73A17.5 17.5 0 0 1 23.81 47.47" stroke="#65D9FF" stroke-opacity="0.89" stroke-width="4.6"/>
+  <path d="M22.70 46.82A17.5 17.5 0 0 1 20.09 44.82" stroke="#65D9FF" stroke-opacity="0.94" stroke-width="4.6"/>
+  <path d="M19.18 43.91A17.5 17.5 0 0 1 17.18 41.30" stroke="#65D9FF" stroke-opacity="1.00" stroke-width="4.6"/>
+  <path d="M16.53 40.19A17.5 17.5 0 0 1 15.27 37.15" stroke="#F3F7FC" stroke-opacity="0.09" stroke-width="4.6"/>
+  <path d="M14.94 35.91A17.5 17.5 0 0 1 14.51 32.64" stroke="#F3F7FC" stroke-opacity="0.09" stroke-width="4.6"/>
+  <path d="M14.51 31.36A17.5 17.5 0 0 1 14.94 28.09" stroke="#F3F7FC" stroke-opacity="0.09" stroke-width="4.6"/>
+  <path d="M15.27 26.85A17.5 17.5 0 0 1 16.53 23.81" stroke="#F3F7FC" stroke-opacity="0.09" stroke-width="4.6"/>
+  <path d="M17.18 22.70A17.5 17.5 0 0 1 19.18 20.09" stroke="#F3F7FC" stroke-opacity="0.09" stroke-width="4.6"/>
+  <path d="M20.09 19.18A17.5 17.5 0 0 1 22.70 17.18" stroke="#F3F7FC" stroke-opacity="0.09" stroke-width="4.6"/>
+  <path d="M23.81 16.53A17.5 17.5 0 0 1 26.85 15.27" stroke="#F3F7FC" stroke-opacity="0.09" stroke-width="4.6"/>
+  <path d="M28.09 14.94A17.5 17.5 0 0 1 31.36 14.51" stroke="#F3F7FC" stroke-opacity="0.09" stroke-width="4.6"/>
+  <circle cx="16.84" cy="40.75" r="12" fill="url(#sls-glow)"/>
+  <circle cx="16.84" cy="40.75" r="4.6" fill="#F3F7FC"/>
+</svg>

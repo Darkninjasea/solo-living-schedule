@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Can't reach your server · SOLO LIVING SCHEDULE</title>
+    <link rel="stylesheet" href="shell.css" />
+  </head>
+  <body>
+    <main>
+      <div class="brand"><img src="logo.svg" alt="" /><span>SOLO LIVING SCHEDULE</span></div>
+      <h1>Can’t reach your server</h1>
+      <p id="detail">
+        The app couldn’t open your server and has nothing saved from it on this computer yet. Once
+        it has opened once, the day-to-day screens work offline too.
+      </p>
+      <p class="hint">Server: <code id="server"></code></p>
+      <div class="actions">
+        <button id="retry" class="primary" type="button">Try again</button>
+        <button id="change" class="secondary" type="button">Change server</button>
+      </div>
+    </main>
+    <script src="offline.js"></script>
+  </body>
+</html>

@@ -1,0 +1,60 @@
+# Production on one machine: MySQL 8 and the app, with HTTPS from Caddy.
+#   cp .env.production.example .env   # then fill in every value
+#   docker compose -f docker-compose.prod.yml up -d --build
+# See docs/DEPLOYMENT.md.
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: solo_living_schedule
+      MYSQL_USER: sls
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      TZ: UTC
+    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci']
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -usls -p$$MYSQL_PASSWORD']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file: .env
+    # These always win over .env, so a development .env can't break the container.
+    environment:
+      DATABASE_URL: mysql://sls:${MYSQL_PASSWORD}@mysql:3306/solo_living_schedule
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: '4000'
+      COOKIE_SECURE: 'true'
+      TRUST_PROXY: '1'
+      SERVE_WEB_DIST: 'true'
+      WEB_DIST_DIR: /app/apps/web/dist
+      BACKUP_DIR: /app/backups
+    volumes:
+      - backups:/app/backups
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ['80:80', '443:443']
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS (your domain) in .env}
+    command: ['caddy', 'reverse-proxy', '--from', '${SITE_ADDRESS}', '--to', 'app:4000']
+    volumes:
+      - caddy-data:/data
+
+volumes:
+  mysql-data:
+  backups:
+  caddy-data:

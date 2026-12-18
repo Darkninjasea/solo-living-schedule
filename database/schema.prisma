@@ -1,0 +1,1883 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// SOLO LIVING SCHEDULE — authoritative database schema
+// Database: solo_living_schedule (MySQL 8, InnoDB, utf8mb4)
+//
+// Conventions
+//   • Table and column names are snake_case (@@map / @map); Prisma models are PascalCase.
+//   • Primary keys are UUIDv7 strings (time-ordered → index friendly, safe for future offline sync).
+//   • Every DateTime is stored in UTC as DATETIME(3). The UI displays Asia/Manila.
+//   • Monetary values (from Phase 3) must use Decimal @db.Decimal(15, 2) — never Float.
+//   • Every user-owned table carries user_id and is always queried scoped to the authenticated owner.
+//
+// Phase 1 tables: users, user_settings, sessions, audit_logs.
+// Phase 2 tables: task_categories, schedules, schedule_exceptions, routine_steps,
+//                 routine_step_logs, tasks, notifications, scheduled_jobs.
+// Later phases add their tables here — one schema, one migration history.
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../server/src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ── Authentication ───────────────────────────────────────────────────────────
+
+model User {
+  id                String    @id @default(uuid(7)) @db.Char(36)
+  email             String    @unique @db.VarChar(191)
+  /// Lowercase letters, digits, dots and underscores; unique. Optional for accounts made before V2.
+  username          String?   @unique @db.VarChar(30)
+  /// The person's full name.
+  displayName       String    @map("display_name") @db.VarChar(80)
+  passwordHash      String    @map("password_hash") @db.VarChar(255)
+  /// TRUE for the installation's administrator: the first account created. It alone can make,
+  /// restore and delete whole-server backups. The unique index guarantees at most one, even
+  /// when two first sign-ups race (MySQL allows many NULLs).
+  isOwner           Boolean?  @unique @map("is_owner")
+  emailVerifiedAt   DateTime? @map("email_verified_at") @db.DateTime(3)
+  /// Set when the person finishes the setup wizard (Solo or Partner mode).
+  setupCompletedAt  DateTime? @map("setup_completed_at") @db.DateTime(3)
+  failedLoginCount  Int       @default(0) @map("failed_login_count") @db.UnsignedSmallInt
+  lockedUntil       DateTime? @map("locked_until") @db.DateTime(3)
+  lastLoginAt       DateTime? @map("last_login_at") @db.DateTime(3)
+  passwordChangedAt DateTime  @default(now()) @map("password_changed_at") @db.DateTime(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  settings            UserSettings?
+  profile             UserProfile?
+  emailVerifications  EmailVerification[]
+  passwordResets      PasswordReset[]
+  sessions            Session[]
+  auditLogs           AuditLog[]
+  taskCategories      TaskCategory[]
+  schedules           Schedule[]
+  tasks               Task[]
+  notifications       Notification[]
+  routineStepLogs     RoutineStepLog[]
+  paymentMethods      PaymentMethod[]
+  transactions        Transaction[]
+  budgets             Budget[]
+  bills               Bill[]
+  billPayments        BillPayment[]
+  savingsGoals        SavingsGoal[]
+  savingsEntries      SavingsEntry[]
+  recipes             Recipe[]
+  foods               Food[]
+  foodLogs            FoodLog[]
+  waterLogs           WaterLog[]
+  nutritionTarget     NutritionTarget?
+  mealPlans           MealPlan[]
+  shoppingLists       ShoppingList[]
+  inventoryItems      InventoryItem[]
+  inventoryUsage      InventoryUsage[]
+  chores              Chore[]
+  choreDone           ChoreCompletion[]
+  habits              Habit[]
+  habitCheckins       HabitCheckin[]
+  goals               Goal[]
+  goalEntries         GoalEntry[]
+  sleepLogs           SleepLog[]
+  sleepGoal           SleepGoal?
+  sleepReminders      SleepReminder[]
+  sleepImports        SleepImportLog[]
+  sleepDevices        SleepDeviceConnection[]
+  healthProfile       HealthProfile?
+  healthConditions    HealthCondition[]
+  healthAllergies     HealthAllergy[]
+  healthMedications   HealthMedication[]
+  healthReadings      HealthReading[]
+  healthSymptoms      HealthSymptom[]
+  healthAppointments  HealthAppointment[]
+  healthAssessments   HealthAssessment[]
+  healthConversations HealthAiConversation[]
+  healthConsents      HealthConsent[]
+  automationRules     AutomationRule[]
+  automationLogs      AutomationLog[]
+  weeklyReports       WeeklyReport[]
+  aiConversations     AiConversation[]
+  foodPhotoAnalyses   FoodPhotoAnalysis[]
+  workspaceOwned      SharedWorkspace?          @relation("workspaceOwner")
+  membership          WorkspaceMember?
+  schedulesCreated    Schedule[]                @relation("scheduleCreatedBy")
+  schedulesUpdated    Schedule[]                @relation("scheduleUpdatedBy")
+  schedulesAssigned   Schedule[]                @relation("scheduleAssignee")
+  occurrenceStates    ScheduleOccurrenceState[]
+  tasksCreated        Task[]                    @relation("taskCreatedBy")
+  tasksUpdated        Task[]                    @relation("taskUpdatedBy")
+  tasksAssigned       Task[]                    @relation("taskAssignee")
+  tasksCompleted      Task[]                    @relation("taskCompletedBy")
+  notificationsActed  Notification[]            @relation("notificationActor")
+  notesAuthored       AssistantNote[]           @relation("noteAuthor")
+  notesResolved       AssistantNote[]           @relation("noteResolvedBy")
+  messages            SharedMessage[]
+  reactions           MessageReaction[]
+  idempotencyKeys     IdempotencyKey[]
+
+  @@map("users")
+}
+
+/// Profile details kept apart from sign-in data.
+model UserProfile {
+  userId          String    @id @map("user_id") @db.Char(36)
+  dateOfBirth     DateTime? @map("date_of_birth") @db.Date
+  /// Profile photo (PNG, JPEG or WebP, at most 1 MB), served only to the person and their partner.
+  avatar          Bytes?    @db.MediumBlob
+  avatarType      String?   @map("avatar_type") @db.VarChar(20)
+  avatarUpdatedAt DateTime? @map("avatar_updated_at") @db.DateTime(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+/// One-use email verification links. Only the token's SHA-256 is stored.
+model EmailVerification {
+  id        String    @id @default(uuid(7)) @db.Char(36)
+  userId    String    @map("user_id") @db.Char(36)
+  /// The address being verified (a later email change needs a new link).
+  email     String    @db.VarChar(191)
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  expiresAt DateTime  @map("expires_at") @db.DateTime(3)
+  usedAt    DateTime? @map("used_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("email_verifications")
+}
+
+/// One-use password reset links, valid for an hour. Only the token's SHA-256 is stored.
+model PasswordReset {
+  id        String    @id @default(uuid(7)) @db.Char(36)
+  userId    String    @map("user_id") @db.Char(36)
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  expiresAt DateTime  @map("expires_at") @db.DateTime(3)
+  usedAt    DateTime? @map("used_at") @db.DateTime(3)
+  ipAddress String?   @map("ip_address") @db.VarChar(45)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("password_resets")
+}
+
+model UserSettings {
+  userId                  String    @id @map("user_id") @db.Char(36)
+  timezone                String    @default("Asia/Manila") @db.VarChar(64)
+  currency                String    @default("PHP") @db.Char(3)
+  locale                  String    @default("en-PH") @db.VarChar(16)
+  /// 0 = Sunday, 1 = Monday
+  weekStartsOn            Int       @default(1) @map("week_starts_on") @db.UnsignedTinyInt
+  /// Ordered list of { id, visible } dashboard widget preferences.
+  /// NULL means "use the default layout".
+  dashboardLayout         Json?     @map("dashboard_layout")
+  /// The owner's choice to use AI features (assistant, summaries, cooking ideas, photo estimates).
+  aiEnabled               Boolean   @default(false) @map("ai_enabled")
+  aiDecidedAt             DateTime? @map("ai_decided_at") @db.DateTime(3)
+  /// Per-person notification choices: { types: { TYPE: boolean }, browser, email }.
+  /// NULL means every type on, browser off, email off.
+  notificationPreferences Json?     @map("notification_preferences")
+  createdAt               DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt               DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model Session {
+  id         String   @id @default(uuid(7)) @db.Char(36)
+  userId     String   @map("user_id") @db.Char(36)
+  /// SHA-256 of the opaque session token. The raw token only ever lives in the
+  /// owner's HttpOnly cookie, so a database leak does not expose live sessions.
+  tokenHash  String   @unique @map("token_hash") @db.Char(64)
+  userAgent  String?  @map("user_agent") @db.VarChar(255)
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.DateTime(3)
+  expiresAt  DateTime @map("expires_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, lastSeenAt])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// ── Security ─────────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  /// NULL for events without an authenticated owner (e.g. a failed login for an unknown email).
+  userId     String?  @map("user_id") @db.Char(36)
+  action     String   @db.VarChar(64)
+  entityType String?  @map("entity_type") @db.VarChar(64)
+  entityId   String?  @map("entity_id") @db.VarChar(64)
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
+  userAgent  String?  @map("user_agent") @db.VarChar(255)
+  /// Small, non-sensitive context. Never store passwords, tokens or health details here.
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
+
+// ── Scheduling (Phase 2) ─────────────────────────────────────────────────────
+
+enum ScheduleKind {
+  EVENT
+  ROUTINE
+}
+
+enum RoutinePeriod {
+  MORNING
+  EVENING
+}
+
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum ExceptionStatus {
+  MOVED
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum NotificationType {
+  EVENT_REMINDER
+  ROUTINE_REMINDER
+  TASK_REMINDER
+  TASK_OVERDUE
+  BUDGET_ALERT
+  BILL_REMINDER
+  BILL_OVERDUE
+  SAVINGS_MILESTONE
+  INVENTORY_ALERT
+  CHORE_REMINDER
+  SLEEP_REMINDER
+  HEALTH_REMINDER
+  AUTOMATION
+  SCHEDULE_CHANGE
+  TASK_UPDATE
+  NOTE_POSTED
+  MESSAGE_RECEIVED
+  DEADLINE_SOON
+}
+
+/// Categories shared by schedules and tasks. The nine built-in categories are created per owner.
+model TaskCategory {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  slug      String   @db.VarChar(32)
+  name      String   @db.VarChar(40)
+  color     String   @db.Char(7)
+  sortOrder Int      @default(0) @map("sort_order") @db.UnsignedSmallInt
+  isSystem  Boolean  @default(true) @map("is_system")
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schedules Schedule[]
+  tasks     Task[]
+
+  @@unique([userId, slug])
+  @@index([userId, sortOrder])
+  @@map("task_categories")
+}
+
+/// A calendar event or a routine. Recurring series are stored once and expanded on read;
+/// single-occurrence changes live in schedule_exceptions.
+model Schedule {
+  id                  String               @id @default(uuid(7)) @db.Char(36)
+  userId              String               @map("user_id") @db.Char(36)
+  kind                ScheduleKind         @default(EVENT)
+  routinePeriod       RoutinePeriod?       @map("routine_period")
+  title               String               @db.VarChar(120)
+  description         String?              @db.Text
+  location            String?              @db.VarChar(160)
+  categoryId          String?              @map("category_id") @db.Char(36)
+  allDay              Boolean              @default(false) @map("all_day")
+  /// First occurrence, UTC. All-day events span local midnights.
+  startAt             DateTime             @map("start_at") @db.DateTime(3)
+  endAt               DateTime             @map("end_at") @db.DateTime(3)
+  /// Time zone the recurrence is anchored to (wall-clock times stay fixed in this zone).
+  timezone            String               @default("Asia/Manila") @db.VarChar(64)
+  recurrenceFrequency RecurrenceFrequency? @map("recurrence_frequency")
+  recurrenceInterval  Int                  @default(1) @map("recurrence_interval") @db.UnsignedSmallInt
+  /// Bit mask, Sunday = 1 … Saturday = 64 (weekly series only)
+  recurrenceWeekdays  Int?                 @map("recurrence_weekdays") @db.UnsignedTinyInt
+  /// Inclusive local end date
+  recurrenceUntil     DateTime?            @map("recurrence_until") @db.Date
+  recurrenceCount     Int?                 @map("recurrence_count") @db.UnsignedSmallInt
+  /// Same title, kind, local time, duration and rule. Unique with the start so an identical
+  /// series cannot be created twice; overlapping-range duplicates are rejected by the service.
+  recurrenceSignature String?              @map("recurrence_signature") @db.Char(64)
+  /// Minutes before each occurrence; NULL = no reminder
+  reminderMinutes     Int?                 @map("reminder_minutes") @db.UnsignedSmallInt
+  /// Progress of a one-time event; recurring series keep it per occurrence.
+  status              ActivityStatus       @default(PENDING)
+  priority            TaskPriority         @default(MEDIUM)
+  /// Who added it and who changed it last (the owner or the partner).
+  createdById         String?              @map("created_by_id") @db.Char(36)
+  updatedById         String?              @map("updated_by_id") @db.Char(36)
+  /// Who the activity is for; NULL means the owner.
+  assigneeId          String?              @map("assignee_id") @db.Char(36)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.DateTime(3)
+
+  createdBy        User?                     @relation("scheduleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy        User?                     @relation("scheduleUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  assignee         User?                     @relation("scheduleAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  occurrenceStates ScheduleOccurrenceState[]
+  assistantNotes   AssistantNote[]
+  habits           Habit[]
+  windDownFor      SleepGoal[]               @relation("windDownRoutine")
+  wakeUpFor        SleepGoal[]               @relation("wakeRoutine")
+  user             User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category         TaskCategory?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  exceptions       ScheduleException[]
+  steps            RoutineStep[]
+
+  @@unique([userId, recurrenceSignature, startAt])
+  @@index([createdById])
+  @@index([updatedById])
+  @@index([assigneeId])
+  @@index([userId, startAt])
+  @@index([userId, kind])
+  @@index([categoryId])
+  @@map("schedules")
+}
+
+/// A single occurrence of a recurring series that was moved or cancelled.
+model ScheduleException {
+  id            String          @id @default(uuid(7)) @db.Char(36)
+  scheduleId    String          @map("schedule_id") @db.Char(36)
+  /// Start the rule generated for this occurrence (UTC); identifies it even after a move.
+  originalStart DateTime        @map("original_start") @db.DateTime(3)
+  status        ExceptionStatus
+  startAt       DateTime?       @map("start_at") @db.DateTime(3)
+  endAt         DateTime?       @map("end_at") @db.DateTime(3)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@unique([scheduleId, originalStart])
+  @@map("schedule_exceptions")
+}
+
+model RoutineStep {
+  id              String   @id @default(uuid(7)) @db.Char(36)
+  scheduleId      String   @map("schedule_id") @db.Char(36)
+  title           String   @db.VarChar(120)
+  position        Int      @db.UnsignedSmallInt
+  durationMinutes Int?     @map("duration_minutes") @db.UnsignedSmallInt
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  schedule Schedule         @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  logs     RoutineStepLog[]
+
+  @@index([scheduleId, position])
+  @@map("routine_steps")
+}
+
+/// A routine step checked off for one day. Unique per step and day.
+model RoutineStepLog {
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  userId         String   @map("user_id") @db.Char(36)
+  stepId         String   @map("step_id") @db.Char(36)
+  /// Local date of the routine occurrence
+  occurrenceDate DateTime @map("occurrence_date") @db.Date
+  completedAt    DateTime @default(now()) @map("completed_at") @db.DateTime(3)
+
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  step RoutineStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@unique([stepId, occurrenceDate])
+  @@index([userId, occurrenceDate])
+  @@map("routine_step_logs")
+}
+
+model Task {
+  id            String       @id @default(uuid(7)) @db.Char(36)
+  userId        String       @map("user_id") @db.Char(36)
+  title         String       @db.VarChar(200)
+  notes         String?      @db.Text
+  categoryId    String?      @map("category_id") @db.Char(36)
+  priority      TaskPriority @default(MEDIUM)
+  /// Due instant (UTC). Date-only due dates are stored as the start of that local day.
+  dueAt         DateTime?    @map("due_at") @db.DateTime(3)
+  dueHasTime    Boolean      @default(false) @map("due_has_time")
+  remindAt      DateTime?    @map("remind_at") @db.DateTime(3)
+  completedAt   DateTime?    @map("completed_at") @db.DateTime(3)
+  createdById   String?      @map("created_by_id") @db.Char(36)
+  updatedById   String?      @map("updated_by_id") @db.Char(36)
+  /// Who should do it; NULL means the owner.
+  assigneeId    String?      @map("assignee_id") @db.Char(36)
+  completedById String?      @map("completed_by_id") @db.Char(36)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category       TaskCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdBy      User?           @relation("taskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy      User?           @relation("taskUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  assignee       User?           @relation("taskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  completedBy    User?           @relation("taskCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
+  assistantNotes AssistantNote[]
+
+  @@index([userId, completedAt, dueAt])
+  @@index([createdById])
+  @@index([updatedById])
+  @@index([assigneeId])
+  @@index([completedById])
+  @@index([userId, remindAt])
+  @@index([categoryId])
+  @@map("tasks")
+}
+
+// ── Automation ───────────────────────────────────────────────────────────────
+
+model Notification {
+  id           String           @id @default(uuid(7)) @db.Char(36)
+  userId       String           @map("user_id") @db.Char(36)
+  type         NotificationType
+  title        String           @db.VarChar(160)
+  body         String?          @db.VarChar(500)
+  /// In-app path to open, e.g. /tasks
+  link         String?          @db.VarChar(255)
+  sourceType   String?          @map("source_type") @db.VarChar(32)
+  sourceId     String?          @map("source_id") @db.VarChar(64)
+  /// Idempotency key: the same reminder can never be created twice.
+  dedupeKey    String           @map("dedupe_key") @db.VarChar(191)
+  scheduledFor DateTime?        @map("scheduled_for") @db.DateTime(3)
+  readAt       DateTime?        @map("read_at") @db.DateTime(3)
+  /// Who caused it (the other person in the workspace); NULL for reminders and automations.
+  actorId      String?          @map("actor_id") @db.Char(36)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  actor User? @relation("notificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, dedupeKey])
+  @@index([actorId])
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// State of background jobs: a lease lock for safe concurrency, a cursor for recovery after
+/// downtime, and failure tracking. Phase 6 builds the automation engine on top of this table.
+model ScheduledJob {
+  name                String    @id @db.VarChar(64)
+  cursor              DateTime? @db.DateTime(3)
+  lockedUntil         DateTime? @map("locked_until") @db.DateTime(3)
+  lockedBy            String?   @map("locked_by") @db.VarChar(64)
+  lastStartedAt       DateTime? @map("last_started_at") @db.DateTime(3)
+  lastSucceededAt     DateTime? @map("last_succeeded_at") @db.DateTime(3)
+  lastFailedAt        DateTime? @map("last_failed_at") @db.DateTime(3)
+  lastError           String?   @map("last_error") @db.VarChar(1000)
+  consecutiveFailures Int       @default(0) @map("consecutive_failures") @db.UnsignedInt
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("scheduled_jobs")
+}
+
+// ── Finance (Phase 3) ───────────────────────────────────────────────────────
+// Money is DECIMAL(15,2), never floating point. The code works in integer centavos.
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum TransactionSource {
+  MANUAL
+  BILL_PAYMENT
+}
+
+enum BillFrequency {
+  ONE_TIME
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum SavingsEntryType {
+  CONTRIBUTION
+  WITHDRAWAL
+}
+
+/// Cash, GCash, Maya, Bank Transfer, Debit/Credit Card and Other, created per owner.
+model PaymentMethod {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  slug      String   @db.VarChar(32)
+  name      String   @db.VarChar(40)
+  sortOrder Int      @default(0) @map("sort_order") @db.UnsignedSmallInt
+  isSystem  Boolean  @default(true) @map("is_system")
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  bills        Bill[]
+  billPayments BillPayment[]
+
+  @@unique([userId, slug])
+  @@map("payment_methods")
+}
+
+/// Income and expenses. `amount` is always positive; `type` gives the direction.
+model Transaction {
+  id              String            @id @default(uuid(7)) @db.Char(36)
+  userId          String            @map("user_id") @db.Char(36)
+  type            TransactionType
+  amount          Decimal           @db.Decimal(15, 2)
+  /// Slug from the fixed category lists in @sls/shared
+  category        String            @db.VarChar(32)
+  /// Local (Manila) date of the transaction
+  occurredOn      DateTime          @map("occurred_on") @db.Date
+  description     String            @db.VarChar(120)
+  notes           String?           @db.Text
+  paymentMethodId String?           @map("payment_method_id") @db.Char(36)
+  /// BILL_PAYMENT rows are created by paying a bill and change only through Bills.
+  source          TransactionSource @default(MANUAL)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
+
+  shoppingList  ShoppingList?
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paymentMethod PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
+  billPayment   BillPayment?
+
+  @@index([userId, occurredOn])
+  @@index([userId, type, occurredOn])
+  @@index([paymentMethodId])
+  @@map("transactions")
+}
+
+/// One budget per owner and month.
+model Budget {
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  userId         String   @map("user_id") @db.Char(36)
+  /// YYYY-MM
+  month          String   @db.Char(7)
+  /// NULL: use the income actually recorded in the month
+  plannedIncome  Decimal? @map("planned_income") @db.Decimal(15, 2)
+  plannedSavings Decimal  @default(0) @map("planned_savings") @db.Decimal(15, 2)
+  /// Alert levels in percent, from 50, 80 and 100
+  alertLevels    Json     @map("alert_levels")
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categories BudgetCategory[]
+
+  @@unique([userId, month])
+  @@map("budgets")
+}
+
+/// A category line of a budget: a spending limit, or a reserved essential amount.
+model BudgetCategory {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  budgetId    String   @map("budget_id") @db.Char(36)
+  category    String   @db.VarChar(32)
+  limitAmount Decimal? @map("limit_amount") @db.Decimal(15, 2)
+  reserved    Boolean  @default(false)
+
+  budget Budget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  @@unique([budgetId, category])
+  @@map("budget_categories")
+}
+
+model Bill {
+  id                 String        @id @default(uuid(7)) @db.Char(36)
+  userId             String        @map("user_id") @db.Char(36)
+  name               String        @db.VarChar(80)
+  category           String        @db.VarChar(32)
+  amount             Decimal       @db.Decimal(15, 2)
+  frequency          BillFrequency
+  firstDueDate       DateTime      @map("first_due_date") @db.Date
+  endDate            DateTime?     @map("end_date") @db.Date
+  reminderDaysBefore Int           @default(3) @map("reminder_days_before") @db.UnsignedTinyInt
+  paymentMethodId    String?       @map("payment_method_id") @db.Char(36)
+  notes              String?       @db.Text
+  active             Boolean       @default(true)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paymentMethod PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
+  payments      BillPayment[]
+
+  @@index([userId, active])
+  @@index([paymentMethodId])
+  @@map("bills")
+}
+
+/// One payment of one due date. The unique key makes a second payment of the same due date
+/// impossible; the linked expense is created in the same database transaction.
+model BillPayment {
+  id              String   @id @default(uuid(7)) @db.Char(36)
+  userId          String   @map("user_id") @db.Char(36)
+  billId          String   @map("bill_id") @db.Char(36)
+  dueDate         DateTime @map("due_date") @db.Date
+  /// Amount paid, kept as history even if the bill's amount changes later
+  amount          Decimal  @db.Decimal(15, 2)
+  paidOn          DateTime @map("paid_on") @db.Date
+  paymentMethodId String?  @map("payment_method_id") @db.Char(36)
+  transactionId   String   @unique @map("transaction_id") @db.Char(36)
+  note            String?  @db.VarChar(200)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The services refuse to delete a bill with payments or a payment's expense directly;
+  /// cascades only apply when the owner's whole account is deleted.
+  bill          Bill           @relation(fields: [billId], references: [id], onDelete: Cascade)
+  paymentMethod PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
+  transaction   Transaction    @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@unique([billId, dueDate])
+  @@index([userId, paidOn])
+  @@index([paymentMethodId])
+  @@map("bill_payments")
+}
+
+/// A savings goal. Its balance is never stored: it is the sum of its ledger entries.
+model SavingsGoal {
+  id              String    @id @default(uuid(7)) @db.Char(36)
+  userId          String    @map("user_id") @db.Char(36)
+  name            String    @db.VarChar(80)
+  targetAmount    Decimal?  @map("target_amount") @db.Decimal(15, 2)
+  targetDate      DateTime? @map("target_date") @db.Date
+  isEmergencyFund Boolean   @default(false) @map("is_emergency_fund")
+  archivedAt      DateTime? @map("archived_at") @db.DateTime(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries SavingsEntry[]
+
+  @@index([userId, archivedAt])
+  @@map("savings_goals")
+}
+
+/// The savings ledger: contributions and withdrawals, never edited in place.
+model SavingsEntry {
+  id         String           @id @default(uuid(7)) @db.Char(36)
+  userId     String           @map("user_id") @db.Char(36)
+  goalId     String           @map("goal_id") @db.Char(36)
+  type       SavingsEntryType
+  amount     Decimal          @db.Decimal(15, 2)
+  occurredOn DateTime         @map("occurred_on") @db.Date
+  note       String?          @db.VarChar(200)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// A goal with entries is archived, never deleted (the service refuses).
+  goal SavingsGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, occurredOn])
+  @@index([userId, occurredOn])
+  @@map("savings_entries")
+}
+
+// ── Kitchen (Phase 4) ───────────────────────────────────────────────────────
+// Nutrition values are integers: kcal whole, grams of macros in tenths.
+
+enum RecipeDifficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum NutritionSource {
+  LABEL
+  ESTIMATE
+}
+
+model Recipe {
+  id              String           @id @default(uuid(7)) @db.Char(36)
+  userId          String           @map("user_id") @db.Char(36)
+  name            String           @db.VarChar(100)
+  description     String?          @db.Text
+  category        String           @db.VarChar(32)
+  difficulty      RecipeDifficulty @default(BEGINNER)
+  servings        Int              @db.UnsignedSmallInt
+  prepMinutes     Int              @default(0) @map("prep_minutes") @db.UnsignedSmallInt
+  cookMinutes     Int              @default(0) @map("cook_minutes") @db.UnsignedSmallInt
+  temperature     String?          @db.VarChar(40)
+  /// List of equipment names
+  equipment       Json
+  safetyNotes     String?          @map("safety_notes") @db.Text
+  favorite        Boolean          @default(false)
+  /// Nutrition per serving; NULL when unknown
+  kcal            Int?             @db.UnsignedInt
+  proteinTenths   Int?             @map("protein_tenths") @db.UnsignedInt
+  carbsTenths     Int?             @map("carbs_tenths") @db.UnsignedInt
+  fatTenths       Int?             @map("fat_tenths") @db.UnsignedInt
+  fiberTenths     Int?             @map("fiber_tenths") @db.UnsignedInt
+  nutritionSource NutritionSource? @map("nutrition_source")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+
+  mealPlans   MealPlan[]
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ingredients RecipeIngredient[]
+  steps       RecipeStep[]
+
+  @@index([userId, name])
+  @@map("recipes")
+}
+
+model RecipeIngredient {
+  id            String   @id @default(uuid(7)) @db.Char(36)
+  recipeId      String   @map("recipe_id") @db.Char(36)
+  position      Int      @db.UnsignedSmallInt
+  name          String   @db.VarChar(80)
+  /// NULL for "to taste"
+  quantity      Decimal? @db.Decimal(10, 3)
+  unit          String?  @db.VarChar(16)
+  note          String?  @db.VarChar(80)
+  /// Estimated cost for the whole recipe; always an estimate
+  estimatedCost Decimal? @map("estimated_cost") @db.Decimal(15, 2)
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@index([recipeId, position])
+  @@map("recipe_ingredients")
+}
+
+model RecipeStep {
+  id           String @id @default(uuid(7)) @db.Char(36)
+  recipeId     String @map("recipe_id") @db.Char(36)
+  position     Int    @db.UnsignedSmallInt
+  text         String @db.Text
+  timerMinutes Int?   @map("timer_minutes") @db.UnsignedSmallInt
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@index([recipeId, position])
+  @@map("recipe_steps")
+}
+
+enum FoodState {
+  RAW
+  COOKED
+  PACKAGED
+}
+
+enum MealSlot {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+
+enum FoodLogKind {
+  FOOD
+  RECIPE
+  MANUAL
+  MEAL_PLAN
+}
+
+/// The owner's own food database. Numbers are per serving and say where they came from.
+model Food {
+  id            String          @id @default(uuid(7)) @db.Char(36)
+  userId        String          @map("user_id") @db.Char(36)
+  name          String          @db.VarChar(100)
+  brand         String?         @db.VarChar(80)
+  state         FoodState
+  servingLabel  String          @map("serving_label") @db.VarChar(80)
+  kcal          Int             @db.UnsignedInt
+  proteinTenths Int             @map("protein_tenths") @db.UnsignedInt
+  carbsTenths   Int             @map("carbs_tenths") @db.UnsignedInt
+  fatTenths     Int             @map("fat_tenths") @db.UnsignedInt
+  fiberTenths   Int             @map("fiber_tenths") @db.UnsignedInt
+  source        NutritionSource
+  createdAt     DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, name])
+  @@map("foods")
+}
+
+/// Daily targets the owner sets. NULL = no target for that value.
+model NutritionTarget {
+  userId        String   @id @map("user_id") @db.Char(36)
+  kcal          Int?     @db.UnsignedInt
+  proteinTenths Int?     @map("protein_tenths") @db.UnsignedInt
+  carbsTenths   Int?     @map("carbs_tenths") @db.UnsignedInt
+  fatTenths     Int?     @map("fat_tenths") @db.UnsignedInt
+  fiberTenths   Int?     @map("fiber_tenths") @db.UnsignedInt
+  waterMl       Int?     @map("water_ml") @db.UnsignedInt
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("nutrition_targets")
+}
+
+/// What was eaten. A snapshot: the name and totals are copied when logged, and `source_id` is a
+/// plain reference (no foreign key), so editing or deleting a food never changes history.
+model FoodLog {
+  id              String          @id @default(uuid(7)) @db.Char(36)
+  userId          String          @map("user_id") @db.Char(36)
+  date            DateTime        @db.Date
+  meal            MealSlot
+  kind            FoodLogKind
+  sourceId        String?         @map("source_id") @db.Char(36)
+  name            String          @db.VarChar(100)
+  state           FoodState?
+  /// Servings eaten, up to 3 decimals
+  servings        Decimal         @db.Decimal(10, 3)
+  servingLabel    String?         @map("serving_label") @db.VarChar(80)
+  kcal            Int             @db.UnsignedInt
+  proteinTenths   Int             @map("protein_tenths") @db.UnsignedInt
+  carbsTenths     Int             @map("carbs_tenths") @db.UnsignedInt
+  fatTenths       Int             @map("fat_tenths") @db.UnsignedInt
+  fiberTenths     Int             @map("fiber_tenths") @db.UnsignedInt
+  nutritionSource NutritionSource @map("nutrition_source")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("food_logs")
+}
+
+model WaterLog {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  date      DateTime @db.Date
+  ml        Int      @db.UnsignedSmallInt
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("water_logs")
+}
+
+enum MealStatus {
+  PLANNED
+  EATEN
+  SKIPPED
+}
+
+/// A planned meal. PLANNED never counts as eaten; EATEN may point at the nutrition entry made
+/// when the owner confirmed it. The title is kept so the plan survives a deleted recipe.
+model MealPlan {
+  id        String     @id @default(uuid(7)) @db.Char(36)
+  userId    String     @map("user_id") @db.Char(36)
+  date      DateTime   @db.Date
+  meal      MealSlot
+  recipeId  String?    @map("recipe_id") @db.Char(36)
+  title     String     @db.VarChar(100)
+  servings  Decimal    @db.Decimal(10, 3)
+  notes     String?    @db.VarChar(300)
+  status    MealStatus @default(PLANNED)
+  foodLogId String?    @unique @map("food_log_id") @db.Char(36)
+  createdAt DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe Recipe? @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+
+  @@index([userId, date])
+  @@index([recipeId])
+  @@map("meal_plans")
+}
+
+enum InventoryLocation {
+  PANTRY
+  FRIDGE
+  FREEZER
+  HOUSEHOLD
+}
+
+enum StockReason {
+  USED
+  COOKED
+  DISCARDED
+  ADDED
+  PURCHASED
+  ADJUSTED
+}
+
+/// A shopping list. Prices on it are estimates until the owner confirms the purchase; only then
+/// can one Finance expense be recorded (transaction_id), and only once (completed_at).
+model ShoppingList {
+  id            String    @id @default(uuid(7)) @db.Char(36)
+  userId        String    @map("user_id") @db.Char(36)
+  name          String    @db.VarChar(80)
+  notes         String?   @db.VarChar(300)
+  completedAt   DateTime? @map("completed_at") @db.DateTime(3)
+  transactionId String?   @unique @map("transaction_id") @db.Char(36)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transaction Transaction?   @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  items       ShoppingItem[]
+
+  @@index([userId, createdAt])
+  @@map("shopping_lists")
+}
+
+model ShoppingItem {
+  id             String            @id @default(uuid(7)) @db.Char(36)
+  listId         String            @map("list_id") @db.Char(36)
+  position       Int               @db.UnsignedSmallInt
+  name           String            @db.VarChar(100)
+  quantity       Decimal?          @db.Decimal(10, 3)
+  unit           String?           @db.VarChar(16)
+  estimatedPrice Decimal?          @map("estimated_price") @db.Decimal(15, 2)
+  actualPrice    Decimal?          @map("actual_price") @db.Decimal(15, 2)
+  purchased      Boolean           @default(false)
+  location       InventoryLocation @default(PANTRY)
+  note           String?           @db.VarChar(200)
+
+  list ShoppingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@index([listId, position])
+  @@map("shopping_items")
+}
+
+/// Pantry, fridge, freezer and household stock. Quantity never goes below zero.
+model InventoryItem {
+  id         String            @id @default(uuid(7)) @db.Char(36)
+  userId     String            @map("user_id") @db.Char(36)
+  name       String            @db.VarChar(100)
+  location   InventoryLocation
+  quantity   Decimal           @db.Decimal(10, 3)
+  unit       String?           @db.VarChar(16)
+  lowStockAt Decimal?          @map("low_stock_at") @db.Decimal(10, 3)
+  expiresOn  DateTime?         @map("expires_on") @db.Date
+  notes      String?           @db.VarChar(300)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usage InventoryUsage[]
+
+  @@index([userId, location])
+  @@index([userId, expiresOn])
+  @@map("inventory_items")
+}
+
+/// Every change to stock, signed: negative used, positive added.
+model InventoryUsage {
+  id        String      @id @default(uuid(7)) @db.Char(36)
+  userId    String      @map("user_id") @db.Char(36)
+  itemId    String      @map("item_id") @db.Char(36)
+  change    Decimal     @db.Decimal(10, 3)
+  reason    StockReason
+  note      String?     @db.VarChar(200)
+  date      DateTime    @db.Date
+  createdAt DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId, createdAt])
+  @@index([userId, date])
+  @@map("inventory_usage")
+}
+
+enum ChoreFrequency {
+  ONCE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+/// A household chore on a schedule. Its due dates are computed (packages/shared/src/household.ts).
+model Chore {
+  id           String         @id @default(uuid(7)) @db.Char(36)
+  userId       String         @map("user_id") @db.Char(36)
+  title        String         @db.VarChar(100)
+  category     String         @db.VarChar(32)
+  frequency    ChoreFrequency
+  every        Int            @default(1) @db.UnsignedTinyInt
+  /// WEEKLY: bit mask, Sunday = 1 … Saturday = 64
+  weekdaysMask Int            @default(0) @map("weekdays_mask") @db.UnsignedTinyInt
+  dayOfMonth   Int?           @map("day_of_month") @db.UnsignedTinyInt
+  startDate    DateTime       @map("start_date") @db.Date
+  reminderTime String?        @map("reminder_time") @db.Char(5)
+  notes        String?        @db.VarChar(300)
+  active       Boolean        @default(true)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  completions ChoreCompletion[]
+
+  @@index([userId, active])
+  @@map("chores")
+}
+
+/// One due date done. The unique key makes completing it twice impossible.
+model ChoreCompletion {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  userId      String   @map("user_id") @db.Char(36)
+  choreId     String   @map("chore_id") @db.Char(36)
+  dueDate     DateTime @map("due_date") @db.Date
+  completedAt DateTime @default(now()) @map("completed_at") @db.DateTime(3)
+  note        String?  @db.VarChar(200)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chore Chore @relation(fields: [choreId], references: [id], onDelete: Cascade)
+
+  @@unique([choreId, dueDate])
+  @@index([userId, dueDate])
+  @@map("chore_completions")
+}
+
+enum HabitTarget {
+  DAILY
+  WEEKLY
+}
+
+enum CheckinStatus {
+  DONE
+  REST
+}
+
+enum GoalPeriod {
+  TOTAL
+  DAILY
+  WEEKLY
+}
+
+/// A habit. Streaks and progress are computed from check-ins (packages/shared/src/habits.ts).
+model Habit {
+  id               String      @id @default(uuid(7)) @db.Char(36)
+  userId           String      @map("user_id") @db.Char(36)
+  name             String      @db.VarChar(80)
+  area             String      @db.VarChar(32)
+  target           HabitTarget
+  timesPerWeek     Int         @default(7) @map("times_per_week") @db.UnsignedTinyInt
+  /// DAILY: planned rest weekdays as a bit mask, Sunday = 1 … Saturday = 64
+  restWeekdaysMask Int         @default(0) @map("rest_weekdays_mask") @db.UnsignedTinyInt
+  startDate        DateTime    @map("start_date") @db.Date
+  routineId        String?     @map("routine_id") @db.Char(36)
+  notes            String?     @db.VarChar(300)
+  archived         Boolean     @default(false)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  routine  Schedule?      @relation(fields: [routineId], references: [id], onDelete: SetNull)
+  checkins HabitCheckin[]
+  goals    Goal[]
+
+  @@index([userId, archived])
+  @@map("habits")
+}
+
+/// One day of a habit: done, or a rest day. Absent = nothing recorded.
+model HabitCheckin {
+  id        String        @id @default(uuid(7)) @db.Char(36)
+  userId    String        @map("user_id") @db.Char(36)
+  habitId   String        @map("habit_id") @db.Char(36)
+  date      DateTime      @db.Date
+  status    CheckinStatus
+  createdAt DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, date])
+  @@index([userId, date])
+  @@map("habit_checkins")
+}
+
+model Goal {
+  id        String     @id @default(uuid(7)) @db.Char(36)
+  userId    String     @map("user_id") @db.Char(36)
+  title     String     @db.VarChar(100)
+  unit      String     @db.VarChar(20)
+  target    Decimal    @db.Decimal(13, 3)
+  period    GoalPeriod
+  startDate DateTime   @map("start_date") @db.Date
+  deadline  DateTime?  @db.Date
+  habitId   String?    @map("habit_id") @db.Char(36)
+  notes     String?    @db.VarChar(300)
+  archived  Boolean    @default(false)
+  createdAt DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  habit   Habit?      @relation(fields: [habitId], references: [id], onDelete: SetNull)
+  entries GoalEntry[]
+
+  @@index([userId, archived])
+  @@map("goals")
+}
+
+model GoalEntry {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  goalId    String   @map("goal_id") @db.Char(36)
+  date      DateTime @db.Date
+  amount    Decimal  @db.Decimal(13, 3)
+  note      String?  @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, date])
+  @@map("goal_entries")
+}
+
+enum SleepSource {
+  USER
+  IMPORT
+}
+
+enum SleepReminderKind {
+  BEDTIME
+  WIND_DOWN
+  WAKE_UP
+}
+
+/// One night, filed under the date you woke up (one per date). Instants are computed from the
+/// clock times across midnight (packages/shared/src/sleep.ts). Notes are encrypted.
+model SleepLog {
+  id           String      @id @default(uuid(7)) @db.Char(36)
+  userId       String      @map("user_id") @db.Char(36)
+  date         DateTime    @db.Date
+  bedtime      String      @db.Char(5)
+  asleepTime   String?     @map("asleep_time") @db.Char(5)
+  wakeTime     String      @map("wake_time") @db.Char(5)
+  bedAt        DateTime    @map("bed_at") @db.DateTime(3)
+  asleepAt     DateTime?   @map("asleep_at") @db.DateTime(3)
+  wakeAt       DateTime    @map("wake_at") @db.DateTime(3)
+  inBedMinutes Int         @map("in_bed_minutes") @db.UnsignedSmallInt
+  sleepMinutes Int         @map("sleep_minutes") @db.UnsignedSmallInt
+  awakenings   Int?        @db.UnsignedTinyInt
+  awakeMinutes Int?        @map("awake_minutes") @db.UnsignedSmallInt
+  napMinutes   Int?        @map("nap_minutes") @db.UnsignedSmallInt
+  quality      Int?        @db.UnsignedTinyInt
+  energy       Int?        @db.UnsignedTinyInt
+  notesSealed  String?     @map("notes_sealed") @db.Text
+  source       SleepSource @default(USER)
+  importId     String?     @map("import_id") @db.Char(36)
+  remMinutes   Int?        @map("rem_minutes") @db.UnsignedSmallInt
+  deepMinutes  Int?        @map("deep_minutes") @db.UnsignedSmallInt
+  lightMinutes Int?        @map("light_minutes") @db.UnsignedSmallInt
+  createdAt    DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  import  SleepImportLog? @relation(fields: [importId], references: [id], onDelete: Cascade)
+  factors SleepFactor?
+
+  @@unique([userId, date])
+  @@index([importId])
+  @@map("sleep_logs")
+}
+
+/// Optional factors for one night. NULL = not recorded.
+model SleepFactor {
+  sleepLogId      String   @id @map("sleep_log_id") @db.Char(36)
+  caffeineCups    Int?     @map("caffeine_cups") @db.UnsignedTinyInt
+  exerciseMinutes Int?     @map("exercise_minutes") @db.UnsignedSmallInt
+  stress          Int?     @db.UnsignedTinyInt
+  screenMinutes   Int?     @map("screen_minutes") @db.UnsignedSmallInt
+  lateMeal        Boolean? @map("late_meal")
+  room            Json?
+  alcoholDrinks   Int?     @map("alcohol_drinks") @db.UnsignedTinyInt
+
+  log SleepLog @relation(fields: [sleepLogId], references: [id], onDelete: Cascade)
+
+  @@map("sleep_factors")
+}
+
+model SleepGoal {
+  userId            String   @id @map("user_id") @db.Char(36)
+  bedtime           String?  @db.Char(5)
+  wakeTime          String?  @map("wake_time") @db.Char(5)
+  durationMinutes   Int?     @map("duration_minutes") @db.UnsignedSmallInt
+  windDownRoutineId String?  @map("wind_down_routine_id") @db.Char(36)
+  wakeRoutineId     String?  @map("wake_routine_id") @db.Char(36)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  windDownRoutine Schedule? @relation("windDownRoutine", fields: [windDownRoutineId], references: [id], onDelete: SetNull)
+  wakeRoutine     Schedule? @relation("wakeRoutine", fields: [wakeRoutineId], references: [id], onDelete: SetNull)
+
+  @@map("sleep_goals")
+}
+
+model SleepReminder {
+  id           String            @id @default(uuid(7)) @db.Char(36)
+  userId       String            @map("user_id") @db.Char(36)
+  kind         SleepReminderKind
+  time         String            @db.Char(5)
+  /// Bit mask, Sunday = 1 … Saturday = 64; 0 = every day
+  weekdaysMask Int               @default(0) @map("weekdays_mask") @db.UnsignedTinyInt
+  enabled      Boolean           @default(true)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sleep_reminders")
+}
+
+/// One file import. Deleting it deletes the nights it created.
+model SleepImportLog {
+  id         String   @id @default(uuid(7)) @db.Char(36)
+  userId     String   @map("user_id") @db.Char(36)
+  sourceName String   @map("source_name") @db.VarChar(60)
+  fileName   String   @map("file_name") @db.VarChar(200)
+  records    Int      @db.UnsignedInt
+  skipped    Int      @db.UnsignedInt
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs SleepLog[]
+
+  @@index([userId])
+  @@map("sleep_import_logs")
+}
+
+/// Foundation for device and health-platform connections. No provider is implemented yet,
+/// so nothing writes here; the table exists so connecting and disconnecting can be added
+/// without a schema change.
+model SleepDeviceConnection {
+  id             String    @id @default(uuid(7)) @db.Char(36)
+  userId         String    @map("user_id") @db.Char(36)
+  provider       String    @db.VarChar(40)
+  connectedAt    DateTime  @map("connected_at") @db.DateTime(3)
+  disconnectedAt DateTime? @map("disconnected_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sleep_device_connections")
+}
+
+// ── Phase 5: health ─────────────────────────────────────────────────────────
+// Everything the owner writes is encrypted with HEALTH_DATA_KEY (AES-256-GCM) in a
+// `data_sealed` column. Only what is needed to sort, filter and remind stays in the clear:
+// dates and times, the kind of reading, and the reminder offset.
+
+enum HealthSource {
+  USER
+  IMPORT
+}
+
+enum HealthReadingType {
+  TEMPERATURE
+  BLOOD_PRESSURE
+  HEART_RATE
+  WEIGHT
+}
+
+enum HealthAiRole {
+  USER
+  ASSISTANT
+}
+
+enum HealthConsentKind {
+  AI_PROCESSING
+}
+
+model HealthProfile {
+  userId     String   @id @map("user_id") @db.Char(36)
+  dataSealed String   @map("data_sealed") @db.Text
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("health_profiles")
+}
+
+model HealthCondition {
+  id         String       @id @default(uuid(7)) @db.Char(36)
+  userId     String       @map("user_id") @db.Char(36)
+  source     HealthSource @default(USER)
+  dataSealed String       @map("data_sealed") @db.Text
+  createdAt  DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("health_conditions")
+}
+
+model HealthAllergy {
+  id         String       @id @default(uuid(7)) @db.Char(36)
+  userId     String       @map("user_id") @db.Char(36)
+  source     HealthSource @default(USER)
+  dataSealed String       @map("data_sealed") @db.Text
+  createdAt  DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("health_allergies")
+}
+
+model HealthMedication {
+  id         String       @id @default(uuid(7)) @db.Char(36)
+  userId     String       @map("user_id") @db.Char(36)
+  source     HealthSource @default(USER)
+  dataSealed String       @map("data_sealed") @db.Text
+  createdAt  DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("health_medications")
+}
+
+model HealthReading {
+  id         String            @id @default(uuid(7)) @db.Char(36)
+  userId     String            @map("user_id") @db.Char(36)
+  type       HealthReadingType
+  takenAt    DateTime          @map("taken_at") @db.DateTime(3)
+  source     HealthSource      @default(USER)
+  /// The values and notes.
+  dataSealed String            @map("data_sealed") @db.Text
+  createdAt  DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, takenAt])
+  @@map("health_readings")
+}
+
+model HealthSymptom {
+  id         String       @id @default(uuid(7)) @db.Char(36)
+  userId     String       @map("user_id") @db.Char(36)
+  startedOn  DateTime     @map("started_on") @db.Date
+  endedOn    DateTime?    @map("ended_on") @db.Date
+  source     HealthSource @default(USER)
+  dataSealed String       @map("data_sealed") @db.Text
+  createdAt  DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedOn])
+  @@map("health_symptoms")
+}
+
+model HealthAppointment {
+  id                  String       @id @default(uuid(7)) @db.Char(36)
+  userId              String       @map("user_id") @db.Char(36)
+  at                  DateTime     @db.DateTime(3)
+  remindMinutesBefore Int?         @map("remind_minutes_before") @db.UnsignedSmallInt
+  source              HealthSource @default(USER)
+  dataSealed          String       @map("data_sealed") @db.Text
+  createdAt           DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, at])
+  @@map("health_appointments")
+}
+
+/// One Health Checker result. Kept so the owner can see when each one was made.
+model HealthAssessment {
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  userId         String   @map("user_id") @db.Char(36)
+  conversationId String?  @map("conversation_id") @db.Char(36)
+  /// The result as shown, including whether it came from the rules alone or from AI.
+  dataSealed     String   @map("data_sealed") @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation HealthAiConversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([conversationId])
+  @@map("health_assessments")
+}
+
+model HealthAiConversation {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  userId      String   @map("user_id") @db.Char(36)
+  titleSealed String   @map("title_sealed") @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages    HealthAiMessage[]
+  assessments HealthAssessment[]
+
+  @@index([userId, updatedAt])
+  @@map("health_ai_conversations")
+}
+
+model HealthAiMessage {
+  id             String       @id @default(uuid(7)) @db.Char(36)
+  conversationId String       @map("conversation_id") @db.Char(36)
+  role           HealthAiRole
+  dataSealed     String       @map("data_sealed") @db.Text
+  createdAt      DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  conversation HealthAiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("health_ai_messages")
+}
+
+model HealthConsent {
+  id        String            @id @default(uuid(7)) @db.Char(36)
+  userId    String            @map("user_id") @db.Char(36)
+  kind      HealthConsentKind
+  granted   Boolean
+  decidedAt DateTime          @map("decided_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind])
+  @@map("health_consents")
+}
+
+// ── Intelligence (Phase 6) ──────────────────────────────────────────────────
+// Rules and run history for the automation engine, saved weekly reports, assistant
+// conversations and food-photo estimates. Assistant text, report snapshots and photo results
+// are sealed (AES-256-GCM) because they can contain sleep or health details.
+
+model AutomationRule {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  kind      String   @db.VarChar(40)
+  enabled   Boolean
+  /// HH:mm local time, for time-based automations
+  time      String?  @db.Char(5)
+  /// Weekdays 0 (Sunday) to 6, for time-based automations
+  weekdays  Json?
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind])
+  @@map("automation_rules")
+}
+
+enum AutomationRunStatus {
+  SUCCEEDED
+  SKIPPED
+  FAILED
+}
+
+model AutomationLog {
+  id           String              @id @default(uuid(7)) @db.Char(36)
+  userId       String              @map("user_id") @db.Char(36)
+  kind         String              @db.VarChar(40)
+  /// kind:date for scheduled runs, kind:manual:<ms> for "Run now"; never repeats once succeeded
+  runKey       String              @map("run_key") @db.VarChar(96)
+  status       AutomationRunStatus
+  attempts     Int                 @default(1) @db.UnsignedTinyInt
+  manual       Boolean             @default(false)
+  late         Boolean             @default(false)
+  scheduledFor DateTime?           @map("scheduled_for") @db.DateTime(3)
+  startedAt    DateTime            @map("started_at") @db.DateTime(3)
+  finishedAt   DateTime            @map("finished_at") @db.DateTime(3)
+  message      String?             @db.VarChar(1000)
+  error        String?             @db.VarChar(1000)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, runKey])
+  @@index([userId, finishedAt])
+  @@map("automation_logs")
+}
+
+model WeeklyReport {
+  id         String    @id @default(uuid(7)) @db.Char(36)
+  userId     String    @map("user_id") @db.Char(36)
+  weekStart  DateTime  @map("week_start") @db.Date
+  /// Sealed JSON of the calculated report
+  dataSealed String    @map("data_sealed") @db.MediumText
+  /// Sealed JSON { summary, highlights, dropped } of the optional AI summary
+  aiSealed   String?   @map("ai_sealed") @db.Text
+  aiAt       DateTime? @map("ai_at") @db.DateTime(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+  @@map("weekly_reports")
+}
+
+model AiConversation {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  userId      String   @map("user_id") @db.Char(36)
+  titleSealed String   @map("title_sealed") @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AiMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("ai_conversations")
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+}
+
+model AiMessage {
+  id             String        @id @default(uuid(7)) @db.Char(36)
+  conversationId String        @map("conversation_id") @db.Char(36)
+  role           AiMessageRole
+  contentSealed  String        @map("content_sealed") @db.MediumText
+  /// Plain labels of the tools used, e.g. ["Tasks","Budget"]
+  lookedAt       Json          @map("looked_at")
+  /// Sealed JSON list of proposed actions and their status
+  actionsSealed  String?       @map("actions_sealed") @db.MediumText
+  createdAt      DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
+}
+
+enum PhotoAnalysisStatus {
+  PENDING
+  CONFIRMED
+  DISCARDED
+}
+
+model FoodPhotoAnalysis {
+  id           String              @id @default(uuid(7)) @db.Char(36)
+  userId       String              @map("user_id") @db.Char(36)
+  meal         MealSlot
+  status       PhotoAnalysisStatus @default(PENDING)
+  /// Sealed JSON { items, notes }; the photo itself is never stored
+  resultSealed String              @map("result_sealed") @db.Text
+  provider     String              @db.VarChar(40)
+  foodLogIds   Json?               @map("food_log_ids")
+  createdAt    DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  decidedAt    DateTime?           @map("decided_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("food_photo_analyses")
+}
+
+// ── Shared partner workspace ─────────────────────────────────────────────────
+// One owner invites one partner. The partner never owns the owner's records: she acts on them
+// through the workspace, within the permissions in role_permissions, and every change records
+// who made it.
+
+enum WorkspaceRole {
+  OWNER
+  PARTNER
+}
+
+enum MemberStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum WorkspaceType {
+  SOLO
+  PARTNER
+}
+
+model SharedWorkspace {
+  id        String        @id @default(uuid(7)) @db.Char(36)
+  ownerId   String        @unique @map("owner_id") @db.Char(36)
+  /// SOLO: private to the owner. PARTNER: shared with one partner (or waiting for one).
+  type      WorkspaceType @default(SOLO)
+  name      String?       @db.VarChar(80)
+  createdAt DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+
+  owner          User                @relation("workspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members        WorkspaceMember[]
+  invitations    PartnerInvitation[]
+  permissions    RolePermission[]
+  assistantNotes AssistantNote[]
+  messages       SharedMessage[]
+
+  @@map("shared_workspaces")
+}
+
+/// The owner–partner relationship (the specification's user_relationships).
+model WorkspaceMember {
+  id          String        @id @default(uuid(7)) @db.Char(36)
+  workspaceId String        @map("workspace_id") @db.Char(36)
+  userId      String        @unique @map("user_id") @db.Char(36)
+  role        WorkspaceRole @default(PARTNER)
+  status      MemberStatus  @default(ACTIVE)
+  /// TRUE while active, NULL once revoked: the unique index allows one active partner.
+  activeSlot  Boolean?      @map("active_slot")
+  joinedAt    DateTime      @default(now()) @map("joined_at") @db.DateTime(3)
+  revokedAt   DateTime?     @map("revoked_at") @db.DateTime(3)
+
+  workspace SharedWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, activeSlot])
+  @@map("workspace_members")
+}
+
+model PartnerInvitation {
+  id             String             @id @default(uuid(7)) @db.Char(36)
+  workspaceId    String             @map("workspace_id") @db.Char(36)
+  email          String             @db.VarChar(191)
+  name           String?            @db.VarChar(80)
+  /// SHA-256 of the token in the link; the token itself is never stored
+  tokenHash      String             @unique @map("token_hash") @db.Char(64)
+  createdById    String             @map("created_by_id") @db.Char(36)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  expiresAt      DateTime           @map("expires_at") @db.DateTime(3)
+  acceptedAt     DateTime?          @map("accepted_at") @db.DateTime(3)
+  acceptedUserId String?            @map("accepted_user_id") @db.Char(36)
+  revokedAt      DateTime?          @map("revoked_at") @db.DateTime(3)
+  delivery       InvitationDelivery @default(LINK)
+  emailSentAt    DateTime?          @map("email_sent_at") @db.DateTime(3)
+
+  workspace SharedWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@map("partner_invitations")
+}
+
+enum InvitationDelivery {
+  LINK
+  EMAIL
+}
+
+model RolePermission {
+  id          String        @id @default(uuid(7)) @db.Char(36)
+  workspaceId String        @map("workspace_id") @db.Char(36)
+  role        WorkspaceRole
+  permission  String        @db.VarChar(40)
+  allowed     Boolean
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace SharedWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, role, permission])
+  @@map("role_permissions")
+}
+
+enum ActivityStatus {
+  PENDING
+  COMPLETED
+  POSTPONED
+  CANCELLED
+}
+
+/// Progress of one occurrence of a recurring series, keyed by its rule-generated start.
+model ScheduleOccurrenceState {
+  id            String         @id @default(uuid(7)) @db.Char(36)
+  scheduleId    String         @map("schedule_id") @db.Char(36)
+  originalStart DateTime       @map("original_start") @db.DateTime(3)
+  status        ActivityStatus
+  updatedById   String?        @map("updated_by_id") @db.Char(36)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  schedule  Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  updatedBy User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([scheduleId, originalStart])
+  @@index([updatedById])
+  @@map("schedule_occurrence_states")
+}
+
+enum NoteKind {
+  MESSAGE
+  SUGGESTION
+  REMINDER
+  INSTRUCTION
+  JOURNAL
+}
+
+enum NoteStatus {
+  OPEN
+  DONE
+  ACCEPTED
+  DECLINED
+}
+
+/// Notes in the shared workspace: messages, suggestions (accepted or declined by the owner),
+/// reminders, instructions and the shared activity journal.
+model AssistantNote {
+  id           String     @id @default(uuid(7)) @db.Char(36)
+  workspaceId  String     @map("workspace_id") @db.Char(36)
+  authorId     String     @map("author_id") @db.Char(36)
+  kind         NoteKind
+  title        String?    @db.VarChar(120)
+  body         String     @db.Text
+  important    Boolean    @default(false)
+  pinned       Boolean    @default(false)
+  status       NoteStatus @default(OPEN)
+  scheduleId   String?    @map("schedule_id") @db.Char(36)
+  taskId       String?    @map("task_id") @db.Char(36)
+  resolvedById String?    @map("resolved_by_id") @db.Char(36)
+  resolvedAt   DateTime?  @map("resolved_at") @db.DateTime(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+
+  workspace  SharedWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  author     User            @relation("noteAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  resolvedBy User?           @relation("noteResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+  schedule   Schedule?       @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  task       Task?           @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([authorId])
+  @@index([resolvedById])
+  @@index([scheduleId])
+  @@index([taskId])
+  @@map("assistant_notes")
+}
+
+enum ThreadType {
+  GENERAL
+  SCHEDULE
+  TASK
+  NOTE
+}
+
+/// Messages between the owner and the partner, in a general thread or about one schedule,
+/// task or note.
+model SharedMessage {
+  id          String     @id @default(uuid(7)) @db.Char(36)
+  workspaceId String     @map("workspace_id") @db.Char(36)
+  authorId    String     @map("author_id") @db.Char(36)
+  threadType  ThreadType @map("thread_type")
+  /// The schedule, task or note id; NULL for the general thread
+  threadId    String?    @map("thread_id") @db.Char(36)
+  body        String     @db.Text
+  createdAt   DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  editedAt    DateTime?  @map("edited_at") @db.DateTime(3)
+
+  workspace SharedWorkspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  author    User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  reactions MessageReaction[]
+
+  @@index([workspaceId, threadType, threadId, createdAt], map: "shared_messages_thread_idx")
+  @@index([authorId])
+  @@map("shared_messages")
+}
+
+model MessageReaction {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  messageId String   @map("message_id") @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  emoji     String   @db.VarChar(16)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  message SharedMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([userId])
+  @@map("message_reactions")
+}
+
+// ── Phase 8: backup and restore ─────────────────────────────────────────────
+
+enum BackupKind {
+  DAILY
+  WEEKLY
+}
+
+enum BackupStatus {
+  VERIFIED
+  FAILED
+  DELETED
+}
+
+/// One row (id 1): automatic backups and the owner's consent to include health and sleep records.
+model BackupSettings {
+  id                 Int       @id @default(1) @db.UnsignedTinyInt
+  autoEnabled        Boolean   @default(true) @map("auto_enabled")
+  includeSensitive   Boolean   @default(false) @map("include_sensitive")
+  sensitiveConsentAt DateTime? @map("sensitive_consent_at")
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@map("backup_settings")
+}
+
+/// An automatic backup file on the server, and the result of checking it after writing.
+model BackupRecord {
+  id                String       @id @default(uuid(7)) @db.Char(36)
+  kind              BackupKind
+  localDate         DateTime     @map("local_date") @db.Date
+  fileName          String       @unique @map("file_name") @db.VarChar(191)
+  sizeBytes         Int          @map("size_bytes") @db.UnsignedInt
+  includesSensitive Boolean      @map("includes_sensitive")
+  rowCount          Int          @map("row_count") @db.UnsignedInt
+  status            BackupStatus
+  error             String?      @db.VarChar(500)
+  createdAt         DateTime     @default(now()) @map("created_at")
+  verifiedAt        DateTime?    @map("verified_at")
+
+  @@unique([kind, localDate])
+  @@index([createdAt])
+  @@map("backup_records")
+}
+
+// ── Phase 7: offline changes ────────────────────────────────────────────────
+
+/// The first response to a change sent with an Idempotency-Key, replayed if the same change
+/// arrives again (a device resending its offline queue). Kept 7 days.
+model IdempotencyKey {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  userId      String   @map("user_id") @db.Char(36)
+  key         String   @db.VarChar(64)
+  method      String   @db.VarChar(8)
+  path        String   @db.VarChar(255)
+  requestHash String   @map("request_hash") @db.Char(64)
+  statusCode  Int?     @map("status_code") @db.UnsignedSmallInt
+  response    String?  @db.MediumText
+  createdAt   DateTime @default(now()) @map("created_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}

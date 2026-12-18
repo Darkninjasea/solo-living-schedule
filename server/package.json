@@ -1,0 +1,48 @@
+{
+  "name": "@sls/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SOLO LIVING SCHEDULE REST API (Express + Prisma + MySQL 8)",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../.env src/index.ts",
+    "build": "tsup",
+    "start": "node --env-file-if-exists=../.env dist/index.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:status": "prisma migrate status",
+    "db:studio": "prisma studio",
+    "owner:reset-password": "tsx --env-file-if-exists=../.env src/scripts/reset-owner-password.ts",
+    "db:check": "prisma migrate diff --from-config-datasource --to-schema ../database/schema.prisma --exit-code"
+  },
+  "dependencies": {
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@sls/shared": "0.1.0",
+    "@sls/validation": "0.1.0",
+    "argon2": "^0.45.3",
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^17.2.3",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "mariadb": "3.5.4",
+    "nodemailer": "^7.0.13",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "prisma": "7.10.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/compression": "^1.8.1",
+    "@types/cookie-parser": "^1.4.9",
+    "@types/express": "^5.0.6",
+    "@types/nodemailer": "^8.0.2",
+    "pino-pretty": "^13.1.2",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.16"
+  }
+}

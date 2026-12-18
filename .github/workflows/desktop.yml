@@ -1,0 +1,28 @@
+name: Windows app
+
+# Builds the Windows installer on a Windows runner (where the .exe gets its icon and version
+# details), and uploads it as a build artifact. Run it by hand from the Actions tab, or push a
+# tag like v0.1.0.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck -w @sls/desktop
+      - run: npm run dist:win -w @sls/desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: solo-living-schedule-windows
+          path: apps/desktop/release/*.exe
+          if-no-files-found: error

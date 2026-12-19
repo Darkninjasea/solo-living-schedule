@@ -1,4 +1,5 @@
 import { Router, type Request } from 'express';
+import { z } from 'zod';
 import {
   ACTIVITY_STATUS_LABELS,
   todayLocal,
@@ -16,6 +17,7 @@ import {
   scheduleInputSchema,
   schedulePatchSchema,
   stepCompletionParamsSchema,
+  localDateSchema,
 } from '@sls/validation';
 import type { Services } from '../../services/index.ts';
 import { AUDIT_ACTIONS } from '../../services/audit.service.ts';
@@ -28,6 +30,8 @@ import { whenText, type CollabNotice } from '../partner/collab.service.ts';
  * Mounted behind requireAuth. Records always belong to the workspace owner; a partner works on
  * them within her permissions, checked here on every request, and is recorded as the actor.
  */
+const optimizeQuerySchema = z.object({ date: localDateSchema });
+
 export function createSchedulesRouter(services: Services): Router {
   const router = Router();
   const { collab } = services;
@@ -80,6 +84,13 @@ export function createSchedulesRouter(services: Services): Router {
 
   // Occurrences between two local dates (end exclusive), expanded from every series.
   // Without "View upcoming events" a partner sees today's activities only.
+  // V2: suggestions for a better day (overlaps moved, tasks given a time). Nothing changes here.
+  router.get('/optimize', async (req, res) => {
+    const ownerId = ownerFor(req, 'schedule.view');
+    const { date } = parseWith(optimizeQuerySchema, req.query);
+    res.json(await services.planning.optimize(ownerId, date));
+  });
+
   router.get('/', async (req, res) => {
     const ownerId = ownerFor(req, 'schedule.view');
     const { start, end } = parseWith(occurrenceRangeSchema, req.query);

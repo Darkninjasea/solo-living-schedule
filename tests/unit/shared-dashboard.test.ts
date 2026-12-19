@@ -63,6 +63,7 @@ describe('module and widget registry', () => {
   it('only implements widgets whose phase has shipped', () => {
     const implemented = DASHBOARD_WIDGETS.filter((w) => isWidgetImplemented(w.id)).map((w) => w.id);
     expect(implemented).toEqual([
+      'daily-summary',
       'schedule-today',
       'tasks-progress',
       'weekly-productivity',
@@ -78,6 +79,9 @@ describe('module and widget registry', () => {
       'habit-completion',
       'household-reminders',
       'smart-suggestions',
+      'partner-activity',
+      'shared-expenses',
+      'wellness-week',
     ]);
     expect(isWidgetImplemented('smart-suggestions', 5)).toBe(false);
     expect(isWidgetImplemented('monthly-budget', 2)).toBe(false);

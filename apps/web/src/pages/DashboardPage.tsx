@@ -96,7 +96,9 @@ export function DashboardPage() {
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {live.map((w) => {
                   const payload = payloads.get(w.id);
-                  return payload ? <LiveWidget key={w.id} payload={payload} now={now} /> : null;
+                  return payload ? (
+                    <LiveWidget key={w.id} payload={payload} now={now} size={w.size} />
+                  ) : null;
                 })}
               </div>
             ) : (

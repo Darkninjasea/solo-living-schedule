@@ -637,6 +637,13 @@ export class LocalIntelligence {
         );
         await this.rt.schedules.create(input);
         action.result = 'Added to your schedule.';
+      } else if (action.type === 'move_event' || action.type === 'plan_meals') {
+        // The Claude edition's assistant never offers these (its source has no optimiser).
+        throw new ApiError(
+          400,
+          'VALIDATION_ERROR',
+          "This isn't part of the Claude version of the app.",
+        );
       } else {
         const p = action.payload as unknown as ProposedShoppingItems;
         if (p.listId) {

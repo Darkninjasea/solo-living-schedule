@@ -16,7 +16,10 @@
 > Phase 4 keeps money private by default, adds shared expenses with splitting and settling up,
 > meals planned for two that each person logs to their own nutrition record, corrections of
 > logged food, and a private Wellness page (exercise, water, daily check-ins with a journal).
-> See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#v2-phase-4-personal-management) and,
+> Phase 5 suggests a better day (overlaps moved, tasks given a time), meals from your recipes
+> against your own targets, a daily summary on a dashboard whose widgets you can resize, and
+> new assistant tools; every change still waits for your confirmation.
+> See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#v2-phase-5-intelligence) and,
 > for XAMPP on Windows, [docs/XAMPP.md](docs/XAMPP.md).
 
 A personal life-management operating system for one owner: schedule, tasks, money, meals, sleep,

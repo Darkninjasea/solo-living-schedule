@@ -1,6 +1,7 @@
 import { AppError } from '../../utils/errors.ts';
 import { can, getAccess } from '../partner/access.ts';
-import type { PartnerPermission } from '@sls/shared';
+import { MEAL_SLOTS, type PartnerPermission } from '@sls/shared';
+import { z } from 'zod';
 import { Router } from 'express';
 import {
   foodInputSchema,
@@ -30,6 +31,7 @@ import {
   recipePatchSchema,
   waterLogInputSchema,
   foodLogPatchSchema,
+  localDateSchema,
 } from '@sls/validation';
 import { getAuth } from '../../middleware/auth.ts';
 import type { Services } from '../../services/index.ts';
@@ -155,6 +157,16 @@ export function createNutritionRouter(services: Services): Router {
 }
 
 /** /meal-plans: the meal planner. A plan only becomes a meal when the owner confirms it. */
+const mealSuggestQuerySchema = z.object({
+  date: localDateSchema,
+  people: z.coerce.number().int().min(1).max(2).default(1),
+  slots: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.split(',') : undefined))
+    .pipe(z.array(z.enum(MEAL_SLOTS)).optional()),
+});
+
 export function createMealPlansRouter(services: Services): Router {
   const router = Router();
   const plans = services.mealPlans;
@@ -163,6 +175,17 @@ export function createMealPlansRouter(services: Services): Router {
   });
   router.get('/groceries', async (req, res) => {
     res.json(await plans.groceries(userId(req), parseWith(mealPlanRangeQuerySchema, req.query)));
+  });
+  // V2: a day of meals suggested from the recipes; planning them is a separate, confirmed step.
+  router.get('/suggest', async (req, res) => {
+    const q = parseWith(mealSuggestQuerySchema, req.query);
+    res.json(
+      await services.planning.suggestMeals(userId(req), q.date, {
+        people: q.people,
+        slots: q.slots,
+        includeStock: can(req, 'groceries.manage'),
+      }),
+    );
   });
   router.post('/', async (req, res) => {
     res

@@ -21,6 +21,7 @@ import {
   type LocalDate,
 } from './local-date.js';
 import { formatPeso, parseMoney } from './money.js';
+import { daySummaryText, optimizeDay } from './optimizer.js';
 import { buildRecommendations } from './recommendations.js';
 import { buildReport, reportForAi, REPORT_KINDS, type IntelligenceSource } from './reports.js';
 import { formatSleepMinutes } from './sleep.js';
@@ -29,6 +30,8 @@ export const ASSISTANT_ACTION_TYPES = [
   'create_task',
   'create_event',
   'add_shopping_items',
+  'move_event',
+  'plan_meals',
 ] as const;
 export type AssistantActionType = (typeof ASSISTANT_ACTION_TYPES)[number];
 export type AssistantActionStatus = 'PROPOSED' | 'CONFIRMED' | 'DISMISSED' | 'FAILED';
@@ -400,6 +403,88 @@ export function createAssistantTools(ctx: AssistantToolContext): AssistantTool[]
     });
   }
 
+  // ── V2 phase 5: schedule optimisation, meal planning, shared life, wellness ──
+  if (src.dayPlan) {
+    const dayPlan = src.dayPlan.bind(src);
+    tools.push({
+      name: 'suggest_schedule',
+      label: 'Schedule suggestions',
+      description:
+        'Check one day for overlaps, tasks due without a time and an overfull day, with suggested fixes. To apply a suggested move, call propose_move with its move fields.',
+      inputSchema: obj({ date: date('The day to check; today when left out') }),
+      async execute(raw) {
+        const plan = await dayPlan(dateArg(input(raw).date, today));
+        return {
+          date: plan.date,
+          headline: plan.headline,
+          summary: plan.summary,
+          suggestions: plan.suggestions.map((x) => ({
+            kind: x.kind,
+            title: x.title,
+            reason: x.reason,
+            ...(x.move ? { move: x.move } : {}),
+            ...(x.task ? { task: x.task } : {}),
+          })),
+        };
+      },
+    });
+  }
+  if (src.mealSuggestions) {
+    const suggest = src.mealSuggestions.bind(src);
+    tools.push({
+      name: 'suggest_meals',
+      label: 'Meal suggestions',
+      description:
+        'Suggest breakfast, lunch and dinner for a day from the owner’s own recipes, with estimated calories and protein against their targets. To plan them, call propose_meal_plan.',
+      inputSchema: obj({
+        date: date('The day; tomorrow when left out'),
+        people: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 2,
+          description: '2 to cook for both partners',
+        },
+      }),
+      async execute(raw) {
+        const i = input(raw);
+        const r = await suggest(dateArg(i.date, addDays(today, 1)), Number(i.people) === 2 ? 2 : 1);
+        return r;
+      },
+    });
+  }
+  if (src.sharedSummary) {
+    const shared = src.sharedSummary.bind(src);
+    tools.push({
+      name: 'get_shared',
+      label: 'Shared responsibilities',
+      description:
+        'What the owner shares with their partner: shared expenses balance, chores and whose turn, tasks between them, and shared challenges.',
+      inputSchema: obj({}),
+      async execute() {
+        return (await shared()) ?? { partner: null, note: 'No partner is connected.' };
+      },
+    });
+  }
+  if (ctx.includeHealth && src.wellnessWeek) {
+    const week = src.wellnessWeek.bind(src);
+    tools.push({
+      name: 'get_wellness',
+      label: 'Wellness',
+      description:
+        'This week’s exercise, water, sleep and daily check-ins (mood, energy, stress), with general insights. Descriptive only, never a diagnosis.',
+      inputSchema: obj({}),
+      async execute() {
+        const w = await week(today);
+        if (!w) return { note: 'No wellness data.' };
+        return {
+          totals: w.totals,
+          goals: w.goals,
+          insights: w.insights.map((x) => `${x.title}: ${x.text}`),
+        };
+      },
+    });
+  }
+
   const propose = (type: AssistantActionType) => async (raw: unknown) => {
     try {
       const { id, summary } = await ctx.propose(type, raw);
@@ -479,6 +564,57 @@ export function createAssistantTools(ctx: AssistantToolContext): AssistantTool[]
       execute: propose('add_shopping_items'),
     },
   );
+  if (src.dayPlan) {
+    tools.push({
+      name: 'propose_move',
+      label: 'Proposed a move',
+      description:
+        'Propose moving one schedule occurrence to a new time that day (use the move fields from suggest_schedule). The owner must confirm.',
+      inputSchema: obj(
+        {
+          scheduleId: str('The schedule id'),
+          originalStart: { type: 'integer', description: 'The occurrence’s originalStart' },
+          title: str('Its title, for the summary'),
+          date: date('The day'),
+          startTime: str('New start, HH:MM 24-hour'),
+          endTime: str('New end, HH:MM 24-hour'),
+        },
+        ['scheduleId', 'originalStart', 'date', 'startTime', 'endTime'],
+      ),
+      execute: propose('move_event'),
+    });
+  }
+  if (src.mealSuggestions) {
+    tools.push({
+      name: 'propose_meal_plan',
+      label: 'Proposed meals',
+      description:
+        'Propose adding meals to the meal plan for one day (recipes by id from suggest_meals, or a short description). The owner must confirm.',
+      inputSchema: obj(
+        {
+          date: date('The day'),
+          meals: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 4,
+            items: obj(
+              {
+                meal: str('BREAKFAST, LUNCH, DINNER or SNACK', {
+                  enum: ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'],
+                }),
+                recipeId: str('A recipe id'),
+                title: str('A short description when there is no recipe'),
+                servings: str('Servings, like "1" or "2"'),
+              },
+              ['meal', 'servings'],
+            ),
+          },
+        },
+        ['date', 'meals'],
+      ),
+      execute: propose('plan_meals'),
+    });
+  }
   return tools;
 }
 
@@ -499,8 +635,10 @@ export function assistantSystemPrompt(opts: {
     'Never invent records, amounts, dates or statistics. If a tool returns nothing, say there is',
     'nothing recorded. Quote figures as the tools give them.',
     'You cannot change anything yourself. To create a task, a one-time event or shopping-list',
-    'items, call the matching propose_ tool, then tell the owner it is waiting for their',
-    'confirmation below your message. Propose only what they asked for.',
+    'items, move something in the schedule or plan meals, call the matching propose_ tool, then',
+    'tell the owner it is waiting for their confirmation below your message. Propose only what',
+    'they asked for. For a better day use suggest_schedule; for meal plans use suggest_meals',
+    '(estimates are estimates: say so); for what they share with their partner use get_shared.',
     'You cannot make or record payments, add or edit transactions, delete anything, or change',
     'health records. If asked, say so and point them to the right page in the app.',
     opts.includeHealth
@@ -520,6 +658,7 @@ export const QUICK_QUESTIONS = [
   { id: 'budget', label: 'How is my budget?' },
   { id: 'cook', label: 'What can I cook with what I have?' },
   { id: 'suggestions', label: 'Any suggestions?' },
+  { id: 'better', label: 'How can today go better?' },
 ] as const;
 export type QuickQuestionId = (typeof QUICK_QUESTIONS)[number]['id'];
 export const isQuickQuestion = (v: unknown): v is QuickQuestionId =>
@@ -542,8 +681,25 @@ export async function quickAnswer(
   const time = (iso: string) => formatLocalTime12(toLocalTime(new Date(iso), tz));
   const title = QUICK_QUESTIONS.find((q) => q.id === id)!.label;
 
+  if (id === 'better') {
+    const [occ, tasks] = await Promise.all([src.occurrences(today, today), src.tasks()]);
+    const plan = optimizeDay({
+      date: today,
+      occurrences: occ,
+      tasks: tasks.filter((t) => !t.completedAt),
+      timeZone: tz,
+      now,
+    });
+    return {
+      id,
+      title,
+      lines: [plan.headline, ...plan.suggestions.map((x) => `${x.title}. ${x.reason}`)],
+      link: `/schedule?date=${today}&optimize=1`,
+    };
+  }
   if (id === 'today') {
     const [occ, tasks] = await Promise.all([src.occurrences(today, today), src.tasks()]);
+    const summary = daySummaryText({ occurrences: occ, tasks, today, now, timeZone: tz });
     const lines = occ
       .sort((a, b) => a.startAt.localeCompare(b.startAt))
       .map((o) => `${o.allDay ? 'All day' : time(o.startAt)} – ${o.title}`);
@@ -552,7 +708,7 @@ export async function quickAnswer(
     return {
       id,
       title,
-      lines: lines.length ? lines : ['Nothing scheduled and no tasks due today.'],
+      lines: lines.length ? [summary, ...lines] : ['Nothing scheduled and no tasks due today.'],
       link: '/schedule',
     };
   }

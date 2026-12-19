@@ -5,6 +5,8 @@ import { displayNameSchema } from './auth.js';
 export const dashboardLayoutItemSchema = z.object({
   id: z.enum(DASHBOARD_WIDGET_IDS),
   visible: z.boolean(),
+  /** V2: the person's own size for the widget; the widget's default when left out. */
+  size: z.enum(['sm', 'md', 'lg']).optional(),
 });
 
 export const dashboardLayoutSchema = z

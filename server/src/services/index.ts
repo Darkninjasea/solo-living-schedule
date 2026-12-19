@@ -32,7 +32,9 @@ import { HistoryService } from '../modules/history/history.service.ts';
 import { AchievementService } from '../modules/habits/achievements.service.ts';
 import { ChallengeService } from '../modules/habits/challenges.service.ts';
 import { SharedExpenseService } from '../modules/finance/shared-expenses.service.ts';
+import { runWithScope } from '../lib/request-scope.ts';
 import { WellnessService } from '../modules/wellness/wellness.service.ts';
+import { PlanningService } from '../modules/planning/planning.service.ts';
 import { createAiProvider, type AiProvider } from '../modules/intelligence/ai-provider.ts';
 import { AssistantService } from '../modules/intelligence/assistant.service.ts';
 import { CookingService } from '../modules/intelligence/cooking.service.ts';
@@ -88,6 +90,7 @@ export interface Services {
   challenges: ChallengeService;
   sharedExpenses: SharedExpenseService;
   wellness: WellnessService;
+  planning: PlanningService;
   intelligence: {
     core: IntelligenceCore;
     reports: ReportService;
@@ -119,6 +122,7 @@ export function createServices(
   const mealPlans = new MealPlanService(ctx, nutrition);
   const groceries = new GroceryService(ctx, paymentMethods, transactions, mealPlans);
   const household = new HouseholdService(ctx);
+  const recipes = new RecipeService(ctx);
   const habits = new HabitService(ctx, settings);
   const sleep = new SleepService(ctx);
   const health = new HealthService(
@@ -156,7 +160,7 @@ export function createServices(
     bills,
     budgets,
     savings,
-    recipes: new RecipeService(ctx),
+    recipes,
     nutrition,
     mealPlans,
     groceries,
@@ -178,6 +182,12 @@ export function createServices(
     challenges: new ChallengeService(ctx, together, achievements, collab, audit),
     sharedExpenses: new SharedExpenseService(ctx, together, audit, collab),
     wellness,
+    planning: new PlanningService(ctx, schedules, tasks, {
+      mealPlans,
+      recipes,
+      nutrition,
+      groceries,
+    }),
     dashboard: new DashboardService(
       ctx,
       sessions,
@@ -202,6 +212,50 @@ export function createServices(
   const automations = new AutomationService(core, reports);
   base.reminders.setGate((userId) => automations.gate(userId));
   base.dashboard.setSuggestions((userId, now) => reports.recommendations(userId, now));
+  base.dashboard.setExtras({
+    dailySummary: (userId, now) => base.planning.today(userId, now),
+    async partnerActivity(userId) {
+      // The person's own view of the pair, as on the Together page.
+      return runWithScope(
+        { role: 'OWNER', actorId: userId, ownerId: userId, isPartnerElsewhere: false },
+        async () => {
+          const pair = await together.pair(userId);
+          if (!pair.other) return { connected: false, partnerName: null, items: [] };
+          const feed = await together.feed(userId, null);
+          return {
+            connected: true,
+            partnerName: pair.other.displayName,
+            items: feed.items.slice(0, 5),
+          };
+        },
+      );
+    },
+    async sharedExpenses(userId, now) {
+      const r = await base.sharedExpenses.list(userId, undefined, now);
+      return {
+        connected: r.connected,
+        balance: r.balance,
+        balanceText: r.balanceText,
+        monthTotal: r.monthTotals.total,
+        monthMine: r.monthTotals.mine,
+      };
+    },
+    async wellness(userId, now) {
+      const [today, week] = await Promise.all([
+        wellness.today(userId, now),
+        wellness.week(userId, undefined, now),
+      ]);
+      return {
+        activeMinutes: week.totals.activeMinutes,
+        goal: week.goals.activeMinutesWeek,
+        activeDays: week.totals.activeDays,
+        waterMl: today.waterMl,
+        waterGoal: today.goals.waterMl,
+        checkedInToday: today.checkin !== null,
+        mood: today.checkin?.mood ?? null,
+      };
+    },
+  });
   return {
     ...base,
     intelligence: {

@@ -1,4 +1,5 @@
 import type { MealEaterDTO, MealFor, MyPlannedNutrition } from './personal.js';
+import type { FeedItem } from './together.js';
 import type { ActivityStatus, WorkspaceAccessDTO } from './partner.js';
 import type { DashboardLayoutItem, DashboardWidgetId } from './dashboard.js';
 import type { PhaseNumber } from './modules.js';
@@ -287,6 +288,44 @@ export interface DashboardWidgetDataMap {
   'sleep-summary': SleepWidgetData;
   'wellness-reminders': WellnessWidgetData;
   'smart-suggestions': SuggestionsWidgetData;
+  'daily-summary': DailySummaryWidgetData;
+  'partner-activity': PartnerActivityWidgetData;
+  'shared-expenses': SharedExpensesWidgetData;
+  'wellness-week': WellnessWeekWidgetData;
+}
+
+/** V2: the day in a sentence, and what the schedule optimiser would change. */
+export interface DailySummaryWidgetData {
+  text: string;
+  /** From the optimiser: overlaps and tasks waiting for a time */
+  headline: string;
+  suggestions: number;
+  conflicts: number;
+}
+
+/** V2: the latest from the Together feed. */
+export interface PartnerActivityWidgetData {
+  connected: boolean;
+  partnerName: string | null;
+  items: FeedItem[];
+}
+
+export interface SharedExpensesWidgetData {
+  connected: boolean;
+  balance: string;
+  balanceText: string;
+  monthTotal: string;
+  monthMine: string;
+}
+
+export interface WellnessWeekWidgetData {
+  activeMinutes: number;
+  goal: number;
+  activeDays: number;
+  waterMl: number;
+  waterGoal: number | null;
+  checkedInToday: boolean;
+  mood: number | null;
 }
 
 export type ReadyWidgetId = keyof DashboardWidgetDataMap;

@@ -1,6 +1,6 @@
 # Implementation status
 
-_Last updated: 19 December 2026 (session 14: V2 Phase 4)_
+_Last updated: 19 December 2026 (session 15: V2 Phase 5)_
 
 | Phase | Name               | Status                                                             |
 | ----- | ------------------ | ------------------------------------------------------------------ |
@@ -28,6 +28,38 @@ The app also runs inside Claude as a private artifact (the **Claude edition**, s
 and offline use need the self-hosted edition.
 
 To host it for free, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+---
+
+## V2 Phase 5: Intelligence
+
+| Area                  | Item                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Status |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Schedule optimisation | `optimizeDay()` (shared, rule-based): moves the later or less important of two overlapping items to the nearest free time of the same length, gives tasks due that day a free half hour (most important first), and points out an overfull day or four hours without a break. `GET /schedules/optimize`; "Better day" on the Schedule page applies one suggestion at a time, only when asked. A partner sees only what's shared with them and applies a move only with "Reschedule" | Done   |
+| Nutrition assistance  | `suggestMeals()` (shared): breakfast, lunch and dinner from the person's own recipes, suited to each meal, using stock and food about to expire, not repeated within three days, close to their own calorie and protein targets, labelled estimate or label. `GET /meal-plans/suggest`; "Suggest meals" in the meal planner, for one or both                                                                                                                                        | Done   |
+| Daily summaries       | `daySummaryText()`: the specification's "You have five activities scheduled today. You have completed one task, and your next activity starts at 10 AM." On the dashboard ("Your day", with the optimiser's offer) and in the quick answer "What's on today?"                                                                                                                                                                                                                       | Done   |
+| Smart recommendations | New: overlaps today that can be fixed, exercise behind the weekly goal (only for people using Wellness), water late in the day, an unsettled shared balance                                                                                                                                                                                                                                                                                                                         | Done   |
+| AI assistant          | New tools: `suggest_schedule`, `suggest_meals`, `get_shared` (shared expenses, chores and whose turn, tasks between you, challenges) and `get_wellness` (only with the health-data consent). New proposals `propose_move` and `propose_meal_plan`, confirmed in the app like the others. New quick answer without AI: "How can today go better?"                                                                                                                                    | Done   |
+| Dashboard             | Widgets can be resized (small, medium, full width) as well as hidden and reordered. New widgets: Your day, Partner activity, Shared expenses, Wellness this week                                                                                                                                                                                                                                                                                                                    | Done   |
+
+### Test results (session 15, MariaDB 10.11)
+
+| Suite                           | Result                                        |
+| ------------------------------- | --------------------------------------------- |
+| `npm run typecheck`             | Pass                                          |
+| `eslint .`                      | Pass (0 errors; 19 warnings, all from before) |
+| `prettier --check .`            | Pass                                          |
+| Unit                            | **243 / 243** (new: `intelligence-v2`)        |
+| Integration (server + database) | **219 / 219** (new: `intelligence-v2`)        |
+| Browser (Playwright, Chrome)    | **34 / 34** (new: `intelligence-v2`)          |
+
+### Known limitations
+
+1. The optimiser looks at one day and plans within 7 AM to 10 PM. It moves items within the same day only, and doesn't split or shorten them.
+2. A suggested task time sets the task's due time; it doesn't add a calendar block.
+3. Meal suggestions use recipes with a category that suits the meal; recipes in "Other" are never suggested.
+4. In the owner's workspace a partner still can't use the AI assistant (it reads only its owner's records); the Command Center's command box helps there, within the partner's permissions. The "Use the AI assistant" permission says so.
+5. The Claude edition has the new quick answer, but not the optimiser panel, meal suggestions or the new dashboard widgets.
 
 ---
 

@@ -185,7 +185,7 @@ export const PARTNER_PERMISSIONS: readonly PermissionDefinition[] = [
     key: 'ai.access',
     label: 'Use the AI assistant',
     description:
-      'Coming in a later update: the assistant will answer only from what your partner may see.',
+      'Never available in your workspace: the AI assistant reads only its owner’s own records. Your partner has their own assistant in their own space, and the Command Center’s command box here, which follows these permissions.',
     defaultAllowed: false,
     locked: true,
   },

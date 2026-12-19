@@ -120,7 +120,8 @@ test('dashboard layout changes persist across reloads', async ({ page }) => {
   await expect(page.getByText("Today's schedule is over Weekly productivity.")).toBeAttached();
   await page.keyboard.press('Space');
   await expect(page.getByText(/^Today's schedule was dropped/)).toBeAttached();
-  await expect(page.locator('[data-testid^="layout-row-"]').first()).toHaveAttribute(
+  // V2's "Your day" comes first; Tasks moved up to second, past Today's schedule.
+  await expect(page.locator('[data-testid^="layout-row-"]').nth(1)).toHaveAttribute(
     'data-testid',
     'layout-row-tasks-progress',
   );
@@ -132,7 +133,8 @@ test('dashboard layout changes persist across reloads', async ({ page }) => {
 
   await expect(page.getByRole('region', { name: 'Tasks' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Customize' }).click();
-  await expect(page.locator('[data-testid^="layout-row-"]').first()).toHaveAttribute(
+  // V2's "Your day" comes first; Tasks moved up to second, past Today's schedule.
+  await expect(page.locator('[data-testid^="layout-row-"]').nth(1)).toHaveAttribute(
     'data-testid',
     'layout-row-tasks-progress',
   );

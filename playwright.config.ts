@@ -119,6 +119,13 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
+      // V2 Phase 5: the better-day optimiser, meal suggestions, the new dashboard widgets.
+      name: 'intelligence-v2',
+      testMatch: 'intelligence-v2.spec.ts',
+      dependencies: ['personal'],
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
       // The Claude edition: same screens, no server, data in the page (localStorage here).
       name: 'claude-edition',
       testMatch: 'claude-edition.spec.ts',

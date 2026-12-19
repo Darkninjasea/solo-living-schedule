@@ -3,7 +3,7 @@ import { PageTitle } from '../components/PageTitle';
 import { useAccess } from '../hooks/useAccess';
 import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Sparkles } from 'lucide-react';
 import {
   isLocalDate,
   todayLocal,
@@ -11,7 +11,9 @@ import {
   type OccurrencesResponse,
   type ScheduleDTO,
 } from '@sls/shared';
-import { Alert, Button, SegmentedControl, toast } from '@sls/ui';
+import { Alert, Button, Dialog, SegmentedControl, toast } from '@sls/ui';
+import { IS_CLAUDE } from '../services/platform';
+import { OptimizeDialog } from '../features/schedule/OptimizeDialog';
 import {
   isValidView,
   shiftDate,
@@ -67,6 +69,13 @@ export function SchedulePage() {
   const update = (next: Record<string, string>) => {
     const p = new URLSearchParams(params);
     for (const [k, v] of Object.entries(next)) p.set(k, v);
+    setParams(p, { replace: true });
+  };
+  // V2: "?optimize=1" (from the dashboard or a suggestion) opens the better-day panel.
+  const optimizing = !IS_CLAUDE && params.get('optimize') === '1';
+  const closeOptimize = () => {
+    const p = new URLSearchParams(params);
+    p.delete('optimize');
     setParams(p, { replace: true });
   };
 
@@ -165,6 +174,12 @@ export function SchedulePage() {
               { value: 'routines', label: 'Routines' },
             ]}
           />
+          {!IS_CLAUDE && (
+            <Button variant="outline" onClick={() => update({ optimize: '1' })}>
+              <Sparkles aria-hidden />
+              Better day
+            </Button>
+          )}
           {can('schedule.create') && (
             <Button
               onClick={() =>
@@ -288,6 +303,19 @@ export function SchedulePage() {
         onEditSeries={editSeries}
       />
       {conflictDialog}
+      <Dialog
+        open={optimizing}
+        onOpenChange={(o) => {
+          if (!o) closeOptimize();
+        }}
+      >
+        {optimizing && (
+          <OptimizeDialog
+            date={view === 'month' || view === 'agenda' ? today : date}
+            onClose={closeOptimize}
+          />
+        )}
+      </Dialog>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { CURRENT_PHASE } from './modules.js';
  */
 
 export const DASHBOARD_WIDGET_IDS = [
+  'daily-summary',
   'schedule-today',
   'tasks-progress',
   'weekly-productivity',
@@ -23,6 +24,9 @@ export const DASHBOARD_WIDGET_IDS = [
   'habit-completion',
   'household-reminders',
   'smart-suggestions',
+  'partner-activity',
+  'shared-expenses',
+  'wellness-week',
 ] as const;
 
 export type DashboardWidgetId = (typeof DASHBOARD_WIDGET_IDS)[number];
@@ -38,16 +42,28 @@ export interface DashboardWidgetDefinition {
   size: DashboardWidgetSize;
   /** Whether the widget is shown on a fresh layout. */
   defaultVisible: boolean;
+  /** V2 widgets the Claude edition (single person, no server) doesn't have */
+  serverOnly?: boolean;
 }
 
 export const DASHBOARD_WIDGETS: readonly DashboardWidgetDefinition[] = [
+  {
+    id: 'daily-summary',
+    title: 'Your day',
+    description: 'Today in a sentence or two, and the suggestions that would make it better.',
+    sourceModule: 'schedule',
+    phase: 8,
+    size: 'lg',
+    defaultVisible: true,
+    serverOnly: true,
+  },
   {
     id: 'schedule-today',
     title: "Today's schedule",
     description: 'Your schedule for today and upcoming activities.',
     sourceModule: 'schedule',
     phase: 2,
-    size: 'lg',
+    size: 'md',
     defaultVisible: true,
   },
   {
@@ -177,12 +193,49 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetDefinition[] = [
     size: 'md',
     defaultVisible: true,
   },
+  {
+    id: 'partner-activity',
+    title: 'Partner activity',
+    description: 'What you and your partner did lately in the shared workspace.',
+    sourceModule: 'dashboard',
+    phase: 8,
+    size: 'md',
+    defaultVisible: true,
+    serverOnly: true,
+  },
+  {
+    id: 'shared-expenses',
+    title: 'Shared expenses',
+    description: 'Who owes whom, and what you spent together this month.',
+    sourceModule: 'finance',
+    phase: 8,
+    size: 'sm',
+    defaultVisible: true,
+    serverOnly: true,
+  },
+  {
+    id: 'wellness-week',
+    title: 'Wellness this week',
+    description: 'Active minutes against your goal, water today and your daily check-in.',
+    sourceModule: 'wellness',
+    phase: 8,
+    size: 'md',
+    defaultVisible: true,
+    serverOnly: true,
+  },
 ] as const;
 
 export interface DashboardLayoutItem {
   id: DashboardWidgetId;
   visible: boolean;
+  /** V2: the person's chosen size; the widget's own size when absent. */
+  size?: DashboardWidgetSize;
 }
+
+const WIDGET_SIZES: readonly DashboardWidgetSize[] = ['sm', 'md', 'lg'];
+/** The size a widget is shown at: the person's choice, or its default. */
+export const widgetSize = (item: { id: DashboardWidgetId; size?: DashboardWidgetSize }) =>
+  item.size ?? getWidgetDefinition(item.id).size;
 
 export const MAX_DASHBOARD_LAYOUT_ITEMS = DASHBOARD_WIDGET_IDS.length;
 
@@ -220,12 +273,15 @@ export function normalizeDashboardLayout(stored: unknown): DashboardLayoutItem[]
   if (Array.isArray(stored)) {
     for (const entry of stored) {
       if (typeof entry !== 'object' || entry === null) continue;
-      const { id, visible } = entry as { id?: unknown; visible?: unknown };
+      const { id, visible, size } = entry as { id?: unknown; visible?: unknown; size?: unknown };
       if (!isDashboardWidgetId(id) || seen.has(id)) continue;
       seen.add(id);
       result.push({
         id,
         visible: typeof visible === 'boolean' ? visible : getWidgetDefinition(id).defaultVisible,
+        ...(WIDGET_SIZES.includes(size as DashboardWidgetSize)
+          ? { size: size as DashboardWidgetSize }
+          : {}),
       });
     }
   }

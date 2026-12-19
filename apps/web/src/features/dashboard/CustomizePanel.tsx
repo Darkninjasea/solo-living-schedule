@@ -20,19 +20,23 @@ import {
   PHASES,
   getWidgetDefinition,
   isWidgetImplemented,
+  widgetSize,
   type DashboardLayoutItem,
+  type DashboardWidgetSize,
 } from '@sls/shared';
-import { Button, Switch, cn } from '@sls/ui';
+import { Button, SegmentedControl, Switch, cn } from '@sls/ui';
 import { WIDGET_ICONS } from './widget-icons';
 
 function SortableRow({
   item,
   position,
   onToggle,
+  onResize,
 }: {
   item: DashboardLayoutItem;
   position: number;
   onToggle: (visible: boolean) => void;
+  onResize: (size: DashboardWidgetSize) => void;
 }) {
   const {
     attributes,
@@ -82,6 +86,19 @@ function SortableRow({
           {live ? 'Live now' : `Arrives in Phase ${def.phase}: ${PHASES[def.phase]}`}
         </p>
       </div>
+      {live && item.visible && (
+        <SegmentedControl
+          size="sm"
+          label={`Size of ${def.title}`}
+          value={widgetSize(item)}
+          onValueChange={onResize}
+          options={[
+            { value: 'sm', label: 'S', ariaLabel: 'Small' },
+            { value: 'md', label: 'M', ariaLabel: 'Medium' },
+            { value: 'lg', label: 'L', ariaLabel: 'Full width' },
+          ]}
+        />
+      )}
       <Switch
         id={switchId}
         checked={item.visible}
@@ -167,6 +184,9 @@ export function CustomizePanel({
                 position={index + 1}
                 onToggle={(visible) =>
                   onChange(layout.map((w) => (w.id === item.id ? { ...w, visible } : w)))
+                }
+                onResize={(size) =>
+                  onChange(layout.map((w) => (w.id === item.id ? { ...w, size } : w)))
                 }
               />
             ))}

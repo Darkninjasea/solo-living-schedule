@@ -14,6 +14,7 @@ import {
   APP_CURRENCY,
   APP_TIMEZONE,
   DASHBOARD_WIDGETS,
+  getWidgetDefinition,
   PHASES,
   PRIORITY_RANK,
   TASK_CATEGORY_DEFINITIONS,
@@ -1394,7 +1395,8 @@ export class DashboardService {
   ) {}
 
   get(now: Date = new Date()): DashboardResponse {
-    const layout = this.settings.layout();
+    // V2 widgets that need the server (partner, shared money, wellness) aren't offered here.
+    const layout = this.settings.layout().filter((i) => !getWidgetDefinition(i.id).serverOnly);
     const visible = new Set(layout.filter((i) => i.visible).map((i) => i.id));
     return {
       generatedAt: now.toISOString(),

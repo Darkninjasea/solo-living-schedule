@@ -101,5 +101,60 @@ export function serverSource(
     inventory: async () => (await s.groceries.inventory(userId, {})).items,
     shoppingLists: () => s.groceries.lists(userId),
     recipes: () => s.recipes.list(userId, { favorite: undefined }),
+    dayPlan: (date) => s.planning.optimize(userId, date),
+    wellnessWeek: (date) => s.wellness.week(userId, date),
+    async sharedBalance() {
+      const r = await s.sharedExpenses.list(userId, undefined);
+      return r.connected ? { balance: r.balance, balanceText: r.balanceText } : null;
+    },
+    mealSuggestions: (date, people) =>
+      s.planning.suggestMeals(userId, date, { people, includeStock: true }),
+    async sharedSummary() {
+      const pair = await s.together.pair(userId);
+      if (!pair.other || !pair.ownerId) return null;
+      const other = pair.other;
+      const [money, tasks, challenges, chores] = await Promise.all([
+        s.sharedExpenses.list(userId, undefined),
+        this.tasks(),
+        s.challenges.list(userId),
+        // Chores live in the owner's workspace; a partner sees them only with the permission.
+        pair.myRole === 'OWNER' || pair.permissions?.['household.manage']
+          ? s.household.list(pair.ownerId)
+          : Promise.resolve([]),
+      ]);
+      const firstName = (n: string) => n.split(' ')[0] || n;
+      const isOwner = pair.myRole === 'OWNER';
+      return {
+        partnerName: other.displayName,
+        balanceText: money.balanceText,
+        chores: chores
+          .filter((c) => c.active)
+          .map((c) => ({
+            title: c.title,
+            nextDue: c.nextDue,
+            whose:
+              c.nextTurn === 'ANYONE' || !c.nextTurn
+                ? 'either of you'
+                : (c.nextTurn === 'OWNER') === isOwner
+                  ? 'yours'
+                  : `${firstName(other.displayName)}’s`,
+          })),
+        tasksForMe: tasks
+          .filter(
+            (t) => !t.completedAt && t.assignee?.id === userId && t.createdBy?.id === other.id,
+          )
+          .map((t) => ({ title: t.title, dueDate: t.dueDate })),
+        tasksForThem: tasks
+          .filter((t) => !t.completedAt && t.assignee?.id === other.id)
+          .map((t) => ({ title: t.title, dueDate: t.dueDate })),
+        challenges: challenges.items.map((c) => ({
+          title: c.title,
+          status: c.status,
+          days: c.days,
+          myDays: c.participants.find((p) => p.person.id === userId)?.daysDone ?? 0,
+          theirDays: c.participants.find((p) => p.person.id === other.id)?.daysDone ?? 0,
+        })),
+      };
+    },
   };
 }

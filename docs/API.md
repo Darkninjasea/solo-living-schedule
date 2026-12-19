@@ -779,6 +779,19 @@ today: { mine, theirs, together, chores }, openTasks: { mine, theirs, together }
   (`me`/`partner`), `actorName`, `text` (`"added “Workout” to your schedule"`), `kind`, `whose`
   and `link`.
 
+## V2 intelligence (Phase 5)
+
+| Method | Path                                                          | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/schedules/optimize?date=YYYY-MM-DD`                         | `{ date, headline, summary, suggestions }`. Each suggestion has `kind` (`move`, `task-time`, `overload`, `break`), `title`, `reason`, and for `move` the occurrence (`scheduleId`, `originalStart`) and new `startTime`/`endTime`, for `task-time` the task and `time`. Changes nothing: apply a move with `PUT /schedules/:id/occurrences/:originalStart`, a task time with `PATCH /tasks/:id`. Needs `schedule.view` for a partner, who sees only shared items |
+| GET    | `/meal-plans/suggest?date=&people=1\|2&slots=BREAKFAST,LUNCH` | `{ items, alreadyPlanned, perPerson, targets, note }`; targets are the caller's own; stock is used only with `groceries.manage`. Changes nothing                                                                                                                                                                                                                                                                                                                 |
+| GET    | `/ai/quick/better`                                            | The optimiser's answer for today, without AI                                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+Dashboard layout items accept `size` (`sm`, `md`, `lg`); new widgets `daily-summary`,
+`partner-activity`, `shared-expenses` and `wellness-week`. The assistant can now propose
+`move_event` and `plan_meals` actions, confirmed with
+`POST /ai/messages/:messageId/actions/:actionId/confirm` like the others.
+
 ## V2 personal management (Phase 4)
 
 ### Private and shared transactions

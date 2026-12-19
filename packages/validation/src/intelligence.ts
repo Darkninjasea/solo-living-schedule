@@ -8,6 +8,7 @@ import { z } from 'zod';
 import {
   AUTOMATION_KINDS,
   MEAL_SLOTS,
+  MEAL_SLOT_LABELS,
   RECIPE_CATEGORY_SLUGS,
   RECIPE_DIFFICULTIES,
   REPORT_KINDS,
@@ -24,6 +25,7 @@ import {
 } from './scheduling.js';
 import {
   nutritionSchema,
+  quantitySchema,
   recipeInputSchema,
   shoppingItemInputSchema,
   type RecipeInput,
@@ -113,6 +115,43 @@ const firstIssue = (error: z.ZodError) => {
  * Checks a proposal from the assistant with the owner's own input rules and describes it.
  * Throws an Error with a readable message when it is invalid.
  */
+/** V2: moving one occurrence, as the schedule optimiser suggests it. */
+export const proposedMoveSchema = z
+  .object({
+    scheduleId: z.uuid({ message: 'Unknown schedule' }),
+    originalStart: z.number().int().positive(),
+    title: z.string().trim().max(200).optional(),
+    date: localDateSchema,
+    startTime: localTimeSchema,
+    endTime: localTimeSchema,
+    confirmConflicts: z.boolean().optional(),
+  })
+  .strict()
+  .refine((m) => m.endTime > m.startTime, { path: ['endTime'], message: 'End after the start' });
+export type ProposedMove = z.infer<typeof proposedMoveSchema>;
+
+/** V2: meals for one day, from recipes or short descriptions. */
+export const proposedMealsSchema = z
+  .object({
+    date: localDateSchema,
+    meals: z
+      .array(
+        z
+          .object({
+            meal: z.enum(MEAL_SLOTS),
+            recipeId: z.uuid().nullable().optional(),
+            title: z.string().trim().min(1).max(100).nullable().optional(),
+            servings: quantitySchema,
+          })
+          .strict()
+          .refine((m) => m.recipeId || m.title, { message: 'A recipe or a description' }),
+      )
+      .min(1)
+      .max(4),
+  })
+  .strict();
+export type ProposedMeals = z.infer<typeof proposedMealsSchema>;
+
 export function parseAssistantAction(
   type: AssistantActionType,
   raw: unknown,
@@ -135,6 +174,28 @@ export function parseAssistantAction(
     return {
       payload: e,
       summary: `Add event “${e.title}” on ${e.date}, ${formatLocalTime12(e.startTime)}–${formatLocalTime12(e.endTime)}${e.location ? ` at ${e.location}` : ''}`,
+    };
+  }
+  if (type === 'move_event') {
+    const r = proposedMoveSchema.safeParse(clean(raw));
+    if (!r.success) throw new Error(firstIssue(r.error));
+    const m = r.data;
+    return {
+      payload: m,
+      summary: `Move ${m.title ? `“${m.title}”` : 'it'} to ${formatLocalTime12(m.startTime)}–${formatLocalTime12(m.endTime)} on ${m.date}`,
+    };
+  }
+  if (type === 'plan_meals') {
+    const input = clean(raw);
+    if (Array.isArray(input.meals)) input.meals = input.meals.map((i) => clean(i));
+    const r = proposedMealsSchema.safeParse(input);
+    if (!r.success) throw new Error(firstIssue(r.error));
+    const names = r.data.meals.map(
+      (m) => `${MEAL_SLOT_LABELS[m.meal].toLowerCase()}${m.title ? ` (${m.title})` : ''}`,
+    );
+    return {
+      payload: r.data,
+      summary: `Plan ${r.data.meals.length === 1 ? '1 meal' : `${r.data.meals.length} meals`} on ${r.data.date}: ${names.join(', ')}`,
     };
   }
   const input = clean(raw);

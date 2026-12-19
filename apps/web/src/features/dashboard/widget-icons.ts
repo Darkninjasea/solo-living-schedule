@@ -1,4 +1,11 @@
-import { Lightbulb, ShieldCheck, type LucideIcon } from 'lucide-react';
+import {
+  HandCoins,
+  HeartHandshake,
+  Lightbulb,
+  ShieldCheck,
+  Sun,
+  type LucideIcon,
+} from 'lucide-react';
 import { DASHBOARD_WIDGETS, type DashboardWidgetId } from '@sls/shared';
 import { MODULE_ICONS } from '../../components/module-icons';
 
@@ -6,6 +13,9 @@ import { MODULE_ICONS } from '../../components/module-icons';
 const OVERRIDES: Partial<Record<DashboardWidgetId, LucideIcon>> = {
   'account-security': ShieldCheck,
   'smart-suggestions': Lightbulb,
+  'daily-summary': Sun,
+  'partner-activity': HeartHandshake,
+  'shared-expenses': HandCoins,
 };
 
 /** Resolved once at module load, so components can look icons up without creating them during render. */

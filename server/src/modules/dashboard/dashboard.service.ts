@@ -19,7 +19,13 @@ import {
   type DailyAllowanceWidgetData,
   type MonthlyBudgetWidgetData,
 } from '@sls/shared';
-import type { SuggestionsWidgetData } from '@sls/shared';
+import type {
+  DailySummaryWidgetData,
+  PartnerActivityWidgetData,
+  SharedExpensesWidgetData,
+  SuggestionsWidgetData,
+  WellnessWeekWidgetData,
+} from '@sls/shared';
 import type { AppContext } from '../../context.ts';
 import { AUDIT_ACTIONS } from '../../services/audit.service.ts';
 import type { ResolvedSession, SessionService } from '../../services/session.service.ts';
@@ -59,9 +65,23 @@ export interface KitchenServices {
  * Builds the dashboard from real database records only. Widgets whose source module has
  * not shipped report `not_implemented` — they never carry placeholder figures.
  */
+export interface DashboardExtras {
+  dailySummary(userId: string, now: Date): Promise<DailySummaryWidgetData>;
+  partnerActivity(userId: string): Promise<PartnerActivityWidgetData>;
+  sharedExpenses(userId: string, now: Date): Promise<SharedExpensesWidgetData>;
+  wellness(userId: string, now: Date): Promise<WellnessWeekWidgetData>;
+}
+
 export class DashboardService {
   private suggestions:
     ((userId: string, now: Date) => Promise<SuggestionsWidgetData['items']>) | null = null;
+
+  private extras: DashboardExtras | null = null;
+
+  /** V2 widgets whose services are built after this one (planning, Together, money, wellness). */
+  setExtras(extras: DashboardExtras) {
+    this.extras = extras;
+  }
 
   /** Phase 6 recommendations, set once the report service exists. */
   setSuggestions(fn: (userId: string, now: Date) => Promise<SuggestionsWidgetData['items']>) {
@@ -169,6 +189,34 @@ export class DashboardService {
             id: 'savings-progress',
             status: 'ready',
             data: await this.finance.savings.progress(auth.user.id),
+          };
+        case 'daily-summary':
+          if (!this.extras) break;
+          return {
+            id: 'daily-summary',
+            status: 'ready',
+            data: await this.extras.dailySummary(auth.user.id, now),
+          };
+        case 'partner-activity':
+          if (!this.extras) break;
+          return {
+            id: 'partner-activity',
+            status: 'ready',
+            data: await this.extras.partnerActivity(auth.user.id),
+          };
+        case 'shared-expenses':
+          if (!this.extras) break;
+          return {
+            id: 'shared-expenses',
+            status: 'ready',
+            data: await this.extras.sharedExpenses(auth.user.id, now),
+          };
+        case 'wellness-week':
+          if (!this.extras) break;
+          return {
+            id: 'wellness-week',
+            status: 'ready',
+            data: await this.extras.wellness(auth.user.id, now),
           };
         case 'smart-suggestions': {
           if (!this.suggestions) break;

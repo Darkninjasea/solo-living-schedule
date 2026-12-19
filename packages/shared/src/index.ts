@@ -27,3 +27,5 @@ export * from './backup.js';
 export * from './together.js';
 export * from './achievements.js';
 export * from './personal.js';
+export * from './optimizer.js';
+export * from './meal-suggest.js';

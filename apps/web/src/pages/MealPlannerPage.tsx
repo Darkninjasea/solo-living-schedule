@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus, ShoppingBasket } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, ShoppingBasket, Sparkles } from 'lucide-react';
 import {
   MEAL_SLOTS,
   MEAL_SLOT_LABELS,
@@ -14,6 +14,7 @@ import {
   todayLocal,
   toMoneyString,
   type MealFor,
+  type MealSuggestionsResponse,
   type MealPlanDTO,
   type MealPlanDaySummary,
   type MealPlanRangeResponse,
@@ -48,13 +49,16 @@ import { errorMessage } from '../services/api';
 import { groceriesApi, mealPlansApi, recipesApi } from '../services/endpoints';
 import { queryKeys } from '../services/query-client';
 import { useAccess } from '../hooks/useAccess';
+import { IS_CLAUDE } from '../services/platform';
+import { api } from '../services/api';
 
 type View = 'week' | 'month';
 type DialogState =
   | { kind: 'plan'; date: string; meal: MealSlot; plan: MealPlanDTO | null }
   | { kind: 'meal'; plan: MealPlanDTO }
   | { kind: 'eaten'; plan: MealPlanDTO }
-  | { kind: 'groceries'; from: string; to: string };
+  | { kind: 'groceries'; from: string; to: string }
+  | { kind: 'suggest' };
 
 const STATUS_LABELS = { PLANNED: 'Planned', EATEN: 'Eaten', SKIPPED: 'Skipped' } as const;
 
@@ -120,6 +124,12 @@ export function MealPlannerPage() {
               <Plus aria-hidden />
               Plan a meal
             </Button>
+            {!IS_CLAUDE && (
+              <Button variant="outline" onClick={() => setDialog({ kind: 'suggest' })}>
+                <Sparkles aria-hidden />
+                Suggest meals
+              </Button>
+            )}
           </>
         }
       />
@@ -204,6 +214,9 @@ export function MealPlannerPage() {
       </section>
 
       <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
+        {dialog?.kind === 'suggest' && (
+          <SuggestMealsDialog onClose={() => setDialog(null)} onDone={refresh} />
+        )}
         {dialog?.kind === 'plan' && (
           <PlanDialog
             key={dialog.plan?.id ?? 'new'}
@@ -1104,6 +1117,171 @@ function GroceriesDialog({
             Make a shopping list
           </Button>
         )}
+      </DialogFooter>
+    </DialogContent>
+  );
+}
+
+/**
+ * V2: a day of meals suggested from your recipes (what suits each meal, what's in stock, not
+ * repeated, close to your own targets). Nothing is planned until you choose "Add to the plan".
+ */
+function SuggestMealsDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const people = useMealPeople();
+  const { isPartner } = useAccess();
+  const [date, setDate] = useState(addDays(todayLocal(), 1));
+  const [both, setBoth] = useState(people !== null);
+  const [chosen, setChosen] = useState<Set<string> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const q = useQuery({
+    queryKey: ['meal-suggest', date, both],
+    queryFn: () =>
+      api<MealSuggestionsResponse>(`/meal-plans/suggest?date=${date}&people=${both ? 2 : 1}`),
+  });
+  const items = q.data?.items ?? [];
+  const picked = chosen ?? new Set(items.map((i) => i.meal));
+  const toggle = (meal: string) => {
+    const next = new Set(picked);
+    if (next.has(meal)) next.delete(meal);
+    else next.add(meal);
+    setChosen(next);
+  };
+  const add = async () => {
+    setSaving(true);
+    try {
+      const forWhom: MealFor | undefined = people
+        ? both
+          ? 'BOTH'
+          : isPartner
+            ? 'PARTNER'
+            : 'OWNER'
+        : undefined;
+      const list = items.filter((i) => picked.has(i.meal));
+      for (const i of list) {
+        await mealPlansApi.create({
+          date,
+          meal: i.meal,
+          recipeId: i.recipeId,
+          title: null,
+          servings: String(i.servings),
+          notes: null,
+          ...(forWhom ? { forWhom } : {}),
+        });
+      }
+      toast.success(`Planned ${list.length === 1 ? '1 meal' : `${list.length} meals`}`);
+      onDone();
+      onClose();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+  const t = q.data?.targets;
+  return (
+    <DialogContent
+      title="Suggest meals"
+      description="From your own recipes. Nothing is planned until you add them."
+      size="md"
+    >
+      <DialogBody className="flex flex-col gap-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field
+            id="suggest-date"
+            label="For"
+            type="date"
+            min={todayLocal()}
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value);
+              setChosen(null);
+            }}
+          />
+          {people && (
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium">Cooking for</span>
+              <SegmentedControl
+                label="Cooking for"
+                value={both ? 'both' : 'me'}
+                onValueChange={(v) => {
+                  setBoth(v === 'both');
+                  setChosen(null);
+                }}
+                options={[
+                  { value: 'both', label: 'Both of you' },
+                  { value: 'me', label: 'Just me' },
+                ]}
+              />
+            </div>
+          )}
+        </div>
+        {q.isPending ? (
+          <Skeleton className="h-28" />
+        ) : q.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {errorMessage(q.error)}
+          </p>
+        ) : (
+          <>
+            {items.length > 0 && (
+              <ul className="flex flex-col gap-2" aria-label="Suggested meals">
+                {items.map((i) => (
+                  <li key={i.meal}>
+                    <label
+                      htmlFor={`suggest-${i.meal}`}
+                      className="flex items-start gap-3 rounded-control border border-border/60 bg-background/30 p-3 text-sm"
+                    >
+                      <Switch
+                        id={`suggest-${i.meal}`}
+                        checked={picked.has(i.meal)}
+                        onCheckedChange={() => toggle(i.meal)}
+                        aria-label={`Add ${i.title} for ${MEAL_SLOT_LABELS[i.meal].toLowerCase()}`}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">
+                          {MEAL_SLOT_LABELS[i.meal]}: {i.title}
+                        </span>
+                        <span className="block text-muted-foreground">{i.reason}</span>
+                      </span>
+                      <span className="shrink-0 text-right text-xs text-muted-foreground tabular">
+                        {i.kcal !== null ? kcal(Math.round(i.kcal / i.servings)) : 'No numbers'}
+                        {i.protein !== null && (
+                          <span className="block">
+                            {Math.round(i.protein / i.servings)} g protein
+                          </span>
+                        )}
+                        {i.nutritionSource === 'ESTIMATE' && (
+                          <span className="block">estimate</span>
+                        )}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {items.length > 0 && (
+              <p className="text-sm" data-testid="suggest-totals">
+                Each person: about {kcal(q.data.perPerson.kcal)} and {q.data.perPerson.protein} g
+                protein
+                {t?.kcal ? `, against your daily target of ${kcal(t.kcal)}` : ''}
+                {t?.protein ? ` and ${t.protein} g protein` : ''}.
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">{q.data.note}</p>
+          </>
+        )}
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          onClick={() => void add()}
+          disabled={saving || picked.size === 0 || items.length === 0}
+        >
+          {saving && <Spinner label="Saving" />}
+          Add to the plan
+        </Button>
       </DialogFooter>
     </DialogContent>
   );

@@ -55,6 +55,7 @@ describe('dashboard, settings and audit log', () => {
       data: { appointments: [], ongoingSymptoms: 0, activeMedications: 0 },
     });
     expect(body.widgets.filter((w) => w.status === 'ready').map((w) => w.id)).toEqual([
+      'daily-summary',
       'schedule-today',
       'tasks-progress',
       'weekly-productivity',
@@ -70,6 +71,9 @@ describe('dashboard, settings and audit log', () => {
       'habit-completion',
       'household-reminders',
       'smart-suggestions',
+      'partner-activity',
+      'shared-expenses',
+      'wellness-week',
     ]);
     // A new owner has nothing to act on yet: no invented suggestions.
     expect(byId.get('smart-suggestions')).toMatchObject({ data: { items: [], total: 0 } });

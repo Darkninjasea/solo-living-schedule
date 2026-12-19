@@ -8,6 +8,9 @@
  * The same code runs on the server and in the Claude edition. Each edition provides an
  * IntelligenceSource that reads its own storage and answers with the API's response shapes.
  */
+import type { MealSuggestionsResponse } from './meal-suggest.js';
+import type { DayOptimization } from './optimizer.js';
+import type { WellnessWeekResponse } from './personal.js';
 import type {
   BillDTO,
   BudgetResponse,
@@ -86,6 +89,32 @@ export interface IntelligenceSource {
   inventory(): Promise<InventoryItemDTO[]>;
   shoppingLists(): Promise<ShoppingListDTO[]>;
   recipes(): Promise<RecipeDTO[]>;
+  /** V2 (server edition): the schedule optimiser's view of a day. */
+  dayPlan?(date: LocalDate): Promise<DayOptimization>;
+  /** V2: the week's wellness, or null when health data may not be used. */
+  wellnessWeek?(date: LocalDate): Promise<WellnessWeekResponse | null>;
+  /** V2: what the two partners owe each other, or null without a partner. */
+  sharedBalance?(): Promise<{ balance: string; balanceText: string } | null>;
+  /** V2: a day of meals suggested from the recipes. */
+  mealSuggestions?(date: LocalDate, people: number): Promise<MealSuggestionsResponse>;
+  /** V2: what the two partners share right now, or null without a partner. */
+  sharedSummary?(): Promise<SharedSummary | null>;
+}
+
+/** V2: shared responsibilities, for the assistant. */
+export interface SharedSummary {
+  partnerName: string;
+  balanceText: string;
+  chores: Array<{ title: string; nextDue: string | null; whose: string }>;
+  tasksForMe: Array<{ title: string; dueDate: string | null }>;
+  tasksForThem: Array<{ title: string; dueDate: string | null }>;
+  challenges: Array<{
+    title: string;
+    status: string;
+    myDays: number;
+    theirDays: number;
+    days: number;
+  }>;
 }
 
 // ── Periods ─────────────────────────────────────────────────────────────────

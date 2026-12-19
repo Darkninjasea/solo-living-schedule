@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { TriangleAlert } from 'lucide-react';
 import {
@@ -11,7 +11,14 @@ import {
   type AccountSecurityWidgetData,
   type DashboardWidgetId,
   type DashboardWidgetPayload,
+  type DashboardWidgetSize,
 } from '@sls/shared';
+import {
+  DailySummaryContent,
+  PartnerActivityContent,
+  SharedExpensesContent,
+  WellnessWeekContent,
+} from './v2-widgets';
 import { Badge, cn } from '@sls/ui';
 import { WIDGET_ICONS } from './widget-icons';
 import {
@@ -39,8 +46,11 @@ import {
 const SIZE_CLASSES = {
   sm: 'col-span-1',
   md: 'col-span-1 sm:col-span-2',
-  lg: 'col-span-1 sm:col-span-2',
+  lg: 'col-span-1 sm:col-span-2 xl:col-span-4',
 } as const;
+
+/** V2: the size the person chose for the widget being drawn (its default otherwise). */
+const SizeContext = createContext<DashboardWidgetSize | null>(null);
 
 function LiveWidgetFrame({
   id,
@@ -53,10 +63,12 @@ function LiveWidgetFrame({
 }) {
   const def = getWidgetDefinition(id);
   const Icon = WIDGET_ICONS[id];
+  const size = useContext(SizeContext);
   return (
     <section
       aria-labelledby={`widget-${id}`}
-      className={cn('glass-spot rounded-panel p-5', SIZE_CLASSES[def.size])}
+      className={cn('glass-spot rounded-panel p-5', SIZE_CLASSES[size ?? def.size])}
+      data-size={size ?? def.size}
     >
       <header className="flex items-center gap-3">
         <span className="icon-chip grid size-8 place-items-center rounded-[9px]">
@@ -132,7 +144,23 @@ function AccountSecurityWidget({ data, now }: { data: AccountSecurityWidgetData;
   );
 }
 
-export function LiveWidget({ payload, now }: { payload: DashboardWidgetPayload; now: Date }) {
+export function LiveWidget({
+  payload,
+  now,
+  size,
+}: {
+  payload: DashboardWidgetPayload;
+  now: Date;
+  size?: DashboardWidgetSize;
+}) {
+  return (
+    <SizeContext.Provider value={size ?? null}>
+      <WidgetBody payload={payload} now={now} />
+    </SizeContext.Provider>
+  );
+}
+
+function WidgetBody({ payload, now }: { payload: DashboardWidgetPayload; now: Date }) {
   if (payload.status === 'error') {
     return (
       <LiveWidgetFrame id={payload.id}>
@@ -256,6 +284,45 @@ export function LiveWidget({ payload, now }: { payload: DashboardWidgetPayload; 
           action={<WidgetLink to="/nutrition">Nutrition</WidgetLink>}
         >
           <NutritionTodayContent data={payload.data} />
+        </LiveWidgetFrame>
+      );
+    case 'daily-summary':
+      return (
+        <LiveWidgetFrame
+          id="daily-summary"
+          action={<WidgetLink to="/schedule">Schedule</WidgetLink>}
+        >
+          <DailySummaryContent data={payload.data} />
+        </LiveWidgetFrame>
+      );
+    case 'partner-activity':
+      // Only with a partner: alone there's nothing to show.
+      if (!payload.data.connected) return null;
+      return (
+        <LiveWidgetFrame
+          id="partner-activity"
+          action={<WidgetLink to="/together">Together</WidgetLink>}
+        >
+          <PartnerActivityContent data={payload.data} />
+        </LiveWidgetFrame>
+      );
+    case 'shared-expenses':
+      if (!payload.data.connected) return null;
+      return (
+        <LiveWidgetFrame
+          id="shared-expenses"
+          action={<WidgetLink to="/shared-expenses">Open</WidgetLink>}
+        >
+          <SharedExpensesContent data={payload.data} />
+        </LiveWidgetFrame>
+      );
+    case 'wellness-week':
+      return (
+        <LiveWidgetFrame
+          id="wellness-week"
+          action={<WidgetLink to="/wellness">Wellness</WidgetLink>}
+        >
+          <WellnessWeekContent data={payload.data} />
         </LiveWidgetFrame>
       );
   }

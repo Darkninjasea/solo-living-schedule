@@ -18,7 +18,17 @@ import { circularTimeStats, formatSleepMinutes } from './sleep.js';
 import type { LocalTime } from './local-date.js';
 
 export type RecommendationArea =
-  'bills' | 'budget' | 'tasks' | 'kitchen' | 'sleep' | 'habits' | 'meals' | 'savings';
+  | 'bills'
+  | 'budget'
+  | 'tasks'
+  | 'kitchen'
+  | 'sleep'
+  | 'habits'
+  | 'meals'
+  | 'savings'
+  | 'schedule'
+  | 'wellness'
+  | 'shared';
 
 export interface RecommendationDTO {
   id: string;
@@ -292,6 +302,79 @@ export async function buildRecommendations(
       basis: `Target date ${g.targetDate}: about ${formatPeso(Math.ceil(left / weeks))} a week for ${weeks} ${weeks === 1 ? 'week' : 'weeks'} would reach it.`,
       link: '/savings',
     });
+  }
+
+  // V2: the day itself (overlaps, tasks without a time), when the source can tell.
+  if (src.dayPlan) {
+    const plan = await src.dayPlan(today);
+    const moves = plan.suggestions.filter((x) => x.kind === 'move').length;
+    if (moves > 0) {
+      out.push({
+        id: `schedule-overlaps:${today}`,
+        area: 'schedule',
+        priority: 1,
+        title: `${moves} overlap${moves === 1 ? '' : 's'} today can be fixed`,
+        basis: plan.suggestions.find((x) => x.kind === 'move')!.reason,
+        link: `/schedule?date=${today}&optimize=1`,
+      });
+    }
+  }
+
+  // V2: wellness (only with the owner's consent to use health data, like sleep).
+  if (src.wellnessWeek) {
+    const week = await src.wellnessWeek(today);
+    if (week) {
+      const elapsed = diffDays(week.start, today) + 1;
+      const left = week.goals.activeMinutesWeek - week.totals.activeMinutes;
+      // Only for someone using the module: no invented suggestions for a new account.
+      const uses = week.totals.sessions + week.totals.checkins > 0;
+      if (
+        uses &&
+        elapsed >= 4 &&
+        left > 0 &&
+        week.totals.activeMinutes < week.goals.activeMinutesWeek / 2
+      ) {
+        out.push({
+          id: `wellness-activity:${week.start}`,
+          area: 'wellness',
+          priority: 3,
+          title: `Fit in some exercise: ${left} active minutes to go this week`,
+          basis: `${week.totals.activeMinutes} of your ${week.goals.activeMinutesWeek} weekly minutes so far, with ${7 - elapsed + 1} days left.`,
+          link: '/wellness',
+        });
+      }
+      const day = week.days.find((d) => d.date === today);
+      if (
+        week.goals.waterMl &&
+        day &&
+        day.waterMl < week.goals.waterMl / 2 &&
+        minutesIntoLocalDay(now, tz) >= 15 * 60
+      ) {
+        out.push({
+          id: `wellness-water:${today}`,
+          area: 'wellness',
+          priority: 2,
+          title: 'Drink some water',
+          basis: `${day.waterMl} ml logged today, against your target of ${week.goals.waterMl} ml.`,
+          link: '/wellness',
+        });
+      }
+    }
+  }
+
+  // V2: an unsettled shared balance.
+  if (src.sharedBalance) {
+    const b = await src.sharedBalance();
+    if (b && Math.abs(parseMoney(b.balance.replace('-', ''))) >= 100000) {
+      out.push({
+        id: `shared-balance:${today}`,
+        area: 'shared',
+        priority: 3,
+        title: 'Settle up shared expenses',
+        basis: `${b.balanceText}.`,
+        link: '/shared-expenses',
+      });
+    }
   }
 
   return out.sort((a, b) => a.priority - b.priority);

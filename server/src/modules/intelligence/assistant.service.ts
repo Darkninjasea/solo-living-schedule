@@ -15,6 +15,8 @@ import {
   scheduleInputSchema,
   type AssistantChatInput,
   type ProposedEvent,
+  type ProposedMeals,
+  type ProposedMove,
   type ProposedShoppingItems,
   type TaskInput,
 } from '@sls/validation';
@@ -235,6 +237,29 @@ export class AssistantService {
         );
         await s.schedules.create(userId, input);
         action.result = 'Added to your schedule.';
+      } else if (action.type === 'move_event') {
+        const m = action.payload as unknown as ProposedMove;
+        const moved = await s.schedules.moveOccurrence(userId, m.scheduleId, m.originalStart, {
+          startDate: m.date,
+          startTime: m.startTime,
+          endDate: m.date,
+          endTime: m.endTime,
+          confirmConflicts: m.confirmConflicts,
+        });
+        action.result = `Moved “${moved.schedule.title}”.`;
+      } else if (action.type === 'plan_meals') {
+        const p = action.payload as unknown as ProposedMeals;
+        for (const meal of p.meals) {
+          await s.mealPlans.create(userId, {
+            date: p.date,
+            meal: meal.meal,
+            recipeId: meal.recipeId ?? null,
+            title: meal.title ?? null,
+            servings: meal.servings,
+            notes: null,
+          });
+        }
+        action.result = `Planned ${p.meals.length === 1 ? '1 meal' : `${p.meals.length} meals`}.`;
       } else {
         const p = action.payload as unknown as ProposedShoppingItems;
         if (p.listId) {

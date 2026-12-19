@@ -1,26 +1,27 @@
-# Production on one machine: MySQL 8 and the app, with HTTPS from Caddy.
+# Production on one machine: the database (MariaDB 10.11, the engine every test runs against;
+# it speaks MySQL, so DATABASE_URL stays mysql://) and the app, with HTTPS from Caddy.
 #   cp .env.production.example .env   # then fill in every value
 #   docker compose -f docker-compose.prod.yml up -d --build
 # See docs/DEPLOYMENT.md.
 
 services:
   mysql:
-    image: mysql:8.0
+    image: mariadb:10.11
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
-      MYSQL_DATABASE: solo_living_schedule
-      MYSQL_USER: sls
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MARIADB_DATABASE: solo_living_schedule
+      MARIADB_USER: sls
+      MARIADB_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
       TZ: UTC
     command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci']
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -usls -p$$MYSQL_PASSWORD']
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
       interval: 5s
       timeout: 3s
-      retries: 30
+      retries: 60
 
   app:
     build: .

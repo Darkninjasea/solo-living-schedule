@@ -44,6 +44,39 @@ Things to know before choosing it:
 - Oracle also offers a free managed MySQL (HeatWave, 50 GB). It is not needed here: the
   compose file runs MySQL on the same machine, which keeps everything in one place.
 
+### The quick way: a setup script that runs by itself
+
+`scripts/install-server.sh` does steps 1.4 to 5 below on its own: it opens the machine's
+firewall, keeps the Duck DNS address pointed at the machine, installs Docker, downloads the
+app from the `source` branch, makes new random secrets, starts everything and waits until the
+app answers. Nothing has to be typed on the server.
+
+1. Get a Duck DNS subdomain and copy your Duck DNS token (step 2 below; the IP can stay blank).
+2. Create the instance as in step 1 below. Before **Create**, open **Show advanced options →
+   Management → Initialization script → Paste cloud-init script**, and paste, with your own
+   three values:
+
+   ```bash
+   #!/bin/bash
+   export SLS_SITE=mysls.duckdns.org
+   export SLS_DUCKDNS_TOKEN=your-duck-dns-token
+   export SLS_SETUP_CODE=a-code-you-make-up-16-or-more-letters
+   curl -fsSL https://raw.githubusercontent.com/Darkninjasea/solo-living-schedule/source/scripts/install-server.sh -o /root/install-sls.sh
+   bash /root/install-sls.sh
+   ```
+
+3. Open ports 80 and 443 in the subnet's security list (step 1.3 below).
+4. Wait about 15 minutes, open `https://mysls.duckdns.org`, and create the owner account with
+   your setup code. Sign-up is then closed to everyone else (`REGISTRATION=invite-only`): a
+   partner joins through your invitation.
+
+The script logs to `/var/log/sls-install.log`, keeps the settings in
+`/opt/solo-living-schedule/.env` (copy `HEALTH_DATA_KEY` and `BACKUP_KEY` somewhere safe), and
+installs `sudo sls-update` to update the app later. Running it again keeps the settings and data.
+
+The database is MariaDB 10.11, the engine the test suites run against. It speaks the MySQL
+protocol, so `DATABASE_URL` stays `mysql://`.
+
 ### Step by step
 
 **1. Create the machine**

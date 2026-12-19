@@ -12,6 +12,8 @@
 
 Once installed it opens like any other app and works without internet.
 
+Updates arrive by themselves: the next time you open the app with internet, it switches to the new version and keeps everything you saved.
+
 ## Your data
 
 Everything you enter is saved **on your own device**, inside the app. Nothing is sent to a server, and this repository contains only the app's code, never your records.
@@ -21,4 +23,4 @@ Each phone or computer keeps its own copy. Use **Backup & Restore** in the app t
 ## Notes
 
 - AI features (assistant, report summaries, recipe ideas, food-photo estimates) run only in the Claude version of the app. Everything else works here.
-- Fonts: Sora and Instrument Sans, under the SIL Open Font License 1.1 (see `fonts/`).
+- Fonts: Sora and Instrument Sans, under the SIL Open Font License 1.1 (see `licenses/`).

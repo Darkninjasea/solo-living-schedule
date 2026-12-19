@@ -1,0 +1,1 @@
+function e(e){let t=e?.from;return typeof t!=`string`||!t.startsWith(`/`)||t.startsWith(`//`)||[`/login`,`/setup`,`/register`,`/welcome`,`/forgot-password`,`/reset-password`].includes(t)?`/`:t}export{e as t};

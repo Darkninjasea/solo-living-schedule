@@ -113,6 +113,7 @@ import {
   type HealthProfileRow,
   type HealthRecordRow,
 } from './records';
+import { ON_DEVICE } from './edition';
 
 interface RowTypes {
   schedules: ScheduleRow;
@@ -420,7 +421,9 @@ export class LocalStore {
     if (!SOURCES.every((s) => this.confirmed.has(s))) {
       throw new StorageError(
         'unavailable',
-        'Still loading your data from Claude. Try again in a moment.',
+        ON_DEVICE
+          ? 'Still loading your data. Try again in a moment.'
+          : 'Still loading your data from Claude. Try again in a moment.',
       );
     }
   }

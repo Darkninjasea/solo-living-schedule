@@ -2,6 +2,7 @@ node_modules
 dist
 dist-claude
 dist-claude-local
+dist-device
 coverage
 playwright-report
 test-results

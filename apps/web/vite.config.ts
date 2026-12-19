@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -61,20 +63,84 @@ function serviceWorker(buildId: string): Plugin {
   };
 }
 
+const DEVICE_HEAD = `
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Solo Living" />
+    <script>
+      window.__slsInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (e) { window.__slsInstallPrompt = e; });
+      window.addEventListener('appinstalled', function () { window.__slsInstallPrompt = null; });
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+      }
+    </script>`;
+
+/**
+ * The on-device edition: an installable app for any static host (GitHub Pages serves it from a
+ * sub-path, so every address is relative). Adds the manifest, icons, install prompt capture and
+ * a service worker that keeps the whole app for offline use. Fonts are bundled; their licence
+ * notices are published in licenses/.
+ */
+function devicePage(buildId: string): Plugin {
+  const dir = new URL('./device/', import.meta.url);
+  return {
+    name: 'sls-device-page',
+    transformIndexHtml(html) {
+      return html
+        .replace(', viewport-fit=cover', '')
+        .replace(
+          '<title>SOLO LIVING SCHEDULE</title>',
+          `<title>SOLO LIVING SCHEDULE</title>${DEVICE_HEAD}`,
+        );
+    },
+    generateBundle(_options, bundle) {
+      // Manifest, icons and font licence notices, as they are in apps/web/device.
+      const extra = readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => relative(fileURLToPath(dir), join(entry.parentPath, entry.name)))
+        .map((f) => f.split(sep).join('/'));
+      for (const fileName of extra) {
+        this.emitFile({ type: 'asset', fileName, source: readFileSync(new URL(fileName, dir)) });
+      }
+      const files = [
+        ...Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html'),
+        ...extra.filter((f) => !f.startsWith('licenses/')),
+        'favicon.svg',
+        'apple-touch-icon.png',
+      ];
+      const precache = ['./', ...[...new Set(files)].sort().map((f) => `./${f}`)];
+      const source = readFileSync(new URL('./sw/sw-device.template.js', import.meta.url), 'utf8')
+        .replace('__VERSION__', buildId)
+        .replace('__PRECACHE__', JSON.stringify(precache, null, 0));
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    },
+  };
+}
+
 // Modes:
 // - default: the web client for the Express server.
 // - claude: the Claude edition, published as a Claude artifact; data in Claude's storage.
 // - claude-local: the Claude edition with localStorage instead, for local runs and tests.
+// - device: the Claude edition's app as a free installable app for any static host (GitHub
+//   Pages), with every record in this browser's IndexedDB.
 export default defineConfig(({ mode }) => {
-  const claude = mode === 'claude' || mode === 'claude-local';
+  const device = mode === 'device';
+  const claude = mode === 'claude' || mode === 'claude-local' || device;
   const buildId = Date.now().toString(36);
   return {
-    plugins: [react(), tailwindcss(), ...(claude ? [claudePage()] : [serviceWorker(buildId)])],
+    plugins: [
+      react(),
+      tailwindcss(),
+      ...(device ? [devicePage(buildId)] : claude ? [claudePage()] : [serviceWorker(buildId)]),
+    ],
     // Artifacts are served from their own path, so assets load relatively.
     base: claude ? './' : '/',
     define: {
       __SLS_TARGET__: JSON.stringify(claude ? 'claude' : 'web'),
-      __SLS_STORAGE__: JSON.stringify(mode === 'claude' ? 'claude' : 'browser'),
+      __SLS_STORAGE__: JSON.stringify(mode === 'claude' ? 'claude' : device ? 'device' : 'browser'),
       __SLS_BUILD_ID__: JSON.stringify(buildId),
     },
     // The dev server proxies /api to the Express backend, so the browser sees a single origin
@@ -93,7 +159,13 @@ export default defineConfig(({ mode }) => {
     build: {
       target: 'es2022',
       outDir:
-        mode === 'claude' ? 'dist-claude' : mode === 'claude-local' ? 'dist-claude-local' : 'dist',
+        mode === 'claude'
+          ? 'dist-claude'
+          : mode === 'claude-local'
+            ? 'dist-claude-local'
+            : device
+              ? 'dist-device'
+              : 'dist',
       // Source maps would be published with the artifact; keep them for the web build only.
       sourcemap: !claude,
     },

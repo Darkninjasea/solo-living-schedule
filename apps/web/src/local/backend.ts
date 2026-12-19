@@ -8,6 +8,7 @@
  *   development and automated tests of the Claude build; it is never used inside Claude.
  */
 import type { Json } from './records';
+import { ON_DEVICE } from './edition';
 
 export type CollectionName =
   | 'schedules'
@@ -116,7 +117,7 @@ export interface StorageListener {
 }
 
 export interface StorageBackend {
-  readonly kind: 'claude' | 'browser';
+  readonly kind: 'claude' | 'browser' | 'device';
   /** Resolves the viewer, or null when this view has no storage (signed out, not granted). */
   connect(): Promise<Identity | null>;
   /** Live updates for every collection and the profile. Call once. */
@@ -170,6 +171,8 @@ export interface ClaudeRuntime {
 
 /** The runtime injects `window.claude`; wait briefly for it rather than assuming it is there. */
 export async function waitForClaude(timeoutMs = 10_000): Promise<ClaudeRuntime | null> {
+  // The on-device edition has no Claude host; a stand-in offers downloads and install.
+  if (ON_DEVICE) return (await import('./device-backend')).deviceHost;
   const started = Date.now();
   for (;;) {
     const runtime = (window as unknown as { claude?: ClaudeRuntime }).claude;

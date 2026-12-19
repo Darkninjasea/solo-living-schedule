@@ -16,7 +16,7 @@ import { aiReady, useAiStatus } from '../features/intelligence/ai-status';
 import { errorMessage } from '../services/api';
 import { aiApi } from '../services/endpoints';
 import { queryKeys } from '../services/query-client';
-import { IS_CLAUDE } from '../services/platform';
+import { IS_CLAUDE, IS_DEVICE } from '../services/platform';
 
 const STATUS_TEXT: Record<AssistantActionDTO['status'], string> = {
   PROPOSED: 'Waiting for you',
@@ -92,7 +92,7 @@ export function AssistantPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="AI Assistant"
-        subtitle={`${IS_CLAUDE ? 'Claude' : 'It'} looks at your records before answering, and changes nothing until you confirm.`}
+        subtitle={`${IS_DEVICE ? 'The assistant' : IS_CLAUDE ? 'Claude' : 'It'} looks at your records before answering, and changes nothing until you confirm.`}
       />
       <AiNotice status={status.data} feature="the assistant" />
 

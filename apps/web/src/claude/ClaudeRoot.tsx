@@ -12,6 +12,7 @@ import { App } from '../App';
 import { BrandGlyph } from '../components/BrandMark';
 import { getRuntime, startReminders } from '../local/runtime';
 import type { StoreStatus } from '../local/store';
+import { IS_DEVICE } from '../services/platform';
 import { queryClient, queryKeys } from '../services/query-client';
 
 // ── Routing ─────────────────────────────────────────────────────────────────
@@ -104,10 +105,12 @@ function StorageGate({ children }: { children?: ReactNode }) {
       <div className="grid min-h-dvh place-items-center px-6" aria-busy="true">
         <div className="flex max-w-sm flex-col items-center gap-4 text-center text-muted-foreground">
           <BrandGlyph className="size-16 drop-shadow-[0_0_28px_rgb(101_217_255/0.25)]" />
-          <Spinner label="Loading your data from Claude" />
+          <Spinner label={IS_DEVICE ? 'Loading your data' : 'Loading your data from Claude'} />
           {status.slow && (
             <p className="text-sm leading-relaxed">
-              Still waiting for Claude's storage. Your schedule appears as soon as it answers.
+              {IS_DEVICE
+                ? "Still opening this device's storage. Your schedule appears as soon as it's ready."
+                : "Still waiting for Claude's storage. Your schedule appears as soon as it answers."}
             </p>
           )}
         </div>
@@ -119,10 +122,13 @@ function StorageGate({ children }: { children?: ReactNode }) {
     return (
       <CenteredCard>
         <LogIn className="size-6 text-primary" aria-hidden />
-        <h1 className="font-display text-xl font-semibold">Open this in Claude to use it</h1>
+        <h1 className="font-display text-xl font-semibold">
+          {IS_DEVICE ? "This browser isn't letting the app save" : 'Open this in Claude to use it'}
+        </h1>
         <p className="leading-relaxed text-muted-foreground">
-          SOLO LIVING SCHEDULE keeps your schedule privately in your Claude account. Open it in
-          Claude while signed in, as its owner or with edit access, to see and save your data.
+          {IS_DEVICE
+            ? 'SOLO LIVING SCHEDULE keeps your schedule on this device. Private or incognito windows often block that: open the app in a normal browser window, or install it to your home screen, then try again.'
+            : 'SOLO LIVING SCHEDULE keeps your schedule privately in your Claude account. Open it in Claude while signed in, as its owner or with edit access, to see and save your data.'}
         </p>
       </CenteredCard>
     );

@@ -27,6 +27,9 @@ password to manage. It is the same React app as the web client, built in a diffe
 
 The two editions do not share data. Moving data between them is not built.
 
+The same app also runs outside Claude as the free on-device app on GitHub Pages, with the data in
+the browser's IndexedDB: see [ON_DEVICE_APP.md](ON_DEVICE_APP.md).
+
 ## How it works
 
 ```

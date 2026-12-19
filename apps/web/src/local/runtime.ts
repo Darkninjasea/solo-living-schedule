@@ -3,6 +3,7 @@
  * and the reminders loop. Created once, on first use.
  */
 import { createBrowserBackend, createClaudeBackend } from './backend';
+import { createDeviceBackend } from './device-backend';
 import {
   DashboardService,
   NotificationService,
@@ -27,6 +28,7 @@ import { LocalHealthService } from './health';
 import { getClaudeAi, getClaudeHealthAi } from './claude-ai';
 import { LocalIntelligence } from './intelligence';
 import { LocalStore } from './store';
+import { ON_DEVICE } from './edition';
 
 export interface LocalRuntime {
   store: LocalStore;
@@ -53,7 +55,12 @@ let runtime: LocalRuntime | null = null;
 
 export function getRuntime(): LocalRuntime {
   if (runtime) return runtime;
-  const backend = __SLS_STORAGE__ === 'browser' ? createBrowserBackend() : createClaudeBackend();
+  const backend =
+    __SLS_STORAGE__ === 'browser'
+      ? createBrowserBackend()
+      : ON_DEVICE
+        ? createDeviceBackend()
+        : createClaudeBackend();
   const store = new LocalStore(backend);
   const schedules = new ScheduleService(store);
   const tasks = new TaskService(store);

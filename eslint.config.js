@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/dist-claude/**',
       '**/dist-claude-local/**',
+      '**/dist-device/**',
       'server/src/generated/**',
       'coverage/**',
       'playwright-report/**',

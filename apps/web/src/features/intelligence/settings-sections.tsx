@@ -10,7 +10,7 @@ import type { AutomationRulePatchInput } from '@sls/validation';
 import { Badge, Button, Input, Label, Skeleton, Switch, ToggleChips, toast } from '@sls/ui';
 import { errorMessage } from '../../services/api';
 import { aiApi, automationsApi } from '../../services/endpoints';
-import { IS_CLAUDE } from '../../services/platform';
+import { IS_CLAUDE, IS_DEVICE } from '../../services/platform';
 import { queryKeys } from '../../services/query-client';
 import { useAiStatus } from './ai-status';
 
@@ -64,9 +64,11 @@ export function AiSettingsSection() {
             ? IS_CLAUDE
               ? 'Claude, asked from this page'
               : 'available'
-            : IS_CLAUDE
-              ? 'Claude is not available to this app right now'
-              : 'not set up (no provider configured on the server)'}
+            : IS_DEVICE
+              ? 'only in the Claude version of this app'
+              : IS_CLAUDE
+                ? 'Claude is not available to this app right now'
+                : 'not set up (no provider configured on the server)'}
         </li>
         <li>
           Sleep and health data: {s.healthAllowed ? 'allowed in Health' : 'not shared with AI'}

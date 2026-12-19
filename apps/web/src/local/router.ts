@@ -103,6 +103,7 @@ import { getRuntime } from './runtime';
 import { BILL_CATEGORIES, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@sls/shared';
 import { PAYMENT_METHODS } from './finance';
 import { CATEGORIES, parseWith } from './services';
+import { ON_DEVICE } from './edition';
 
 const slugs = (list: ReadonlyArray<{ slug: string; name: string }>) =>
   list.map(({ slug, name }) => ({ slug, name }));
@@ -117,7 +118,13 @@ interface Request {
 }
 
 const notAvailable = () =>
-  new ApiError(404, 'NOT_FOUND', "This isn't part of the Claude version of the app.");
+  new ApiError(
+    404,
+    'NOT_FOUND',
+    ON_DEVICE
+      ? "This isn't part of this version of the app."
+      : "This isn't part of the Claude version of the app.",
+  );
 
 async function route(req: Request): Promise<unknown> {
   const rt = getRuntime();

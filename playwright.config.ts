@@ -4,6 +4,8 @@ const port = Number(process.env.E2E_PORT ?? 4100);
 const baseURL = `http://127.0.0.1:${port}`;
 const claudePort = Number(process.env.E2E_CLAUDE_PORT ?? 4110);
 const claudeURL = `http://127.0.0.1:${claudePort}`;
+const devicePort = Number(process.env.E2E_DEVICE_PORT ?? 4120);
+const deviceURL = `http://127.0.0.1:${devicePort}`;
 
 // Use a system browser when Playwright's own download is unavailable
 // (e.g. PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome). Otherwise run
@@ -142,6 +144,18 @@ export default defineConfig({
         baseURL: claudeURL,
       },
     },
+    {
+      // The on-device edition (the free GitHub Pages app): the Claude edition's screens with
+      // the data in this browser's IndexedDB, installable and offline.
+      name: 'device-edition',
+      testMatch: ['device-edition.spec.ts', 'claude-edition.spec.ts'],
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        baseURL: deviceURL,
+        serviceWorkers: 'allow',
+      },
+    },
   ],
   webServer: [
     {
@@ -155,6 +169,14 @@ export default defineConfig({
     {
       command: `npm run build:claude-local -w @sls/web && npm run preview -w @sls/web -- --mode claude-local --outDir dist-claude-local --port ${claudePort} --strictPort`,
       url: claudeURL,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
+    {
+      command: `npm run build:device -w @sls/web && npm run preview -w @sls/web -- --mode device --outDir dist-device --port ${devicePort} --strictPort`,
+      url: deviceURL,
       reuseExistingServer: false,
       timeout: 120_000,
       stdout: 'ignore',

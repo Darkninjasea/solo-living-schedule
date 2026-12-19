@@ -136,6 +136,10 @@ Windows desktop application, and inside Claude.
 - **Navigation** for all 22 modules.
 - **Claude edition**: the same app built to run inside Claude, with data saved privately in your
   Claude account ([docs/CLAUDE_EDITION.md](docs/CLAUDE_EDITION.md)).
+- **Free on-device app**: the Claude edition's app as an installable, offline app on GitHub Pages,
+  with everything saved on your own device and a backup file to move it
+  ([docs/ON_DEVICE_APP.md](docs/ON_DEVICE_APP.md)). Live at
+  https://darkninjasea.github.io/solo-living-schedule/.
 
 ## Technology
 
@@ -216,6 +220,7 @@ looks after the server (backups and restores). Anyone else then signs up from th
 | `npm run test:integration`         | API tests against a real MySQL database (`TEST_DATABASE_URL`)          |
 | `npm run test:e2e`                 | Playwright browser tests against a built app (both editions)           |
 | `npm run build:claude -w @sls/web` | Builds the Claude edition into `apps/web/dist-claude`                  |
+| `npm run build:device -w @sls/web` | Builds the free on-device app into `apps/web/dist-device`              |
 | `npm run db:migrate`               | Development: create/apply migrations (`prisma migrate dev`)            |
 | `npm run db:deploy`                | Production: apply pending migrations (`prisma migrate deploy`)         |
 | `npm run db:status`                | Show which migrations are applied                                      |

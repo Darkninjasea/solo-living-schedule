@@ -32,7 +32,7 @@ import { RecordDialog, RecordSection } from '../features/health/records-ui';
 import { useFormErrors } from '../hooks/useFormErrors';
 import { errorMessage } from '../services/api';
 import { healthApi } from '../services/endpoints';
-import { IS_CLAUDE } from '../services/platform';
+import { IS_CLAUDE, IS_DEVICE } from '../services/platform';
 import { queryKeys } from '../services/query-client';
 import { saveTextFile } from '../services/save-file';
 
@@ -348,9 +348,11 @@ function PrivacyPanel() {
     >
       <h2 className="font-display text-lg font-semibold">Privacy</h2>
       <p className="text-sm text-muted-foreground">
-        {IS_CLAUDE
-          ? 'Your health records are kept in your private storage in Claude, which only you can read. They are not separately encrypted by this app.'
-          : 'Everything you write here is encrypted in the database (AES-256-GCM) with a key kept in the server settings. Only dates and times, the kind of reading, and reminder times are stored in the clear so the app can sort and remind.'}{' '}
+        {IS_DEVICE
+          ? "Your health records are kept in this app's storage on this device. They are not separately encrypted, so keep your phone or computer locked."
+          : IS_CLAUDE
+            ? 'Your health records are kept in your private storage in Claude, which only you can read. They are not separately encrypted by this app.'
+            : 'Everything you write here is encrypted in the database (AES-256-GCM) with a key kept in the server settings. Only dates and times, the kind of reading, and reminder times are stored in the clear so the app can sort and remind.'}{' '}
         Every field is optional, and nothing leaves the app unless you turn on AI checks.
       </p>
       <Button

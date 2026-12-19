@@ -1,4 +1,11 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -22,7 +29,7 @@ import { Alert, Badge, Button, Checkbox, Field, Label, Skeleton, Switch, toast }
 import { PageTitle } from '../components/PageTitle';
 import { errorMessage, resetCsrfToken } from '../services/api';
 import { backupApi } from '../services/endpoints';
-import { IS_CLAUDE } from '../services/platform';
+import { IS_CLAUDE, IS_DEVICE } from '../services/platform';
 import { queryKeys } from '../services/query-client';
 import { saveBlob } from '../services/save-file';
 
@@ -116,11 +123,19 @@ export function BackupPage() {
       <header>
         <PageTitle icon={DatabaseBackup}>Backup & Restore</PageTitle>
         <p className="mt-3 max-w-prose text-muted-foreground">
-          Encrypted copies of everything in the app, made automatically every day and whenever you
-          ask, and a checked way to put one back.
+          {IS_DEVICE
+            ? 'Keep a safe copy of everything in the app, move it to another phone or computer, and put a copy back.'
+            : 'Encrypted copies of everything in the app, made automatically every day and whenever you ask, and a checked way to put one back.'}
         </p>
       </header>
-      {IS_CLAUDE ? (
+      {IS_DEVICE ? (
+        <>
+          <DeviceWhereSection />
+          <DeviceExportSection />
+          <DeviceRestoreSection />
+          <CsvSection />
+        </>
+      ) : IS_CLAUDE ? (
         <ClaudeEditionNote />
       ) : (
         <>
@@ -161,6 +176,168 @@ function ClaudeEditionNote() {
         app. Here you can still download your records as spreadsheets:
       </p>
       <CsvLinks />
+    </Section>
+  );
+}
+
+// ── On-device edition: one JSON file with every record ──────────────────────
+
+const LAST_BACKUP_KEY = 'sls.lastBackupAt';
+
+function readLastBackup(): string | null {
+  try {
+    return localStorage.getItem(LAST_BACKUP_KEY);
+  } catch {
+    return null;
+  }
+}
+
+const manilaDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format();
+
+function DeviceWhereSection() {
+  const [kept, setKept] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void import('../local/device-backend')
+      .then((m) => m.storageIsKept())
+      .then((value) => {
+        if (alive) setKept(value);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return (
+    <Section
+      id="where"
+      title="Where your data is kept"
+      description="On this device only, inside this app. Nothing is sent to a server."
+    >
+      <ul className="flex max-w-prose flex-col gap-2 text-sm text-muted-foreground">
+        <li>
+          Each phone or computer keeps its own copy. To use the same data on another device,
+          download a backup here and restore it there.
+        </li>
+        <li>
+          If you clear this browser's data or uninstall the app, the records on this device are
+          deleted. A recent backup file is your safety net.
+        </li>
+        {kept === true && (
+          <li className="text-success">
+            This browser has agreed to keep the app's data even when space runs low.
+          </li>
+        )}
+        {kept === false && (
+          <li>
+            This browser may clear the data if the device runs very low on space. Installing the app
+            to your home screen makes that less likely.
+          </li>
+        )}
+      </ul>
+    </Section>
+  );
+}
+
+function DeviceExportSection() {
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState(readLastBackup);
+  const download = async () => {
+    setBusy(true);
+    try {
+      const m = await import('../local/device-backend');
+      const backup = await m.exportDeviceData();
+      const { records } = m.summarizeBackup(backup);
+      m.saveFile(
+        `solo-living-schedule-backup-${manilaDate()}.json`,
+        JSON.stringify(backup, null, 1),
+        'application/json',
+      );
+      const at = new Date().toISOString();
+      try {
+        localStorage.setItem(LAST_BACKUP_KEY, at);
+      } catch {
+        // The date just isn't remembered.
+      }
+      setLast(at);
+      toast.success(`Backup downloaded: ${records} record${records === 1 ? '' : 's'}`);
+    } catch (error) {
+      toast.error((error as Error | null)?.message || "The backup couldn't be made.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section
+      id="backup"
+      title="Download a backup"
+      description="One file with every record in the app: schedule, tasks, money, meals, habits, sleep, health and settings."
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <Button disabled={busy} onClick={() => void download()}>
+          <Download aria-hidden />
+          {busy ? 'Preparing…' : 'Download backup'}
+        </Button>
+        <span className="text-sm text-muted-foreground">
+          {last
+            ? `Last backup from this device: ${when(last)}`
+            : 'No backup downloaded from this device yet.'}
+        </span>
+      </div>
+      <p className="mt-3 max-w-prose text-xs text-muted-foreground">
+        The file isn't encrypted and includes your health and money records, so keep it somewhere
+        private, such as your own Google Drive.
+      </p>
+    </Section>
+  );
+}
+
+function DeviceRestoreSection() {
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const choose = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    try {
+      const m = await import('../local/device-backend');
+      const backup = m.parseDeviceBackup(await file.text());
+      const { records, exportedAt } = m.summarizeBackup(backup);
+      const question =
+        `Replace everything in the app with this backup${exportedAt ? ` from ${when(exportedAt)}` : ''} ` +
+        `(${records} record${records === 1 ? '' : 's'})?\n\n` +
+        "What's in the app on this device now will be replaced. Download a backup first if you might want it back.";
+      if (!window.confirm(question)) {
+        setBusy(false);
+        return;
+      }
+      await m.importDeviceData(backup);
+      toast.success('Backup restored');
+      setTimeout(() => location.reload(), 600);
+    } catch (error) {
+      toast.error((error as Error | null)?.message || "That backup couldn't be restored.");
+      setBusy(false);
+    }
+  };
+  return (
+    <Section
+      id="restore"
+      title="Restore from a backup"
+      description="Replaces everything in the app on this device with the records in a backup file."
+    >
+      <input
+        ref={input}
+        type="file"
+        accept="application/json,.json"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="Backup file"
+        onChange={(e) => void choose(e)}
+      />
+      <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+        <RotateCcw aria-hidden />
+        {busy ? 'Restoring…' : 'Choose a backup file'}
+      </Button>
     </Section>
   );
 }

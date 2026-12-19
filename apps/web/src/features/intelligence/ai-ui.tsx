@@ -4,7 +4,7 @@ import { Sparkles } from 'lucide-react';
 import type { AiStatusDTO } from '@sls/shared';
 import { Alert, cn } from '@sls/ui';
 import { aiReady } from './ai-status';
-import { IS_CLAUDE } from '../../services/platform';
+import { IS_CLAUDE, IS_DEVICE } from '../../services/platform';
 
 /** Says plainly why an AI feature can't run, and what still works. */
 export function AiNotice({
@@ -22,9 +22,11 @@ export function AiNotice({
       <Alert variant="info" className={className}>
         <Sparkles aria-hidden className="size-4" />
         <p>
-          {IS_CLAUDE
-            ? `Claude isn't available to this app right now, so ${feature} can't run. Everything calculated from your records still works.`
-            : `No AI provider is set up on this server, so ${feature} can't run. Everything calculated from your records still works.`}
+          {IS_DEVICE
+            ? `AI help runs only in the Claude version of this app, so ${feature} can't run here. Everything calculated from your records still works.`
+            : IS_CLAUDE
+              ? `Claude isn't available to this app right now, so ${feature} can't run. Everything calculated from your records still works.`
+              : `No AI provider is set up on this server, so ${feature} can't run. Everything calculated from your records still works.`}
         </p>
       </Alert>
     );

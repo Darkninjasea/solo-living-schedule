@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build:claude": "vite build --mode claude",
-    "build:claude-local": "vite build --mode claude-local"
+    "build:claude-local": "vite build --mode claude-local",
+    "build:device": "vite build --mode device"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

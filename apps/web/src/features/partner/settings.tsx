@@ -35,7 +35,7 @@ import { errorMessage } from '../../services/api';
 import { myInvitationsApi, notificationPrefsApi, workspaceApi } from '../../services/endpoints';
 import { setSpace } from '../../services/space';
 import { useNavigate } from 'react-router';
-import { IS_CLAUDE } from '../../services/platform';
+import { IS_CLAUDE, IS_DEVICE } from '../../services/platform';
 import { queryKeys } from '../../services/query-client';
 import {
   browserNotificationsSupported,
@@ -57,7 +57,10 @@ export function PartnerSection() {
     return (
       <p className="max-w-prose text-sm text-muted-foreground">
         Sharing your schedule with a partner needs the self-hosted version of the app, because each
-        of you signs in with your own account. This version inside Claude is private to you.
+        of you signs in with your own account.{' '}
+        {IS_DEVICE
+          ? 'This version keeps everything on your own device.'
+          : 'This version inside Claude is private to you.'}
       </p>
     );
   }

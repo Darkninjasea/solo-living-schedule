@@ -18,6 +18,12 @@ import { intelligenceRoundTrip } from './intelligence-steps';
 
 const today = manilaDate(0);
 
+/**
+ * This file also runs against the on-device edition (`--mode device`, the GitHub Pages app),
+ * which shows the same screens with its own wording about where data is kept and no Claude.
+ */
+const onDevice = () => test.info().project.name === 'device-edition';
+
 const hm = (d: Date) =>
   new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Manila',
@@ -52,7 +58,9 @@ test('opens straight to the dashboard: no sign-in, no password, nothing invented
   await page.goto('/');
   await expect(page).toHaveURL(/#dashboard$/);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByText('Saved in your Claude account')).toBeVisible();
+  await expect(
+    page.getByText(onDevice() ? 'Saved on this device' : 'Saved in your Claude account'),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
   // Empty storage means empty widgets, not sample figures.
   await expect(page.getByRole('region', { name: 'Account security' })).toHaveCount(0);
@@ -198,7 +206,11 @@ test('settings: name, week start and where data lives; no password or devices', 
 }) => {
   await page.goto('/#preferences');
   await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
-  await expect(page.getByText(/saved privately in your Claude account/)).toBeVisible();
+  await expect(
+    page.getByText(
+      onDevice() ? /saved on this device only/ : /saved privately in your Claude account/,
+    ),
+  ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Password' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Signed-in devices' })).toHaveCount(0);
 
@@ -351,6 +363,7 @@ test('health works without a server', async ({ page }) => {
 test('the Health Checker uses Claude only after consent, and filters what it says', async ({
   page,
 }) => {
+  test.skip(onDevice(), 'The on-device edition has no Claude.');
   // A stand-in for Claude's `sample` capability, as the runtime would provide it.
   await page.addInitScript(() => {
     const prompts: string[] = [];

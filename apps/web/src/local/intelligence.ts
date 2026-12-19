@@ -66,6 +66,7 @@ import {
 import { ApiError } from '../services/api-error';
 import type { Json } from './records';
 import type { LocalRuntime } from './runtime';
+import { ON_DEVICE } from './edition';
 
 const TZ = 'Asia/Manila';
 
@@ -227,7 +228,9 @@ export class LocalIntelligence {
     const ai = await this.getAi();
     if (!ai) {
       throw serviceUnavailable(
-        'Claude is not available to this app right now. Everything else works without it.',
+        ON_DEVICE
+          ? 'AI help runs only in the Claude version of this app. Everything else works here.'
+          : 'Claude is not available to this app right now. Everything else works without it.',
       );
     }
     return { ai, healthAllowed: this.rt.health.consent().granted };
@@ -642,7 +645,9 @@ export class LocalIntelligence {
         throw new ApiError(
           400,
           'VALIDATION_ERROR',
-          "This isn't part of the Claude version of the app.",
+          ON_DEVICE
+            ? "This isn't part of this version of the app."
+            : "This isn't part of the Claude version of the app.",
         );
       } else {
         const p = action.payload as unknown as ProposedShoppingItems;

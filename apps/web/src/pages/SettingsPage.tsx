@@ -3,7 +3,7 @@ import { PageTitle } from '../components/PageTitle';
 import { AccountSection } from '../features/account/AccountSection';
 import { useLocation } from 'react-router';
 import { ClaudeDataSection } from '../claude/ClaudeDataSection';
-import { IS_CLAUDE } from '../services/platform';
+import { IS_CLAUDE, IS_DEVICE } from '../services/platform';
 import { useAccess } from '../hooks/useAccess';
 import { NotificationPreferencesSection, PartnerSection } from '../features/partner/settings';
 import { AiSettingsSection, AutomationsSection } from '../features/intelligence/settings-sections';
@@ -159,7 +159,9 @@ function OwnerSettings() {
         <SettingsSection
           id="data"
           title="Your data"
-          description="Kept privately in your Claude account."
+          description={
+            IS_DEVICE ? 'Kept on this device.' : 'Kept privately in your Claude account.'
+          }
         >
           <ClaudeDataSection />
         </SettingsSection>

@@ -31,6 +31,23 @@ To host it for free, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 
+## Free on-device app (GitHub Pages), V2 update
+
+The Claude edition's app, built with `--mode device` and published at
+https://darkninjasea.github.io/solo-living-schedule/ ([docs/ON_DEVICE_APP.md](docs/ON_DEVICE_APP.md)).
+
+- Records stay in the same IndexedDB database the first published version used, so the update keeps
+  everything already saved (checked with the old version's real records, and with a window left
+  open on the old version during the update).
+- Backup & Restore with one JSON file, installable (manifest and icons), works offline after the
+  first visit, open windows kept in step. AI says plainly that it is only in the Claude version.
+- Tests: the new `device-edition` Playwright project runs the whole Claude-edition suite against
+  this build plus 5 device-only tests (old records, backup to another device, two windows,
+  install and offline, wording). Full browser run: **82 passed, 1 skipped** (the Claude-only Health
+  Checker AI test). Unit 245 / 245, typecheck, ESLint (0 errors) and Prettier clean.
+
+---
+
 ## V2 Phase 6: Production
 
 | Area                   | Item                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Status                                       |

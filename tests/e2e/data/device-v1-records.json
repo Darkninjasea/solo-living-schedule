@@ -1,0 +1,62 @@
+{
+  "aistate/engine": {
+    "id": "engine",
+    "enabled": true,
+    "decidedAt": "2026-12-19T13:18:59.761Z"
+  },
+  "bills/ec0b5803-32b4-47a7-9d9b-e19ed4fb22cf": {
+    "id": "ec0b5803-32b4-47a7-9d9b-e19ed4fb22cf",
+    "name": "PLDT",
+    "category": "internet",
+    "amount": "1699.00",
+    "frequency": "MONTHLY",
+    "firstDueDate": "2026-12-19",
+    "endDate": null,
+    "reminderDaysBefore": 3,
+    "paymentMethodId": null,
+    "notes": null,
+    "active": true,
+    "createdAt": "2026-12-19T13:19:03.764Z",
+    "updatedAt": "2026-12-19T13:19:03.764Z"
+  },
+  "profile": {
+    "displayName": "Ana",
+    "weekStartsOn": 1,
+    "dashboardLayout": null,
+    "createdAt": "2026-12-19T13:19:04.461Z"
+  },
+  "tasks/194e9c9a-85e0-4569-8438-42c2eba77804": {
+    "id": "194e9c9a-85e0-4569-8438-42c2eba77804",
+    "title": "Pay the water bill",
+    "notes": null,
+    "categoryId": null,
+    "priority": "MEDIUM",
+    "dueAt": "2026-12-18T16:00:00.000Z",
+    "dueHasTime": false,
+    "remindAt": null,
+    "completedAt": null,
+    "createdAt": "2026-12-19T13:19:01.002Z",
+    "updatedAt": "2026-12-19T13:19:01.002Z"
+  },
+  "transactions/2026-12": {
+    "month": "2026-12",
+    "items": {
+      "76e34019-bd5e-4aaf-9fa3-c98902b85c8d": {
+        "id": "76e34019-bd5e-4aaf-9fa3-c98902b85c8d",
+        "type": "EXPENSE",
+        "amount": "320.00",
+        "category": "food",
+        "date": "2026-12-19",
+        "description": "Jeepney and lunch",
+        "notes": null,
+        "paymentMethodId": null,
+        "source": "MANUAL",
+        "billId": null,
+        "dueDate": null,
+        "paymentNote": null,
+        "createdAt": "2026-12-19T13:19:02.408Z",
+        "updatedAt": "2026-12-19T13:19:02.408Z"
+      }
+    }
+  }
+}

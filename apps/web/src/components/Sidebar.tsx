@@ -9,7 +9,7 @@ import {
 } from '@sls/shared';
 import { Button, cn, toast } from '@sls/ui';
 import { useLogout, useMe } from '../hooks/useAuth';
-import { IS_CLAUDE } from '../services/platform';
+import { IS_CLAUDE, IS_DEVICE } from '../services/platform';
 import { BrandMark } from './BrandMark';
 import { Avatar } from '../features/account/Avatar';
 import { SpaceSwitcher } from '../features/account/SpaceSwitcher';
@@ -245,13 +245,15 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{me.data?.user.displayName}</p>
             <p className="truncate text-xs text-muted-foreground">
-              {IS_CLAUDE
-                ? 'Saved in your Claude account'
-                : isPartner
-                  ? `Helping ${access.ownerName}`
-                  : me.data?.user.username
-                    ? `@${me.data.user.username}`
-                    : me.data?.user.email}
+              {IS_DEVICE
+                ? 'Saved on this device'
+                : IS_CLAUDE
+                  ? 'Saved in your Claude account'
+                  : isPartner
+                    ? `Helping ${access.ownerName}`
+                    : me.data?.user.username
+                      ? `@${me.data.user.username}`
+                      : me.data?.user.email}
             </p>
           </div>
           {!IS_CLAUDE && (

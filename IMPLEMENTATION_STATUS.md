@@ -1,6 +1,6 @@
 # Implementation status
 
-_Last updated: 19 December 2026 (session 12: V2 Phase 2)_
+_Last updated: 19 December 2026 (session 13: V2 Phase 3)_
 
 | Phase | Name               | Status                                                             |
 | ----- | ------------------ | ------------------------------------------------------------------ |
@@ -28,6 +28,60 @@ The app also runs inside Claude as a private artifact (the **Claude edition**, s
 and offline use need the self-hosted edition.
 
 To host it for free, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+---
+
+## V2 Phase 3: Core life management
+
+_Session 13, 19 December 2026._ Phase 3 of the V2 roadmap: scheduler, task manager,
+notifications, habits and goals. Most of these existed from V1; this phase fills the gaps the V2
+specification lists.
+
+| V2 spec             | Item                                                                                                                                                                                               | Status |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Part 4 scheduler    | **Agenda view** (two weeks, empty days folded); **schedule history** (who changed what, old → new); comments in the event dialog                                                                   | Done   |
+| Part 4 conflicts    | Detect, display and require approval (V1), plus **free times suggested** with every overlap (one click saves at that time) and the **affected person notified**                                    | Done   |
+| Part 5 tasks        | **Repeating tasks** (next one on completion, reminder moved, missed days skipped, "N times" and end dates), **task comments**, **task history**                                                    | Done   |
+| Part 5 household    | **Shared household checklist**: the spec's six examples one click away; who does a chore (either, one of you, take turns), whose turn it is, who did it                                            | Done   |
+| Part 9 habits       | Habits **measured in amounts** (minutes, pages…) with a daily target and partial days; reading, study and learning areas; **trackers**; 30-day **completion %**                                    | Done   |
+| Part 9 achievements | **Personal achievements** (first check-in, 7/30/100-day streaks, 100 check-ins, goal reached, 50 tasks, 500 pages read, 1,000 study minutes, challenge complete)                                   | Done   |
+| Part 9 challenges   | **Shared challenges** between partners, from the spec's examples or your own, each person checking in, progress side by side, on the Together page and in the feed                                 | Done   |
+| Part 12 notices     | **Habit reminders** at a habit's time, **meal reminders** before planned meals, **invitation** notices with accept/decline in the app, overlap, achievement and challenge notices; each switchable | Done   |
+
+Daily summaries, browser and desktop notifications, and overdue notices already existed (morning
+briefing and evening review in Automations; Phases 6 and 7) and are unchanged.
+
+### Test results (session 13, MariaDB 10.11)
+
+| Suite                                                                                                                                                        | Result                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| Typecheck (all workspaces and tests), lint (no errors), Prettier                                                                                             | Pass                                             |
+| Unit, including the new `core-life.test.ts` (series dates, turns, 30-day completion, validation)                                                             | **222 / 222 passed**                             |
+| Integration, including the new `core-life-tasks`, `core-life-household` and `core-life-habits` tests (16 tests)                                              | **207 / 207 passed**                             |
+| End-to-end (Chrome): every server suite, offline, partner, accounts, together, the new `core-life` suite (two people, every Phase 3 feature), Claude edition | **51 / 51 passed** (desktop/Electron not re-run) |
+
+Bugs found and fixed while testing: a comment on a private task or event notified the partner
+(from Phase 2); a reminder sent to the partner for their turn followed the owner's notification
+choices instead of their own; a challenge day showed in the activity feed for every amount
+logged on the way to the target; a browser test of "forgot password" typed into the sign-in page
+before the next page had opened.
+
+### Known limitations
+
+1. **Repeating tasks** offer every day, weekdays, weekly, every two weeks and monthly in the form;
+   other rules (every 3 days, N times, an end date) work through the API and show as "custom".
+2. **Free times** are suggested for one-off changes on the day of the first clash (or the next);
+   a repeating series is checked again after you pick one.
+3. **History** starts with this update: changes made before it aren't in it. What the AI
+   assistant creates after you confirm it appears in the Activity history, not yet in the
+   record's own history.
+4. **Meal reminders** use fixed usual meal times (07:30, 12:00, 15:30, 18:30); they can be
+   switched off, not moved.
+5. A partner sees achievements of their own only; achievements aren't shared.
+6. Measured habits, reminders, achievements, history, comments and challenges need the
+   self-hosted edition; the Claude edition hides them (the agenda view and checklist work there).
+7. The migration `20261219140000_v2_core_life` was written by hand and tested on MariaDB 10.11;
+   run `npm run db:check` once on your machine. The Windows (Electron) e2e suite wasn't re-run.
 
 ---
 
@@ -140,14 +194,14 @@ diff`. Run `npm run db:check` once on your machine.
 
 ### V2 roadmap
 
-| Phase | Name                 | Status                                                                                                                         |
-| ----- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 1     | Foundation           | **Done, tested**                                                                                                               |
-| 2     | Collaboration        | **Done, tested**: private/shared visibility, roles incl. custom, Together page, shared calendar, unified timeline, feed        |
-| 3     | Core life management | Next: task comments and history, recurring tasks, shared household checklist, shared challenges                                |
-| 4     | Personal management  | Per-person nutrition targets in shared meal plans, shared expenses and splitting, hydration, exercise, check-ins, mood journal |
-| 5     | Intelligence         | Assistant across both people's authorized data                                                                                 |
-| 6     | Production           | Resizable widgets, security and responsive passes, packaging                                                                   |
+| Phase | Name                 | Status                                                                                                                       |
+| ----- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Foundation           | **Done, tested**                                                                                                             |
+| 2     | Collaboration        | **Done, tested**: private/shared visibility, roles incl. custom, Together page, shared calendar, unified timeline, feed      |
+| 3     | Core life management | **Done, tested**: agenda, free times, repeating tasks, comments and history, household turns, measured habits, challenges    |
+| 4     | Personal management  | Next: per-person nutrition in shared meal plans, shared expenses and splitting, hydration, exercise, check-ins, mood journal |
+| 5     | Intelligence         | Assistant across both people's authorized data                                                                               |
+| 6     | Production           | Resizable widgets, security and responsive passes, packaging                                                                 |
 
 ---
 

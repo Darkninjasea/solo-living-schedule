@@ -303,10 +303,23 @@ function EventDialogBody({ state, onClose }: { state: EventDialogState; onClose:
     if (!parsed) return;
     setSaving(true);
     try {
-      await guard((confirmConflicts) =>
-        state.mode === 'create'
-          ? schedulesApi.create({ ...parsed, confirmConflicts })
-          : schedulesApi.update(state.schedule.id, { ...parsed, confirmConflicts }),
+      await guard(
+        (confirmConflicts, slot) => {
+          // A free time picked in the overlap dialog replaces the times on the form.
+          const timed = slot
+            ? {
+                ...parsed,
+                startDate: slot.startDate,
+                startTime: slot.startTime,
+                endDate: slot.endDate,
+                endTime: slot.endTime,
+              }
+            : parsed;
+          return state.mode === 'create'
+            ? schedulesApi.create({ ...timed, confirmConflicts })
+            : schedulesApi.update(state.schedule.id, { ...timed, confirmConflicts });
+        },
+        { retime: !parsed.allDay },
       );
       toast.success(
         state.mode === 'create' ? (isRoutine ? 'Routine added' : 'Event added') : 'Changes saved',

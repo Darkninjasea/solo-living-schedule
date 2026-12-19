@@ -80,6 +80,9 @@ export class LocalHouseholdService {
         : null,
       lastDone: last ?? null,
       overdueSince: r.active ? choreOverdueSince(s, today, isDone) : null,
+      // One person's edition: always "either of you", nobody else's turn.
+      assignment: 'ANYONE',
+      nextTurn: null,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
     };
@@ -156,6 +159,8 @@ export class LocalHouseholdService {
         done: done !== null,
         completedAt: done?.completedAt.toISOString() ?? null,
         overdue: overdue && done === null,
+        turn: 'ANYONE',
+        completedBy: null,
       };
     };
     const items: ChoreOccurrenceDTO[] = [];
@@ -213,6 +218,7 @@ export class LocalHouseholdService {
         dueDate: c.date,
         completedAt: c.completedAt.toISOString(),
         note: c.note,
+        completedBy: null,
       }));
   }
 

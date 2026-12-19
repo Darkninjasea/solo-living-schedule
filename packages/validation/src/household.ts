@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { CHORE_CATEGORY_SLUGS, CHORE_FREQUENCIES, MEAL_PLAN_MAX_DAYS, diffDays } from '@sls/shared';
+import {
+  CHORE_ASSIGNMENTS,
+  CHORE_CATEGORY_SLUGS,
+  CHORE_FREQUENCIES,
+  MEAL_PLAN_MAX_DAYS,
+  diffDays,
+} from '@sls/shared';
 import { localDateSchema, localTimeSchema } from './scheduling.js';
 
 const nullableText = (max: number, label: string) =>
@@ -25,6 +31,8 @@ const choreFields = {
   startDate: localDateSchema,
   reminderTime: localTimeSchema.nullable(),
   notes: nullableText(300, 'Notes'),
+  /** V2: who does it in a shared household */
+  assignment: z.enum(CHORE_ASSIGNMENTS, { message: 'Choose who does it' }),
 };
 
 const checkSchedule = <
@@ -48,6 +56,7 @@ export const choreInputSchema = z
     weekdays: choreFields.weekdays.default([]),
     dayOfMonth: choreFields.dayOfMonth.default(null),
     reminderTime: choreFields.reminderTime.default(null),
+    assignment: choreFields.assignment.default('ANYONE'),
   })
   .strict()
   .superRefine(checkSchedule);
@@ -65,6 +74,7 @@ export const chorePatchSchema = z
     startDate: choreFields.startDate.optional(),
     reminderTime: choreFields.reminderTime.optional(),
     notes: choreFields.notes,
+    assignment: choreFields.assignment.optional(),
     active: z.boolean().optional(),
   })
   .strict()

@@ -10,6 +10,10 @@ export const HABIT_AREAS = [
   { slug: 'nutrition', name: 'Nutrition' },
   { slug: 'exercise', name: 'Exercise' },
   { slug: 'productivity', name: 'Productivity' },
+  // V2: trackers for reading, study and learning
+  { slug: 'reading', name: 'Reading' },
+  { slug: 'study', name: 'Study' },
+  { slug: 'learning', name: 'Learning' },
   { slug: 'mind', name: 'Mind and mood' },
   { slug: 'home', name: 'Home' },
   { slug: 'other', name: 'Other' },
@@ -25,7 +29,8 @@ export type HabitTarget = (typeof HABIT_TARGETS)[number];
 
 /** DONE counts. REST is a day off that neither counts nor breaks a streak. */
 export const CHECKIN_STATUSES = ['DONE', 'REST'] as const;
-export type CheckinStatus = (typeof CHECKIN_STATUSES)[number];
+/** V2: PARTIAL is some of a measured habit's daily amount: it neither counts nor breaks. */
+export type CheckinStatus = (typeof CHECKIN_STATUSES)[number] | 'PARTIAL';
 
 export interface HabitRule {
   target: HabitTarget;
@@ -154,6 +159,42 @@ export function habitWeekProgress(
     }
   }
   return { done, target: rule.target === 'DAILY' ? scheduled : rule.timesPerWeek };
+}
+
+/** V2: what a measured habit counts in. */
+export const HABIT_UNITS = ['minutes', 'pages', 'sessions', 'km', 'glasses', 'times'] as const;
+export type HabitUnit = (typeof HABIT_UNITS)[number];
+
+/**
+ * V2: completion over the last `days` days (today excluded unless done): done days against the
+ * days the habit was due. Daily habits only count scheduled days; weekly habits count each
+ * week's target. 0–100, or null before there's anything to measure.
+ */
+export function habitCompletionPercent(
+  rule: HabitRule,
+  checkins: Map<LocalDate, CheckinStatus>,
+  today: LocalDate,
+  days = 30,
+): number | null {
+  let due = 0;
+  let done = 0;
+  for (let i = days - 1; i >= 0; i--) {
+    const date = addDays(today, -i);
+    const state = habitDayState(rule, date, today, checkins.get(date));
+    if (state === 'DONE') {
+      done++;
+      due++;
+    } else if (state === 'MISSED') due++;
+  }
+  if (rule.target === 'WEEKLY') {
+    // Weekly habits: done check-ins against the weekly target, over whole weeks so far.
+    const started =
+      rule.startDate > addDays(today, -(days - 1)) ? rule.startDate : addDays(today, -(days - 1));
+    const weeks = Math.max(1, Math.ceil((diffDays(started, today) + 1) / 7));
+    const target = weeks * rule.timesPerWeek;
+    return target > 0 ? Math.min(100, Math.round((done * 100) / target)) : null;
+  }
+  return due > 0 ? Math.round((done * 100) / due) : null;
 }
 
 export function describeHabitRule(rule: HabitRule): string {

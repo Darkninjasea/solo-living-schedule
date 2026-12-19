@@ -16,6 +16,9 @@ import {
   type ChoreOccurrenceDTO,
   type ChoreSchedule,
   type HouseholdWidgetData,
+  type PersonRef,
+  choreTurn,
+  resolvePermissions,
 } from '@sls/shared';
 import type {
   ChoreAgendaQuery,
@@ -28,6 +31,7 @@ import type { Prisma } from '../../lib/prisma.ts';
 import { AppError } from '../../utils/errors.ts';
 import { dbDateToLocal, localDateToDb } from '../finance/finance-common.ts';
 import type { NewNotification } from '../notifications/notifications.service.ts';
+import { currentActor } from '../../lib/actor.ts';
 
 type ChoreRow = Prisma.ChoreGetPayload<object>;
 
@@ -52,13 +56,47 @@ export class HouseholdService {
   private async doneSet(userId: string, from: string, to: string) {
     const rows = await this.ctx.prisma.choreCompletion.findMany({
       where: { userId, dueDate: { gte: localDateToDb(from), lte: localDateToDb(to) } },
+      include: { completedBy: { select: { id: true, displayName: true } } },
     });
     const done = new Map<string, Date>();
-    for (const r of rows) done.set(`${r.choreId}|${dbDateToLocal(r.dueDate)}`, r.completedAt);
-    return done;
+    const by = new Map<string, PersonRef | null>();
+    for (const r of rows) {
+      const key = `${r.choreId}|${dbDateToLocal(r.dueDate)}`;
+      done.set(key, r.completedAt);
+      by.set(
+        key,
+        r.completedBy ? { id: r.completedBy.id, displayName: r.completedBy.displayName } : null,
+      );
+    }
+    return Object.assign(done, { by });
+  }
+
+  /**
+   * V2: the active partner of a workspace owner, and whether they may work on the chores. A
+   * chore that is the partner's (or their turn) reminds them instead of the owner.
+   */
+  private async partnerOf(ownerId: string): Promise<{ id: string; mayHelp: boolean } | null> {
+    const ws = await this.ctx.prisma.sharedWorkspace.findUnique({
+      where: { ownerId },
+      include: {
+        members: { where: { status: 'ACTIVE' }, select: { userId: true } },
+        permissions: { where: { role: 'PARTNER' } },
+      },
+    });
+    const member = ws?.members[0];
+    if (!ws || !member) return null;
+    return { id: member.userId, mayHelp: resolvePermissions(ws.permissions)['household.manage'] };
   }
 
   private toDTO(r: ChoreRow, today: string, done: Map<string, Date>): ChoreDTO {
+    const dto = this.baseDTO(r, today, done);
+    return {
+      ...dto,
+      nextTurn: dto.nextDue ? choreTurn(r.assignment, scheduleOf(r), dto.nextDue) : null,
+    };
+  }
+
+  private baseDTO(r: ChoreRow, today: string, done: Map<string, Date>): ChoreDTO {
     const s = scheduleOf(r);
     const isDone = (d: string) => done.has(`${r.id}|${d}`);
     const doneDates = [...done.keys()]
@@ -84,6 +122,8 @@ export class HouseholdService {
         : null,
       lastDone: doneDates.at(-1) ?? null,
       overdueSince: r.active ? choreOverdueSince(s, today, isDone) : null,
+      assignment: r.assignment,
+      nextTurn: null,
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
     };
@@ -125,6 +165,7 @@ export class HouseholdService {
         startDate: localDateToDb(input.startDate),
         reminderTime: input.reminderTime,
         notes: input.notes ?? null,
+        assignment: input.assignment,
       },
     });
     return this.one(userId, row.id, now);
@@ -142,6 +183,7 @@ export class HouseholdService {
     if (patch.startDate !== undefined) data.startDate = localDateToDb(patch.startDate);
     if (patch.reminderTime !== undefined) data.reminderTime = patch.reminderTime;
     if (patch.notes !== undefined) data.notes = patch.notes ?? null;
+    if (patch.assignment !== undefined) data.assignment = patch.assignment;
     if (patch.active !== undefined) data.active = patch.active;
     await this.ctx.prisma.chore.update({ where: { id: row.id }, data });
     return this.one(userId, id, now);
@@ -170,6 +212,8 @@ export class HouseholdService {
         done: completedAt !== null,
         completedAt: completedAt?.toISOString() ?? null,
         overdue: overdue && completedAt === null,
+        turn: choreTurn(r.assignment, scheduleOf(r), date),
+        completedBy: done.by.get(`${r.id}|${date}`) ?? null,
       };
     };
     const items: ChoreOccurrenceDTO[] = [];
@@ -204,6 +248,7 @@ export class HouseholdService {
           choreId: row.id,
           dueDate: localDateToDb(input.date),
           note: input.note ?? null,
+          completedById: currentActor(userId),
         },
       });
     } catch (error) {
@@ -228,6 +273,7 @@ export class HouseholdService {
     const row = await this.row(userId, id);
     const rows = await this.ctx.prisma.choreCompletion.findMany({
       where: { choreId: row.id, userId },
+      include: { completedBy: { select: { id: true, displayName: true } } },
       orderBy: [{ dueDate: 'desc' }],
       take: 50,
     });
@@ -237,15 +283,25 @@ export class HouseholdService {
       dueDate: dbDateToLocal(c.dueDate),
       completedAt: c.completedAt.toISOString(),
       note: c.note,
+      completedBy: c.completedBy
+        ? { id: c.completedBy.id, displayName: c.completedBy.displayName }
+        : null,
     }));
   }
 
-  /** A reminder at the chore's time on each due day, unless it's already done. */
+  /**
+   * A reminder at the chore's time on each due day, unless it's already done. It goes to whoever
+   * the chore is for that day: the owner, or (V2) the partner when it's theirs or their turn and
+   * they may work on the household. Runs once per account, as the owner of their own chores.
+   */
   async notices(userId: string, from: Date, to: Date): Promise<NewNotification[]> {
     const rows = await this.ctx.prisma.chore.findMany({
       where: { userId, active: true, reminderTime: { not: null } },
     });
     if (rows.length === 0) return [];
+    const partner = rows.some((r) => r.assignment === 'PARTNER' || r.assignment === 'TAKE_TURNS')
+      ? await this.partnerOf(userId)
+      : null;
     const first = todayLocal(from, this.tz);
     const last = todayLocal(to, this.tz);
     const done = await this.doneSet(userId, first, last);
@@ -254,12 +310,14 @@ export class HouseholdService {
       for (const date of choreDueDates(scheduleOf(r), first, last)) {
         const at = zonedTimeToUtc(date, r.reminderTime!, this.tz);
         if (at <= from || at > to || done.has(`${r.id}|${date}`)) continue;
+        const theirs =
+          choreTurn(r.assignment, scheduleOf(r), date) === 'PARTNER' && partner?.mayHelp;
         result.push({
-          userId,
+          userId: theirs ? partner!.id : userId,
           type: 'CHORE_REMINDER',
           title: r.title,
-          body: `${choreCategoryName(r.category)}, due today`,
-          link: '/household',
+          body: `${choreCategoryName(r.category)}, ${theirs ? 'your turn today' : 'due today'}`,
+          link: theirs ? '/household?space=workspace' : '/household',
           sourceType: 'chore',
           sourceId: r.id,
           dedupeKey: `chore:${r.id}:${date}`,

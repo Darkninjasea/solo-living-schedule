@@ -4,9 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { History, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   CHORE_CATEGORIES,
+  HOUSEHOLD_CHECKLIST,
   addDays,
   choreCategoryName,
   todayLocal,
+  type ChoreAssignment,
+  type ChoreTurn,
   type ChoreCategory,
   type ChoreDTO,
   type ChoreFrequency,
@@ -34,6 +37,8 @@ import {
 } from '@sls/ui';
 import { PageHeader, dayLabel } from '../features/finance/finance-ui';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { useAccess } from '../hooks/useAccess';
+import { useMe } from '../hooks/useAuth';
 import { errorMessage } from '../services/api';
 import { householdApi } from '../services/endpoints';
 import { queryKeys } from '../services/query-client';
@@ -52,6 +57,30 @@ const WEEKDAYS = [
 
 const longDay = (d: string) => dayLabel(d, { weekday: 'short', month: 'short', day: 'numeric' });
 
+/**
+ * V2: the two people of a shared household, from the viewer's side, for "whose turn" labels.
+ * `null` when nobody shares the household.
+ */
+function useHousehold() {
+  const { access, isPartner } = useAccess();
+  const me = useMe();
+  const myName = me.data?.user.displayName ?? 'You';
+  if (isPartner) {
+    return { ownerName: access.ownerName, partnerName: myName, iAm: 'PARTNER' as const };
+  }
+  if (access.partner) {
+    return { ownerName: myName, partnerName: access.partner.displayName, iAm: 'OWNER' as const };
+  }
+  return null;
+}
+type Household = ReturnType<typeof useHousehold>;
+const first = (name: string) => name.split(' ')[0] || name;
+const turnText = (h: Household, turn: ChoreTurn): string | null => {
+  if (!h || turn === 'ANYONE') return null;
+  if (turn === h.iAm) return 'Your turn';
+  return `${first(turn === 'OWNER' ? h.ownerName : h.partnerName)}’s turn`;
+};
+
 export function HouseholdPage() {
   const qc = useQueryClient();
   const today = todayLocal();
@@ -62,6 +91,34 @@ export function HouseholdPage() {
     queryFn: () => householdApi.agenda(today, weekEnd),
   });
   const chores = useQuery({ queryKey: queryKeys.chores, queryFn: householdApi.chores });
+  const household = useHousehold();
+  const { userId } = useAccess();
+  const [adding, setAdding] = useState<string | null>(null);
+  const suggestions = HOUSEHOLD_CHECKLIST.filter(
+    (c) => !chores.data?.items.some((x) => x.title.toLowerCase() === c.title.toLowerCase()),
+  );
+  const addFromChecklist = async (c: (typeof HOUSEHOLD_CHECKLIST)[number]) => {
+    setAdding(c.title);
+    try {
+      await householdApi.create({
+        title: c.title,
+        category: c.category,
+        frequency: c.frequency,
+        every: 1,
+        weekdays: c.weekdays ?? [],
+        dayOfMonth: c.dayOfMonth ?? null,
+        startDate: today,
+        reminderTime: null,
+        assignment: household ? 'TAKE_TURNS' : 'ANYONE',
+      });
+      toast.success(`Added ${c.title}`);
+      refresh();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setAdding(null);
+    }
+  };
 
   useEffect(() => {
     document.title = 'Household · SOLO LIVING SCHEDULE';
@@ -89,7 +146,11 @@ export function HouseholdPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Household"
-        subtitle="Cleaning, laundry, maintenance and other chores, on daily, weekly or monthly schedules."
+        subtitle={
+          household
+            ? 'Your shared household checklist: who does what, whose turn it is, and who did it.'
+            : 'Cleaning, laundry, maintenance and other chores, on daily, weekly or monthly schedules.'
+        }
         actions={
           <Button onClick={() => setDialog({ kind: 'chore', chore: null })}>
             <Plus aria-hidden />
@@ -109,7 +170,13 @@ export function HouseholdPage() {
           {dueToday.length > 0 && (
             <ul className="flex flex-col gap-2">
               {dueToday.map((o) => (
-                <OccurrenceRow key={`${o.choreId}|${o.date}`} o={o} onToggle={() => toggle(o)} />
+                <OccurrenceRow
+                  key={`${o.choreId}|${o.date}`}
+                  o={o}
+                  household={household}
+                  userId={userId}
+                  onToggle={() => toggle(o)}
+                />
               ))}
             </ul>
           )}
@@ -126,6 +193,8 @@ export function HouseholdPage() {
                   key={`${o.choreId}|${o.date}`}
                   o={o}
                   showDate
+                  household={household}
+                  userId={userId}
                   onToggle={() => toggle(o)}
                 />
               ))}
@@ -157,6 +226,7 @@ export function HouseholdPage() {
                     {[
                       c.categoryName,
                       c.scheduleText,
+                      household && assignmentText(household, c.assignment),
                       c.reminderTime && `reminder at ${c.reminderTime}`,
                       c.nextDue && `next ${longDay(c.nextDue)}`,
                       c.lastDone && `last done ${longDay(c.lastDone)}`,
@@ -217,6 +287,39 @@ export function HouseholdPage() {
         )}
       </section>
 
+      {chores.data && suggestions.length > 0 && (
+        <section
+          className="glass-spot flex flex-col gap-3 rounded-panel p-5"
+          aria-labelledby="checklist-heading"
+        >
+          <div>
+            <h2 id="checklist-heading" className="font-display text-lg font-semibold">
+              {household ? 'Shared household checklist' : 'Household checklist'}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Common chores, ready to add{household ? ', taking turns between you two' : ''}. You
+              can change the days and who does it afterwards.
+            </p>
+          </div>
+          <ul className="flex flex-wrap gap-2">
+            {suggestions.map((c) => (
+              <li key={c.title}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={adding !== null}
+                  onClick={() => void addFromChecklist(c)}
+                  aria-label={`Add ${c.title}`}
+                >
+                  {adding === c.title ? <Spinner label="Adding" /> : <Plus aria-hidden />}
+                  {c.title}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="grid gap-4 sm:grid-cols-2" aria-label="Elsewhere in the app">
         <Link to="/groceries" className="glass-spot rounded-panel p-5">
           <p className="font-medium">Household supplies</p>
@@ -245,15 +348,39 @@ export function HouseholdPage() {
   );
 }
 
+function assignmentText(h: NonNullable<Household>, a: ChoreAssignment): string {
+  switch (a) {
+    case 'ANYONE':
+      return 'either of you';
+    case 'TAKE_TURNS':
+      return 'taking turns';
+    case 'OWNER':
+      return h.iAm === 'OWNER' ? 'you do it' : `${first(h.ownerName)} does it`;
+    case 'PARTNER':
+      return h.iAm === 'PARTNER' ? 'you do it' : `${first(h.partnerName)} does it`;
+  }
+}
+
 function OccurrenceRow({
   o,
   showDate,
+  household,
+  userId,
   onToggle,
 }: {
   o: ChoreOccurrenceDTO;
   showDate?: boolean;
+  household: Household;
+  userId: string;
   onToggle: () => void;
 }) {
+  const turn = turnText(household, o.turn);
+  const doneBy =
+    household && o.completedBy
+      ? o.completedBy.id === userId
+        ? 'done by you'
+        : `done by ${first(o.completedBy.displayName)}`
+      : null;
   return (
     <li className="flex items-center gap-3">
       <Checkbox
@@ -272,8 +399,12 @@ function OccurrenceRow({
         <p className="text-xs text-muted-foreground">
           {choreCategoryName(o.category)}
           {showDate && `, ${longDay(o.date)}`}
+          {doneBy && `, ${doneBy}`}
         </p>
       </div>
+      {turn && !o.done && (
+        <Badge variant={turn === 'Your turn' ? 'default' : 'outline'}>{turn}</Badge>
+      )}
       {o.overdue && <Badge variant="warning">Due {longDay(o.date)}</Badge>}
     </li>
   );
@@ -289,8 +420,10 @@ function ChoreDialog({
   onDone: () => void;
 }) {
   const { errors, validate, fromServer } = useFormErrors();
+  const household = useHousehold();
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
+    assignment: chore?.assignment ?? ('ANYONE' as ChoreAssignment),
     title: chore?.title ?? '',
     category: chore?.category ?? ('cleaning' as ChoreCategory),
     frequency: chore?.frequency ?? ('WEEKLY' as ChoreFrequency),
@@ -317,6 +450,7 @@ function ChoreDialog({
       startDate: form.startDate,
       reminderTime: form.reminderTime || null,
       notes: form.notes,
+      assignment: form.assignment,
     };
     setSaving(true);
     try {
@@ -439,6 +573,32 @@ function ChoreDialog({
               error={errors.reminderTime}
             />
           </div>
+          {household && (
+            <div className="flex flex-col gap-2 sm:max-w-[60%]">
+              <Label htmlFor="chore-assignment">Who does it</Label>
+              <Select
+                id="chore-assignment"
+                value={form.assignment}
+                onChange={(e) => set('assignment', e.target.value as ChoreAssignment)}
+              >
+                <option value="ANYONE">Either of us</option>
+                <option value="OWNER">
+                  {household.iAm === 'OWNER' ? 'Me' : first(household.ownerName)}
+                </option>
+                <option value="PARTNER">
+                  {household.iAm === 'PARTNER' ? 'Me' : first(household.partnerName)}
+                </option>
+                <option value="TAKE_TURNS">Take turns</option>
+              </Select>
+              {form.assignment === 'TAKE_TURNS' && (
+                <p className="text-xs text-muted-foreground">
+                  {first(household.ownerName)} does the first one, then you alternate. The reminder
+                  goes to whoever&apos;s turn it is.
+                </p>
+              )}
+              {errors.assignment && <p className="text-sm text-destructive">{errors.assignment}</p>}
+            </div>
+          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor="chore-notes">Notes (optional)</Label>
             <Textarea
@@ -480,7 +640,7 @@ function ChoreHistory({ chore, onClose }: { chore: ChoreDTO; onClose: () => void
               <li key={h.id} className="flex justify-between gap-3 py-2">
                 <span>{longDay(h.dueDate)}</span>
                 <span className="text-muted-foreground">
-                  ticked{' '}
+                  {h.completedBy ? `${h.completedBy.displayName}, ` : ''}ticked{' '}
                   {new Intl.DateTimeFormat('en-PH', {
                     month: 'short',
                     day: 'numeric',

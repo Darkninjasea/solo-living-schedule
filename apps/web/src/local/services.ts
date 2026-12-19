@@ -890,6 +890,9 @@ export class TaskService {
       assignee: null,
       visibility: 'PRIVATE',
       completedBy: null,
+      recurrence: null,
+      recurrenceText: null,
+      seriesIndex: 1,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

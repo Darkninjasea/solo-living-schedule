@@ -1,5 +1,5 @@
 import { Router, type Request } from 'express';
-import type { TaskDTO } from '@sls/shared';
+import type { HistoryChange, HistoryEntryDTO, TaskCompleteResponse, TaskDTO } from '@sls/shared';
 import {
   idParamSchema,
   taskInputSchema,
@@ -29,6 +29,26 @@ export function createTasksRouter(services: Services): Router {
   const router = Router();
   const { collab } = services;
 
+  const ownerName = (req: Request) => {
+    const access = getAccess(req);
+    return access.role === 'OWNER' ? access.actorName : access.ownerName;
+  };
+  const history = (
+    req: Request,
+    id: string,
+    action: HistoryEntryDTO['action'],
+    title: string,
+    changes?: HistoryChange[],
+  ) =>
+    services.history.record({
+      ownerId: getAccess(req).ownerId,
+      entityType: 'TASK',
+      entityId: id,
+      actorId: getAccess(req).actorId,
+      action,
+      title,
+      changes,
+    });
   const notice = (req: Request, t: TaskDTO, verb: string): CollabNotice => ({
     type: 'TASK_UPDATE',
     title: `${getAccess(req).actorName} ${verb} “${t.title}”`,
@@ -55,6 +75,7 @@ export function createTasksRouter(services: Services): Router {
     remindersAllowed(req, input.remindAt);
     collab.checkAssignee(req, input.assigneeId);
     const task = await services.tasks.create(ownerId, input);
+    await history(req, task.id, 'created', task.title);
     await collab.after(req, {
       action: AUDIT_ACTIONS.taskCreated,
       entityType: 'task',
@@ -69,6 +90,14 @@ export function createTasksRouter(services: Services): Router {
   router.get('/:id', async (req, res) => {
     const { id } = parseWith(idParamSchema, req.params);
     res.json({ task: await services.tasks.get(readableBy(req), id) });
+  });
+
+  // V2: who changed what, oldest last. Readable by whoever can read the task itself.
+  router.get('/:id/history', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    const ownerId = readableBy(req);
+    await services.tasks.get(ownerId, id);
+    res.json({ items: await services.history.list(ownerId, 'TASK', id) });
   });
 
   router.patch('/:id', async (req, res) => {
@@ -91,6 +120,13 @@ export function createTasksRouter(services: Services): Router {
     if (reminding) remindersAllowed(req, patch.remindAt ?? 'removed');
     if (reassigning) collab.checkAssignee(req, patch.assigneeId);
     const task = await services.tasks.update(ownerId, id, patch);
+    await history(
+      req,
+      id,
+      'updated',
+      task.title,
+      services.history.taskChanges(before, task, ownerName(req)),
+    );
     await collab.after(req, {
       action: AUDIT_ACTIONS.taskUpdated,
       entityType: 'task',
@@ -112,6 +148,7 @@ export function createTasksRouter(services: Services): Router {
     }
     collab.requireConfirmation(req, `“${before.title}”`);
     await services.tasks.remove(ownerId, id);
+    await history(req, id, 'deleted', before.title);
     await collab.after(req, {
       action: AUDIT_ACTIONS.taskDeleted,
       entityType: 'task',
@@ -131,18 +168,33 @@ export function createTasksRouter(services: Services): Router {
       const ownerId = ownerFor(req, 'tasks.progress');
       const { id } = parseWith(idParamSchema, req.params);
       const before = await services.tasks.get(ownerId, id);
-      const task = await services.tasks.setCompleted(ownerId, id, completed);
+      const { task, next } = await services.tasks.setCompleted(ownerId, id, completed);
       if (Boolean(before.completedAt) !== completed) {
+        await history(req, id, completed ? 'completed' : 'reopened', task.title);
+        if (next) {
+          await history(req, next.id, 'created', next.title, [
+            {
+              field: 'repeat',
+              label: 'Repeats',
+              from: null,
+              to: `${next.recurrenceText ?? 'Repeats'}, created when the previous one was completed`,
+            },
+          ]);
+        }
         await collab.after(req, {
           action: completed ? AUDIT_ACTIONS.taskCompleted : AUDIT_ACTIONS.taskReopened,
           entityType: 'task',
           entityId: id,
           topic: 'tasks',
           metadata: { title: task.title },
-          notice: notice(req, task, completed ? 'completed' : 'reopened'),
+          notice: {
+            ...notice(req, task, completed ? 'completed' : 'reopened'),
+            ...(next ? { body: `Next one due ${whenText(next.dueDate, next.dueTime)}` } : {}),
+          },
         });
       }
-      res.json({ task });
+      if (completed) await services.achievements.check(getAccess(req).actorId);
+      res.json({ task, next } satisfies TaskCompleteResponse);
     });
   }
 

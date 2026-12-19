@@ -28,6 +28,9 @@ import { BackupService } from '../modules/backup/backup.service.ts';
 import { CommunicationService } from '../modules/partner/communication.service.ts';
 import { CommandCenterService } from '../modules/partner/command-center.service.ts';
 import { TogetherService } from '../modules/partner/together.service.ts';
+import { HistoryService } from '../modules/history/history.service.ts';
+import { AchievementService } from '../modules/habits/achievements.service.ts';
+import { ChallengeService } from '../modules/habits/challenges.service.ts';
 import { createAiProvider, type AiProvider } from '../modules/intelligence/ai-provider.ts';
 import { AssistantService } from '../modules/intelligence/assistant.service.ts';
 import { CookingService } from '../modules/intelligence/cooking.service.ts';
@@ -78,6 +81,9 @@ export interface Services {
   communication: CommunicationService;
   commandCenter: CommandCenterService;
   together: TogetherService;
+  history: HistoryService;
+  achievements: AchievementService;
+  challenges: ChallengeService;
   intelligence: {
     core: IntelligenceCore;
     reports: ReportService;
@@ -116,7 +122,9 @@ export function createServices(
     options.healthAi !== undefined ? options.healthAi : createHealthAiProvider(ctx.config.ai),
   );
   const live = new LiveHub(ctx.logger);
-  const partner = new PartnerService(ctx, sessions, audit, live, mailer);
+  const partner = new PartnerService(ctx, sessions, audit, live, mailer, notifications);
+  const together = new TogetherService(ctx, schedules, household);
+  const achievements = new AchievementService(ctx, habits, notifications);
   const base = {
     live,
     collab: new CollaborationService(ctx, audit, notifications, live),
@@ -131,6 +139,8 @@ export function createServices(
     reminders: new ReminderService(ctx, notifications, bills, budgets, [
       groceries,
       household,
+      mealPlans,
+      habits,
       sleep,
       health,
     ]),
@@ -155,7 +165,10 @@ export function createServices(
     account: new AccountService(ctx, sessions, audit, mailer, partner),
     communication: new CommunicationService(ctx),
     commandCenter: new CommandCenterService(ctx, schedules, tasks),
-    together: new TogetherService(ctx, schedules, household),
+    together,
+    history: new HistoryService(ctx),
+    achievements,
+    challenges: new ChallengeService(ctx, together, achievements, notifications, audit, live),
     dashboard: new DashboardService(
       ctx,
       sessions,

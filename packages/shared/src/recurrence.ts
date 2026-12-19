@@ -272,6 +272,30 @@ export function describeRecurrence(rule: RecurrenceRule | null, firstDate?: Loca
   return text;
 }
 
+/**
+ * V2 repeating tasks: the first date of the series (counted from `firstDate`) that comes after
+ * `after`, with its position in the series (1 = firstDate's own). null when the series has ended
+ * (its `until` passed, or `count` dates were used up).
+ */
+export function nextOccurrenceDate(
+  firstDate: LocalDate,
+  rule: RecurrenceRule,
+  after: LocalDate,
+): { date: LocalDate; index: number } | null {
+  let found: { date: LocalDate; index: number } | null = null;
+  let index = 0;
+  forEachOccurrenceDate(firstDate, rule, (date) => {
+    index += 1;
+    if (rule.count && index > rule.count) return false;
+    if (compareLocalDates(date, after) > 0) {
+      found = { date, index };
+      return false;
+    }
+    return true;
+  });
+  return found;
+}
+
 /** Days between the series start date and a local date (helper for UIs). */
 export function daysFromSeriesStart(series: SeriesDefinition, date: LocalDate): number {
   return diffDays(toLocalDate(series.startAt, series.timeZone ?? APP_TIMEZONE), date);

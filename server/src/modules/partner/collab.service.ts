@@ -5,6 +5,8 @@ import {
   parseNotificationPreferences,
   type NotificationPreferences,
   type NotificationType,
+  type ScheduleConflictDTO,
+  type ScheduleDTO,
 } from '@sls/shared';
 import type { NotificationPreferencesInput } from '@sls/validation';
 import { randomUUID } from 'node:crypto';
@@ -127,6 +129,62 @@ export class CollaborationService {
     });
     if (action.notice) await this.notify(access, action.notice);
     this.live.publish(access.workspaceId, { topic: action.topic, actorId: access.actorId });
+  }
+
+  /**
+   * V2: a schedule was saved over another one (after "Save anyway"). Tell the other person when
+   * it affects them: a partner's change always lands in the owner's calendar; the owner's change
+   * affects the partner when what it overlaps is shared and theirs (made by or for them).
+   */
+  async notifyConflict(
+    req: Request,
+    schedule: ScheduleDTO,
+    conflicts: ScheduleConflictDTO[],
+    when: { date: string; time: string | null },
+  ) {
+    if (conflicts.length === 0 || schedule.visibility === 'PRIVATE') return;
+    const access = getAccess(req);
+    const other = this.otherPerson(access);
+    if (!other) return;
+    let overlapped = conflicts[0]!.title;
+    if (access.role !== 'PARTNER') {
+      const rows = await this.ctx.prisma.schedule.findMany({
+        where: {
+          id: { in: conflicts.map((c) => c.scheduleId) },
+          userId: access.ownerId,
+          visibility: 'SHARED',
+          OR: [{ assigneeId: other }, { createdById: other }],
+        },
+        select: { title: true },
+      });
+      if (rows.length === 0 && schedule.assignee?.id !== other) return;
+      overlapped = rows[0]?.title ?? overlapped;
+      if (rows.length === 0) {
+        // Theirs is the new one; what it overlaps may be private: don't name it.
+        const shared = await this.ctx.prisma.schedule.findFirst({
+          where: {
+            id: { in: conflicts.map((c) => c.scheduleId) },
+            userId: access.ownerId,
+            visibility: 'SHARED',
+          },
+          select: { title: true },
+        });
+        overlapped = shared?.title ?? 'something else';
+      }
+    }
+    await this.notify(access, {
+      type: 'SCHEDULE_CONFLICT',
+      title:
+        `${access.actorName} saved “${schedule.title}”, which overlaps “${overlapped}”`.replace(
+          '“something else”',
+          'something else',
+        ),
+      body: whenText(when.date, when.time),
+      link: `/schedule?date=${when.date}`,
+      sourceType: 'schedule',
+      sourceId: schedule.id,
+      visibility: schedule.visibility,
+    });
   }
 
   async notify(access: AccessContext, notice: CollabNotice) {

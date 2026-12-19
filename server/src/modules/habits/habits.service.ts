@@ -15,6 +15,7 @@ import {
   startOfWeek,
   todayLocal,
   weekdaysToMask,
+  zonedTimeToUtc,
   type CheckinStatus,
   type DayState,
   type GoalDTO,
@@ -25,6 +26,8 @@ import {
   type HabitDTO,
   type HabitRule,
   type HabitWidgetData,
+  type HabitTrackerDTO,
+  habitCompletionPercent,
 } from '@sls/shared';
 import type {
   GoalEntryInput,
@@ -39,6 +42,7 @@ import type { Prisma } from '../../lib/prisma.ts';
 import { AppError } from '../../utils/errors.ts';
 import { dbDateToLocal, localDateToDb } from '../finance/finance-common.ts';
 import type { SettingsService } from '../settings/settings.service.ts';
+import type { NewNotification } from '../notifications/notifications.service.ts';
 
 const habitInclude = {
   routine: { select: { id: true, title: true } },
@@ -82,7 +86,13 @@ export class HabitService {
     const byHabit = new Map<string, Map<string, CheckinStatus>>();
     for (const id of habitIds) byHabit.set(id, new Map());
     for (const r of rows) byHabit.get(r.habitId)!.set(dbDateToLocal(r.date), r.status);
-    return byHabit;
+    // V2: amounts of measured habits, in thousandths, by habit and day.
+    const amounts = new Map<string, Map<string, number>>();
+    for (const id of habitIds) amounts.set(id, new Map());
+    for (const r of rows) {
+      if (r.amount) amounts.get(r.habitId)!.set(dbDateToLocal(r.date), th(r.amount));
+    }
+    return Object.assign(byHabit, { amounts });
   }
 
   private habitDTO(
@@ -90,8 +100,15 @@ export class HabitService {
     checkins: Map<string, CheckinStatus>,
     today: string,
     weekStartsOn: 0 | 1,
+    amounts: Map<string, number> = new Map(),
   ): HabitDTO {
     const rule = ruleOf(r);
+    const weekStart = startOfWeek(today, weekStartsOn);
+    let weekAmount = 0;
+    for (const [date, amount] of amounts) {
+      if (date >= weekStart && date <= today) weekAmount += amount;
+    }
+    const todayAmount = amounts.get(today);
     return {
       id: r.id,
       name: r.name,
@@ -109,6 +126,12 @@ export class HabitService {
       today: habitDayState(rule, today, today, checkins.get(today)),
       streak: habitStreaks(rule, checkins, today, weekStartsOn),
       week: habitWeekProgress(rule, checkins, today, weekStartsOn),
+      unit: r.unit,
+      dailyTarget: r.dailyTarget ? formatQuantity(th(r.dailyTarget)) : null,
+      todayAmount: todayAmount !== undefined ? formatQuantity(todayAmount) : null,
+      weekAmount: r.unit ? formatQuantity(weekAmount) : null,
+      reminderTime: r.reminderTime,
+      percent30: habitCompletionPercent(rule, checkins, today),
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
     };
@@ -128,7 +151,9 @@ export class HabitService {
       addDays(today, -LOOKBACK_DAYS),
       addDays(today, 7),
     );
-    return rows.map((r) => this.habitDTO(r, all.get(r.id)!, today, weekStartsOn));
+    return rows.map((r) =>
+      this.habitDTO(r, all.get(r.id)!, today, weekStartsOn, all.amounts.get(r.id)),
+    );
   }
 
   private async habitRow(userId: string, id: string): Promise<HabitRow> {
@@ -149,7 +174,13 @@ export class HabitService {
       addDays(today, -LOOKBACK_DAYS),
       addDays(today, 7),
     );
-    return this.habitDTO(row, all.get(id)!, today, await this.weekStartsOn(userId));
+    return this.habitDTO(
+      row,
+      all.get(id)!,
+      today,
+      await this.weekStartsOn(userId),
+      all.amounts.get(id),
+    );
   }
 
   private async checkRoutine(userId: string, routineId: string | null | undefined) {
@@ -173,6 +204,9 @@ export class HabitService {
         startDate: localDateToDb(input.startDate),
         routineId: input.routineId,
         notes: input.notes ?? null,
+        unit: input.unit,
+        dailyTarget: input.unit ? input.dailyTarget : null,
+        reminderTime: input.reminderTime,
       },
     });
     return this.habit(userId, row.id, now);
@@ -191,6 +225,13 @@ export class HabitService {
     if (patch.startDate !== undefined) data.startDate = localDateToDb(patch.startDate);
     if (patch.routineId !== undefined) data.routineId = patch.routineId;
     if (patch.notes !== undefined) data.notes = patch.notes ?? null;
+    if (patch.unit !== undefined) data.unit = patch.unit;
+    if (patch.dailyTarget !== undefined) data.dailyTarget = patch.dailyTarget;
+    if ((patch.unit === null ? null : (patch.unit ?? row.unit)) === null && data.dailyTarget) {
+      throw AppError.invalidField('dailyTarget', 'Choose a unit for the target');
+    }
+    if (patch.unit === null) data.dailyTarget = null;
+    if (patch.reminderTime !== undefined) data.reminderTime = patch.reminderTime;
     if (patch.archived !== undefined) data.archived = patch.archived;
     await this.ctx.prisma.habit.update({ where: { id: row.id }, data });
     return this.habit(userId, id, now);
@@ -210,13 +251,23 @@ export class HabitService {
       throw AppError.invalidField('date', 'That is before the habit started');
     }
     const date = localDateToDb(input.date);
-    if (input.status === null) {
+    if (input.amount !== undefined) {
+      // V2: a measured day. Done once it reaches the daily target; partial before that.
+      const amount = parseQuantity(input.amount);
+      const target = row.dailyTarget ? th(row.dailyTarget) : 0;
+      const status: CheckinStatus = target > 0 && amount < target ? 'PARTIAL' : 'DONE';
+      await this.ctx.prisma.habitCheckin.upsert({
+        where: { habitId_date: { habitId: row.id, date } },
+        create: { userId, habitId: row.id, date, status, amount: input.amount },
+        update: { status, amount: input.amount },
+      });
+    } else if (input.status === null || input.status === undefined) {
       await this.ctx.prisma.habitCheckin.deleteMany({ where: { habitId: row.id, userId, date } });
     } else {
       await this.ctx.prisma.habitCheckin.upsert({
         where: { habitId_date: { habitId: row.id, date } },
         create: { userId, habitId: row.id, date, status: input.status },
-        update: { status: input.status },
+        update: { status: input.status, amount: null },
       });
     }
     return this.habit(userId, id, now);
@@ -296,10 +347,23 @@ export class HabitService {
     });
     let total = sum._sum.amount ? th(sum._sum.amount) : 0;
     if (row.habitId) {
-      const done = await this.ctx.prisma.habitCheckin.count({
-        where: { habitId: row.habitId, userId, status: 'DONE', date: range },
+      const habit = await this.ctx.prisma.habit.findUnique({
+        where: { id: row.habitId },
+        select: { unit: true },
       });
-      total += done * 1000;
+      if (habit?.unit && habit.unit.toLowerCase() === row.unit.trim().toLowerCase()) {
+        // V2: a goal in the habit's own unit ("1,000 pages") adds up the amounts logged.
+        const logged = await this.ctx.prisma.habitCheckin.aggregate({
+          where: { habitId: row.habitId, userId, date: range },
+          _sum: { amount: true },
+        });
+        total += logged._sum.amount ? th(logged._sum.amount) : 0;
+      } else {
+        const done = await this.ctx.prisma.habitCheckin.count({
+          where: { habitId: row.habitId, userId, status: 'DONE', date: range },
+        });
+        total += done * 1000;
+      }
     }
     return total;
   }
@@ -467,5 +531,113 @@ export class HabitService {
     if (!entry) throw AppError.notFound('Entry not found');
     await this.ctx.prisma.goalEntry.delete({ where: { id: entry.id } });
     return this.goal(userId, entry.goalId, now);
+  }
+
+  /** V2: totals of measured habits (reading, study, exercise…) this week and this month. */
+  async trackers(userId: string, now = new Date()): Promise<HabitTrackerDTO[]> {
+    const today = todayLocal(now, this.tz);
+    const weekStart = startOfWeek(today, await this.weekStartsOn(userId));
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const from = weekStart < monthStart ? weekStart : monthStart;
+    const rows = await this.ctx.prisma.habit.findMany({
+      where: { userId, archived: false, unit: { not: null } },
+      select: { id: true, area: true, unit: true },
+    });
+    if (rows.length === 0) return [];
+    const logged = await this.ctx.prisma.habitCheckin.findMany({
+      where: {
+        userId,
+        habitId: { in: rows.map((r) => r.id) },
+        date: { gte: localDateToDb(from), lte: localDateToDb(today) },
+        amount: { not: null },
+      },
+      select: { habitId: true, date: true, amount: true },
+    });
+    const groups = new Map<
+      string,
+      { area: string; unit: string; week: number; month: number; habits: Set<string> }
+    >();
+    const keyOf = (r: { area: string; unit: string | null }) => `${r.area}|${r.unit}`;
+    for (const r of rows) {
+      const g = groups.get(keyOf(r)) ?? {
+        area: r.area,
+        unit: r.unit!,
+        week: 0,
+        month: 0,
+        habits: new Set(),
+      };
+      g.habits.add(r.id);
+      groups.set(keyOf(r), g);
+    }
+    const habitById = new Map(rows.map((r) => [r.id, r]));
+    for (const c of logged) {
+      const g = groups.get(keyOf(habitById.get(c.habitId)!))!;
+      const date = dbDateToLocal(c.date);
+      const amount = th(c.amount!);
+      if (date >= weekStart) g.week += amount;
+      if (date >= monthStart) g.month += amount;
+    }
+    return [...groups.values()]
+      .map((g) => ({
+        area: g.area,
+        areaName: habitAreaName(g.area),
+        unit: g.unit,
+        week: formatQuantity(g.week),
+        month: formatQuantity(g.month),
+        habits: g.habits.size,
+      }))
+      .sort((a, b) => a.areaName.localeCompare(b.areaName) || a.unit.localeCompare(b.unit));
+  }
+
+  /**
+   * V2: a reminder at a habit's own time on each day it's due, unless it's already done (or a
+   * rest day). Weekly habits remind until the week's target is met.
+   */
+  async notices(userId: string, from: Date, to: Date): Promise<NewNotification[]> {
+    const rows = await this.ctx.prisma.habit.findMany({
+      where: { userId, archived: false, reminderTime: { not: null } },
+      include: habitInclude,
+    });
+    if (rows.length === 0) return [];
+    const first = todayLocal(from, this.tz);
+    const last = todayLocal(to, this.tz);
+    const weekStartsOn = await this.weekStartsOn(userId);
+    const all = await this.checkins(
+      userId,
+      rows.map((r) => r.id),
+      addDays(first, -7),
+      last,
+    );
+    const result: NewNotification[] = [];
+    for (const r of rows) {
+      const rule = ruleOf(r);
+      const days = all.get(r.id)!;
+      for (let date = first; date <= last; date = addDays(date, 1)) {
+        const at = zonedTimeToUtc(date, r.reminderTime!, this.tz);
+        if (at <= from || at > to) continue;
+        const state = habitDayState(rule, date, date, days.get(date));
+        if (state !== 'OPEN') continue;
+        if (r.target === 'WEEKLY') {
+          const week = habitWeekProgress(rule, days, date, weekStartsOn);
+          if (week.done >= week.target) continue;
+        }
+        const target = r.dailyTarget ? formatQuantity(th(r.dailyTarget)) : null;
+        const sofar = all.amounts.get(r.id)?.get(date);
+        result.push({
+          userId,
+          type: 'HABIT_REMINDER',
+          title: `Time for “${r.name}”`,
+          body: target
+            ? `Today’s target: ${target} ${r.unit}${sofar ? `, ${formatQuantity(sofar)} so far` : ''}`
+            : describeHabitRule(rule),
+          link: '/habits',
+          sourceType: 'habit',
+          sourceId: r.id,
+          dedupeKey: `habit:${r.id}:${date}`,
+          scheduledFor: at,
+        });
+      }
+    }
+    return result;
   }
 }

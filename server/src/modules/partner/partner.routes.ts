@@ -7,7 +7,7 @@ import {
   partnerRoleSchema,
   permissionsPatchSchema,
 } from '@sls/validation';
-import { getAuth } from '../../middleware/auth.ts';
+import { getAuth, requireAuth } from '../../middleware/auth.ts';
 import { z } from 'zod';
 import type { Services } from '../../services/index.ts';
 import { parseWith } from '../../utils/http.ts';
@@ -65,6 +65,19 @@ export function createInvitationsRouter(services: Services, limiter: RequestHand
   router.post('/preview', limiter, async (req, res) => {
     const { token } = parseWith(z.object({ token: invitationTokenSchema }), req.body);
     res.json({ invitation: await services.partner.preview(token) });
+  });
+  // V2: invitations to the signed-in person's confirmed email, answered inside the app.
+  router.get('/mine', requireAuth, async (req, res) => {
+    res.json(await services.partner.invitationsFor(getAuth(req).user));
+  });
+  router.post('/:id/accept', requireAuth, limiter, async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.status(201).json(await services.partner.acceptById(getAuth(req).user, id, req));
+  });
+  router.post('/:id/decline', requireAuth, limiter, async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    await services.partner.declineById(getAuth(req).user, id, req);
+    res.status(204).end();
   });
   return router;
 }

@@ -104,6 +104,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
+      // V2 Phase 3: repeating tasks, comments and history, the agenda and free times, the shared
+      // household checklist, measured habits, achievements and a shared challenge.
+      name: 'core-life',
+      testMatch: 'core-life.spec.ts',
+      dependencies: ['together'],
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
       // The Claude edition: same screens, no server, data in the page (localStorage here).
       name: 'claude-edition',
       testMatch: 'claude-edition.spec.ts',

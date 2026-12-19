@@ -1,5 +1,6 @@
 import { getAccess } from '../partner/access.ts';
-import { Router } from 'express';
+import { Router, type Request } from 'express';
+import { AppError } from '../../utils/errors.ts';
 import {
   choreAgendaQuerySchema,
   choreCompleteSchema,
@@ -23,17 +24,27 @@ export function createHouseholdRouter(services: Services): Router {
   router.get('/chores', async (req, res) => {
     res.json({ items: await h.list(userId(req)) });
   });
+  /** V2: a chore can be the partner's, or shared in turns, only when there is a partner. */
+  const checkAssignment = (req: Request, assignment: string | undefined) => {
+    if (assignment !== 'PARTNER' && assignment !== 'TAKE_TURNS') return;
+    const access = getAccess(req);
+    if (access.role !== 'PARTNER' && !access.partner) {
+      throw AppError.invalidField('assignment', 'Invite a partner first to share chores.');
+    }
+  };
   router.post('/chores', async (req, res) => {
-    res
-      .status(201)
-      .json({ chore: await h.create(userId(req), parseWith(choreInputSchema, req.body)) });
+    const input = parseWith(choreInputSchema, req.body);
+    checkAssignment(req, input.assignment);
+    res.status(201).json({ chore: await h.create(userId(req), input) });
   });
   router.get('/agenda', async (req, res) => {
     res.json(await h.agenda(userId(req), parseWith(choreAgendaQuerySchema, req.query)));
   });
   router.patch('/chores/:id', async (req, res) => {
     const { id } = parseWith(idParamSchema, req.params);
-    res.json({ chore: await h.update(userId(req), id, parseWith(chorePatchSchema, req.body)) });
+    const patch = parseWith(chorePatchSchema, req.body);
+    checkAssignment(req, patch.assignment);
+    res.json({ chore: await h.update(userId(req), id, patch) });
   });
   router.delete('/chores/:id', async (req, res) => {
     const { id } = parseWith(idParamSchema, req.params);

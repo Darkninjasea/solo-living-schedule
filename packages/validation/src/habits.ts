@@ -4,11 +4,14 @@ import {
   GOAL_PERIODS,
   HABIT_AREA_SLUGS,
   HABIT_TARGETS,
+  HABIT_UNITS,
   isQuantityString,
   parseQuantity,
   formatQuantity,
+  CHALLENGE_MAX_DAYS,
+  CHALLENGE_MIN_DAYS,
 } from '@sls/shared';
-import { localDateSchema } from './scheduling.js';
+import { localDateSchema, localTimeSchema } from './scheduling.js';
 
 const nullableText = (max: number, label: string) =>
   z
@@ -35,7 +38,21 @@ const habitFields = {
   startDate: localDateSchema,
   routineId: z.uuid({ message: 'Choose a routine' }).nullable(),
   notes: nullableText(300, 'Notes'),
+  /** V2: a measured habit, with a target per day, and a reminder time */
+  unit: z.enum(HABIT_UNITS, { message: 'Choose a unit' }).nullable(),
+  dailyTarget: z
+    .string()
+    .trim()
+    .refine(isQuantityString, { message: 'Use a number like 30 or 2.5', abort: true })
+    .refine((v) => parseQuantity(v) > 0, { message: 'Must be more than zero', abort: true })
+    .refine((v) => parseQuantity(v) <= 100_000_000, { message: 'Too large', abort: true })
+    .transform((v) => formatQuantity(parseQuantity(v)))
+    .nullable(),
+  reminderTime: localTimeSchema.nullable(),
 };
+
+const targetNeedsUnit = (h: { unit?: string | null; dailyTarget?: string | null }) =>
+  !(h.dailyTarget && !h.unit);
 
 export const habitInputSchema = z
   .object({
@@ -43,8 +60,12 @@ export const habitInputSchema = z
     timesPerWeek: habitFields.timesPerWeek.default(7),
     restWeekdays: habitFields.restWeekdays.default([]),
     routineId: habitFields.routineId.default(null),
+    unit: habitFields.unit.default(null),
+    dailyTarget: habitFields.dailyTarget.default(null),
+    reminderTime: habitFields.reminderTime.default(null),
   })
-  .strict();
+  .strict()
+  .refine(targetNeedsUnit, { path: ['dailyTarget'], message: 'Choose a unit for the target' });
 export type HabitInput = z.infer<typeof habitInputSchema>;
 
 export const habitPatchSchema = z
@@ -57,16 +78,37 @@ export const habitPatchSchema = z
     startDate: habitFields.startDate.optional(),
     routineId: habitFields.routineId.optional(),
     notes: habitFields.notes,
+    unit: habitFields.unit.optional(),
+    dailyTarget: habitFields.dailyTarget.optional(),
+    reminderTime: habitFields.reminderTime.optional(),
     archived: z.boolean().optional(),
   })
   .strict()
   .refine((p) => Object.keys(p).length > 0, 'Nothing to update');
 export type HabitPatchInput = z.infer<typeof habitPatchSchema>;
 
-/** Set a day's check-in; status null clears it. */
+/**
+ * Set a day's check-in; status null clears it. V2: or an amount, for measured habits: done when
+ * it reaches the daily target (or any amount without a target), otherwise a partial day.
+ */
 export const habitCheckinSchema = z
-  .object({ date: localDateSchema, status: z.enum(CHECKIN_STATUSES).nullable() })
-  .strict();
+  .object({
+    date: localDateSchema,
+    status: z.enum(CHECKIN_STATUSES).nullable().optional(),
+    amount: z
+      .string()
+      .trim()
+      .refine(isQuantityString, { message: 'Use a number like 30 or 2.5', abort: true })
+      .refine((v) => parseQuantity(v) > 0, { message: 'Must be more than zero', abort: true })
+      .refine((v) => parseQuantity(v) <= 100_000_000, { message: 'Too large', abort: true })
+      .transform((v) => formatQuantity(parseQuantity(v)))
+      .optional(),
+  })
+  .strict()
+  .refine((c) => c.status !== undefined || c.amount !== undefined, {
+    path: ['status'],
+    message: 'Mark it done, a rest day, or enter an amount',
+  });
 export type HabitCheckinInput = z.infer<typeof habitCheckinSchema>;
 
 export const habitCalendarQuerySchema = z.object({
@@ -126,3 +168,49 @@ export const goalEntryInputSchema = z
   .object({ date: localDateSchema, amount: goalAmountSchema, note: nullableText(200, 'Note') })
   .strict();
 export type GoalEntryInput = z.infer<typeof goalEntryInputSchema>;
+
+// ── V2: shared challenges ────────────────────────────────────────────────────
+
+export const challengeInputSchema = z
+  .object({
+    title: name('Challenge', 80),
+    area: z.enum(HABIT_AREA_SLUGS, { message: 'Choose an area' }),
+    days: z
+      .number()
+      .int()
+      .min(CHALLENGE_MIN_DAYS, `At least ${CHALLENGE_MIN_DAYS} days`)
+      .max(CHALLENGE_MAX_DAYS, `At most ${CHALLENGE_MAX_DAYS} days`),
+    startDate: localDateSchema,
+    unit: z.enum(HABIT_UNITS, { message: 'Choose a unit' }).nullable().default(null),
+    dailyTarget: z
+      .string()
+      .trim()
+      .refine(isQuantityString, { message: 'Use a number like 30 or 2.5', abort: true })
+      .refine((v) => parseQuantity(v) > 0, { message: 'Must be more than zero', abort: true })
+      .transform((v) => formatQuantity(parseQuantity(v)))
+      .nullable()
+      .default(null),
+  })
+  .strict()
+  .refine((c) => !(c.dailyTarget && !c.unit), {
+    path: ['dailyTarget'],
+    message: 'Choose a unit for the target',
+  });
+export type ChallengeInput = z.infer<typeof challengeInputSchema>;
+
+/** One person's day of a challenge: done or not, or an amount for measured ones. */
+export const challengeCheckinSchema = z
+  .object({
+    date: localDateSchema,
+    done: z.boolean(),
+    amount: z
+      .string()
+      .trim()
+      .refine(isQuantityString, { message: 'Use a number like 30 or 2.5', abort: true })
+      .refine((v) => parseQuantity(v) > 0, { message: 'Must be more than zero', abort: true })
+      .transform((v) => formatQuantity(parseQuantity(v)))
+      .nullable()
+      .optional(),
+  })
+  .strict();
+export type ChallengeCheckinInput = z.infer<typeof challengeCheckinSchema>;

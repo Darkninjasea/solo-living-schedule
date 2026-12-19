@@ -25,7 +25,7 @@ import type {
   RecipeCategory,
   RecipeDifficulty,
 } from './kitchen.js';
-import type { ChoreCategory, ChoreFrequency } from './household.js';
+import type { ChoreAssignment, ChoreCategory, ChoreFrequency, ChoreTurn } from './household.js';
 import type { DayState, GoalPeriod, HabitArea, HabitTarget } from './habits.js';
 import type { SleepAnalytics, SleepFactors } from './sleep.js';
 
@@ -74,6 +74,8 @@ export interface ApiErrorBody {
     conflicts?: ScheduleConflictDTO[];
     /** SCHEDULE_CONFLICT: total number of overlaps found. */
     conflictCount?: number;
+    /** SCHEDULE_CONFLICT (V2): free times of the same length that day */
+    suggestions?: SuggestedSlotDTO[];
     /** DUPLICATE_SCHEDULE: id of the existing identical series. */
     duplicateOf?: string;
   };
@@ -443,6 +445,16 @@ export interface ScheduleConflictDTO {
   overlapsStartAt: string;
 }
 
+/** V2: a free time of the same length, offered when a change would overlap something. */
+export interface SuggestedSlotDTO {
+  startAt: string;
+  endAt: string;
+  startDate: string;
+  startTime: string;
+  endDate: string;
+  endTime: string;
+}
+
 export interface ScheduleMutationResponse {
   schedule: ScheduleDTO;
   /** Overlaps that were confirmed and saved anyway. */
@@ -468,8 +480,41 @@ export interface TaskDTO {
   /** V2: PRIVATE is hidden from the partner; SHARED shows in their view of this workspace. */
   visibility: 'PRIVATE' | 'SHARED';
   completedBy: PersonRef | null;
+  /** V2: a repeating task; completing it creates the next one. */
+  recurrence: RecurrenceDTO | null;
+  recurrenceText: string | null;
+  /** Its place in the series (1 = the first) */
+  seriesIndex: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/** V2: what completing a task did, besides completing it. */
+export interface TaskCompleteResponse {
+  task: TaskDTO;
+  /** The next task of a repeating series, created by completing this one */
+  next: TaskDTO | null;
+}
+
+/** V2: one change in a schedule's or task's history. Values are ready to show. */
+export interface HistoryChange {
+  field: string;
+  label: string;
+  from: string | null;
+  to: string | null;
+}
+
+export interface HistoryEntryDTO {
+  id: string;
+  action: 'created' | 'updated' | 'moved' | 'completed' | 'reopened' | 'status' | 'deleted';
+  actor: PersonRef | null;
+  at: string;
+  title: string;
+  changes: HistoryChange[];
+}
+
+export interface HistoryResponse {
+  items: HistoryEntryDTO[];
 }
 
 export type NotificationType =
@@ -490,7 +535,13 @@ export type NotificationType =
   | 'TASK_UPDATE'
   | 'NOTE_POSTED'
   | 'MESSAGE_RECEIVED'
-  | 'DEADLINE_SOON';
+  | 'DEADLINE_SOON'
+  | 'HABIT_REMINDER'
+  | 'MEAL_REMINDER'
+  | 'INVITATION'
+  | 'SCHEDULE_CONFLICT'
+  | 'ACHIEVEMENT'
+  | 'CHALLENGE_UPDATE';
 
 export interface NotificationDTO {
   id: string;
@@ -1057,6 +1108,9 @@ export interface ChoreDTO {
   lastDone: string | null;
   /** The latest past due date that wasn't done (not for daily chores). */
   overdueSince: string | null;
+  /** V2: who does it, and whose the next due date is */
+  assignment: ChoreAssignment;
+  nextTurn: ChoreTurn | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -1069,6 +1123,9 @@ export interface ChoreOccurrenceDTO {
   done: boolean;
   completedAt: string | null;
   overdue: boolean;
+  /** V2: whose it is that day, and who ticked it off */
+  turn: ChoreTurn;
+  completedBy: PersonRef | null;
 }
 
 export interface ChoreAgendaResponse {
@@ -1085,6 +1142,7 @@ export interface ChoreCompletionDTO {
   dueDate: string;
   completedAt: string;
   note: string | null;
+  completedBy: PersonRef | null;
 }
 
 export interface HouseholdWidgetData {
@@ -1112,8 +1170,26 @@ export interface HabitDTO {
   today: DayState;
   streak: { current: number; best: number; unit: 'day' | 'week' };
   week: { done: number; target: number };
+  /** V2: measured habits (minutes, pages…) */
+  unit: string | null;
+  dailyTarget: string | null;
+  todayAmount: string | null;
+  weekAmount: string | null;
+  reminderTime: string | null;
+  /** Done against due over the last 30 days, 0–100 (null: nothing to measure yet) */
+  percent30: number | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** V2: totals of measured habits by area and unit, this week and this month. */
+export interface HabitTrackerDTO {
+  area: string;
+  areaName: string;
+  unit: string;
+  week: string;
+  month: string;
+  habits: number;
 }
 
 export interface HabitCalendarResponse {

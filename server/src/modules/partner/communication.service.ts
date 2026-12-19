@@ -157,33 +157,42 @@ export class CommunicationService {
     thread: ThreadRef,
     canSee: { schedules: boolean; tasks: boolean },
   ): Promise<string> {
+    return (await this.threadInfo(access, thread, canSee)).title;
+  }
+
+  /** The thread's title, and (V2) whether it's about a private record: those never notify. */
+  async threadInfo(
+    access: AccessContext,
+    thread: ThreadRef,
+    canSee: { schedules: boolean; tasks: boolean },
+  ): Promise<{ title: string; visibility: 'PRIVATE' | 'SHARED' }> {
     const { threadType, threadId } = thread;
-    if (threadType === 'GENERAL') return 'General';
+    if (threadType === 'GENERAL') return { title: 'General', visibility: 'SHARED' };
     const denied = () => AppError.forbidden("You don't have permission to see this discussion.");
     if (threadType === 'SCHEDULE') {
       if (!canSee.schedules) throw denied();
       const s = await this.prisma.schedule.findFirst({
         where: { id: threadId!, userId: access.ownerId, ...visibleToCaller() },
-        select: { title: true },
+        select: { title: true, visibility: true },
       });
       if (!s) throw AppError.notFound('That schedule no longer exists.');
-      return s.title;
+      return s;
     }
     if (threadType === 'TASK') {
       if (!canSee.tasks) throw denied();
       const t = await this.prisma.task.findFirst({
         where: { id: threadId!, userId: access.ownerId, ...visibleToCaller() },
-        select: { title: true },
+        select: { title: true, visibility: true },
       });
       if (!t) throw AppError.notFound('That task no longer exists.');
-      return t.title;
+      return t;
     }
     const n = await this.prisma.assistantNote.findFirst({
       where: { id: threadId!, workspaceId: access.workspaceId },
       select: { title: true, body: true },
     });
     if (!n) throw AppError.notFound('That note no longer exists.');
-    return n.title ?? clip(n.body, 60);
+    return { title: n.title ?? clip(n.body, 60), visibility: 'SHARED' };
   }
 
   async listMessages(access: AccessContext, thread: ThreadRef): Promise<MessageDTO[]> {

@@ -7,6 +7,12 @@ import type {
   NotificationPreferences,
   PartnerPermission,
   PartnerRole,
+  HabitTrackerDTO,
+  AchievementsResponse,
+  ChallengesResponse,
+  ChallengeDTO,
+  HistoryResponse,
+  TaskCompleteResponse,
   TogetherOverview,
   TimelineResponse,
   FeedResponse,
@@ -108,6 +114,8 @@ import type {
 } from '@sls/shared';
 import type {
   CompleteSetupInput,
+  ChallengeCheckinInput,
+  ChallengeInput,
   ProfilePatchInput,
   RegisterInput,
   ResetPasswordInput,
@@ -242,6 +250,7 @@ export const categoriesApi = {
 };
 
 export const schedulesApi = {
+  history: (id: string) => api<HistoryResponse>(`/schedules/${id}/history`),
   occurrences: (start: string, end: string) =>
     api<OccurrencesResponse>(`/schedules?start=${start}&end=${end}`),
   get: (id: string) => api<{ schedule: ScheduleDTO }>(`/schedules/${id}`),
@@ -281,8 +290,9 @@ export const tasksApi = {
   update: (id: string, patch: TaskPatchInput) =>
     api<{ task: TaskDTO }>(`/tasks/${id}`, { method: 'PATCH', body: patch }),
   remove: (id: string) => api<void>(`/tasks/${id}?confirm=true`, { method: 'DELETE' }),
+  history: (id: string) => api<HistoryResponse>(`/tasks/${id}/history`),
   setCompleted: (id: string, completed: boolean, title = 'a task') =>
-    api<{ task: TaskDTO }>(`/tasks/${id}/${completed ? 'complete' : 'reopen'}`, {
+    api<TaskCompleteResponse>(`/tasks/${id}/${completed ? 'complete' : 'reopen'}`, {
       method: 'POST',
       queue: completed
         ? { kind: 'task-complete', label: `Done: ${title}` }
@@ -505,6 +515,35 @@ export const habitsApi = {
     api<{ habit: HabitDTO }>(`/habits/${id}/checkin`, { method: 'PUT', body: input }),
   calendar: (id: string, month: string) =>
     api<HabitCalendarResponse>(`/habits/${id}/calendar?${qs({ month })}`),
+  trackers: () => api<{ items: HabitTrackerDTO[] }>('/habits/trackers'),
+};
+
+/** V2: the signed-in person's own achievements, whichever space the app shows. */
+export const achievementsApi = {
+  list: () => api<AchievementsResponse>('/achievements'),
+};
+
+/** V2: challenges shared with the partner. */
+export const challengesApi = {
+  list: () => api<ChallengesResponse>('/challenges'),
+  create: (input: ChallengeInput) =>
+    api<{ challenge: ChallengeDTO }>('/challenges', { method: 'POST', body: input }),
+  checkin: (id: string, input: ChallengeCheckinInput) =>
+    api<{ challenge: ChallengeDTO }>(`/challenges/${id}/checkin`, { method: 'PUT', body: input }),
+  remove: (id: string) => api<void>(`/challenges/${id}`, { method: 'DELETE' }),
+};
+
+/** V2: invitations to your own confirmed email, answered inside the app. */
+export const myInvitationsApi = {
+  list: () =>
+    api<{
+      emailVerified: boolean;
+      items: Array<{ id: string; ownerName: string; createdAt: string; expiresAt: string }>;
+    }>('/invitations/mine', { space: 'personal' }),
+  accept: (id: string) =>
+    api<JoinResult>(`/invitations/${id}/accept`, { method: 'POST', space: 'personal' }),
+  decline: (id: string) =>
+    api<void>(`/invitations/${id}/decline`, { method: 'POST', space: 'personal' }),
 };
 
 export const goalsApi = {

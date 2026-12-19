@@ -56,6 +56,14 @@ model User {
   sessions            Session[]
   auditLogs           AuditLog[]
   auditSubjectLogs    AuditLog[]                @relation("auditSubject")
+  historyOwned        RecordHistory[]           @relation("historyOwner")
+  historyActed        RecordHistory[]           @relation("historyActor")
+  choresCompleted     ChoreCompletion[]         @relation("choreCompletedBy")
+  achievements        Achievement[]
+  challenges          Challenge[]               @relation("challengeOwner")
+  challengesCreated   Challenge[]               @relation("challengeCreatedBy")
+  challengeSeats      ChallengeParticipant[]
+  challengeCheckins   ChallengeCheckin[]
   taskCategories      TaskCategory[]
   schedules           Schedule[]
   tasks               Task[]
@@ -291,6 +299,12 @@ enum NotificationType {
   NOTE_POSTED
   MESSAGE_RECEIVED
   DEADLINE_SOON
+  HABIT_REMINDER
+  MEAL_REMINDER
+  INVITATION
+  SCHEDULE_CONFLICT
+  ACHIEVEMENT
+  CHALLENGE_UPDATE
 }
 
 /// Categories shared by schedules and tasks. The nine built-in categories are created per owner.
@@ -432,26 +446,40 @@ model RoutineStepLog {
 }
 
 model Task {
-  id            String       @id @default(uuid(7)) @db.Char(36)
-  userId        String       @map("user_id") @db.Char(36)
-  title         String       @db.VarChar(200)
-  notes         String?      @db.Text
-  categoryId    String?      @map("category_id") @db.Char(36)
-  priority      TaskPriority @default(MEDIUM)
+  id                  String               @id @default(uuid(7)) @db.Char(36)
+  userId              String               @map("user_id") @db.Char(36)
+  title               String               @db.VarChar(200)
+  notes               String?              @db.Text
+  categoryId          String?              @map("category_id") @db.Char(36)
+  priority            TaskPriority         @default(MEDIUM)
   /// Due instant (UTC). Date-only due dates are stored as the start of that local day.
-  dueAt         DateTime?    @map("due_at") @db.DateTime(3)
-  dueHasTime    Boolean      @default(false) @map("due_has_time")
-  remindAt      DateTime?    @map("remind_at") @db.DateTime(3)
-  completedAt   DateTime?    @map("completed_at") @db.DateTime(3)
+  dueAt               DateTime?            @map("due_at") @db.DateTime(3)
+  dueHasTime          Boolean              @default(false) @map("due_has_time")
+  remindAt            DateTime?            @map("remind_at") @db.DateTime(3)
+  completedAt         DateTime?            @map("completed_at") @db.DateTime(3)
   /// PRIVATE hides it from the partner; SHARED shows it in their view of this workspace.
-  visibility    Visibility   @default(SHARED)
-  createdById   String?      @map("created_by_id") @db.Char(36)
-  updatedById   String?      @map("updated_by_id") @db.Char(36)
+  visibility          Visibility           @default(SHARED)
+  createdById         String?              @map("created_by_id") @db.Char(36)
+  updatedById         String?              @map("updated_by_id") @db.Char(36)
   /// Who should do it; NULL means the owner.
-  assigneeId    String?      @map("assignee_id") @db.Char(36)
-  completedById String?      @map("completed_by_id") @db.Char(36)
-  createdAt     DateTime     @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt     DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+  assigneeId          String?              @map("assignee_id") @db.Char(36)
+  completedById       String?              @map("completed_by_id") @db.Char(36)
+  /// V2: a repeating task. Completing it creates the next one in the series.
+  recurrenceFrequency RecurrenceFrequency? @map("recurrence_frequency")
+  recurrenceInterval  Int                  @default(1) @map("recurrence_interval") @db.UnsignedSmallInt
+  /// WEEKLY: bit mask, Sunday = 1 … Saturday = 64
+  recurrenceWeekdays  Int?                 @map("recurrence_weekdays") @db.UnsignedTinyInt
+  recurrenceUntil     DateTime?            @map("recurrence_until") @db.Date
+  recurrenceCount     Int?                 @map("recurrence_count") @db.UnsignedSmallInt
+  /// The first due date of the series: the rule counts from it.
+  recurrenceAnchor    DateTime?            @map("recurrence_anchor") @db.Date
+  seriesId            String?              @map("series_id") @db.Char(36)
+  /// 1 for the first task of the series, 2 for the next…
+  seriesIndex         Int                  @default(1) @map("series_index") @db.UnsignedSmallInt
+  /// The completed task this one was created from
+  spawnedFromId       String?              @map("spawned_from_id") @db.Char(36)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.DateTime(3)
 
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   category       TaskCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
@@ -462,6 +490,8 @@ model Task {
   assistantNotes AssistantNote[]
 
   @@index([userId, completedAt, dueAt])
+  @@index([seriesId])
+  @@index([spawnedFromId])
   @@index([userId, visibility])
   @@index([createdById])
   @@index([updatedById])
@@ -1034,21 +1064,23 @@ enum ChoreFrequency {
 
 /// A household chore on a schedule. Its due dates are computed (packages/shared/src/household.ts).
 model Chore {
-  id           String         @id @default(uuid(7)) @db.Char(36)
-  userId       String         @map("user_id") @db.Char(36)
-  title        String         @db.VarChar(100)
-  category     String         @db.VarChar(32)
+  id           String          @id @default(uuid(7)) @db.Char(36)
+  userId       String          @map("user_id") @db.Char(36)
+  title        String          @db.VarChar(100)
+  category     String          @db.VarChar(32)
   frequency    ChoreFrequency
-  every        Int            @default(1) @db.UnsignedTinyInt
+  every        Int             @default(1) @db.UnsignedTinyInt
   /// WEEKLY: bit mask, Sunday = 1 … Saturday = 64
-  weekdaysMask Int            @default(0) @map("weekdays_mask") @db.UnsignedTinyInt
-  dayOfMonth   Int?           @map("day_of_month") @db.UnsignedTinyInt
-  startDate    DateTime       @map("start_date") @db.Date
-  reminderTime String?        @map("reminder_time") @db.Char(5)
-  notes        String?        @db.VarChar(300)
-  active       Boolean        @default(true)
-  createdAt    DateTime       @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt    DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+  weekdaysMask Int             @default(0) @map("weekdays_mask") @db.UnsignedTinyInt
+  dayOfMonth   Int?            @map("day_of_month") @db.UnsignedTinyInt
+  startDate    DateTime        @map("start_date") @db.Date
+  reminderTime String?         @map("reminder_time") @db.Char(5)
+  notes        String?         @db.VarChar(300)
+  /// V2: who does it, in a shared household
+  assignment   ChoreAssignment @default(ANYONE)
+  active       Boolean         @default(true)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
 
   user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   completions ChoreCompletion[]
@@ -1059,18 +1091,22 @@ model Chore {
 
 /// One due date done. The unique key makes completing it twice impossible.
 model ChoreCompletion {
-  id          String   @id @default(uuid(7)) @db.Char(36)
-  userId      String   @map("user_id") @db.Char(36)
-  choreId     String   @map("chore_id") @db.Char(36)
-  dueDate     DateTime @map("due_date") @db.Date
-  completedAt DateTime @default(now()) @map("completed_at") @db.DateTime(3)
-  note        String?  @db.VarChar(200)
+  id            String   @id @default(uuid(7)) @db.Char(36)
+  userId        String   @map("user_id") @db.Char(36)
+  choreId       String   @map("chore_id") @db.Char(36)
+  dueDate       DateTime @map("due_date") @db.Date
+  completedAt   DateTime @default(now()) @map("completed_at") @db.DateTime(3)
+  note          String?  @db.VarChar(200)
+  /// V2: who ticked it off (the owner or the partner)
+  completedById String?  @map("completed_by_id") @db.Char(36)
 
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  chore Chore @relation(fields: [choreId], references: [id], onDelete: Cascade)
+  user        User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chore       Chore @relation(fields: [choreId], references: [id], onDelete: Cascade)
+  completedBy User? @relation("choreCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
 
   @@unique([choreId, dueDate])
   @@index([userId, dueDate])
+  @@index([completedById])
   @@map("chore_completions")
 }
 
@@ -1082,6 +1118,8 @@ enum HabitTarget {
 enum CheckinStatus {
   DONE
   REST
+  /// V2: some of a habit's daily amount, not all of it yet
+  PARTIAL
 }
 
 enum GoalPeriod {
@@ -1103,6 +1141,10 @@ model Habit {
   startDate        DateTime    @map("start_date") @db.Date
   routineId        String?     @map("routine_id") @db.Char(36)
   notes            String?     @db.VarChar(300)
+  /// V2: measured in an amount (minutes, pages…) with a target per day
+  unit             String?     @db.VarChar(16)
+  dailyTarget      Decimal?    @map("daily_target") @db.Decimal(8, 2)
+  reminderTime     String?     @map("reminder_time") @db.Char(5)
   archived         Boolean     @default(false)
   createdAt        DateTime    @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
@@ -1123,6 +1165,8 @@ model HabitCheckin {
   habitId   String        @map("habit_id") @db.Char(36)
   date      DateTime      @db.Date
   status    CheckinStatus
+  /// V2: how much, for habits with a unit
+  amount    Decimal?      @db.Decimal(8, 2)
   createdAt DateTime      @default(now()) @map("created_at") @db.DateTime(3)
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1909,4 +1953,110 @@ model IdempotencyKey {
   @@unique([userId, key])
   @@index([createdAt])
   @@map("idempotency_keys")
+}
+
+// ── V2 Phase 3: core life management ─────────────────────────────────────────
+
+enum ChoreAssignment {
+  ANYONE
+  OWNER
+  PARTNER
+  TAKE_TURNS
+}
+
+enum HistoryEntity {
+  TASK
+  SCHEDULE
+}
+
+/// What changed on a schedule or task, by whom, with old and new values (display text).
+/// Kept after the record is deleted.
+model RecordHistory {
+  id         BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  /// Whose records it is (the workspace owner when a partner acted there)
+  ownerId    String        @map("owner_id") @db.Char(36)
+  entityType HistoryEntity @map("entity_type")
+  entityId   String        @map("entity_id") @db.Char(36)
+  actorId    String?       @map("actor_id") @db.Char(36)
+  /// created, updated, moved, completed, reopened, status, deleted
+  action     String        @db.VarChar(32)
+  title      String        @db.VarChar(200)
+  /// [{ field, label, from, to }]
+  changes    Json?
+  createdAt  DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+
+  owner User  @relation("historyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  actor User? @relation("historyActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, entityType, entityId, id])
+  @@index([actorId])
+  @@map("record_history")
+}
+
+/// One earned achievement (codes from the shared catalogue).
+model Achievement {
+  id       String   @id @default(uuid(7)) @db.Char(36)
+  userId   String   @map("user_id") @db.Char(36)
+  code     String   @db.VarChar(80)
+  detail   String?  @db.VarChar(120)
+  earnedAt DateTime @default(now()) @map("earned_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, code])
+  @@map("achievements")
+}
+
+/// A challenge two partners do together, in the workspace owner's records.
+model Challenge {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  /// The workspace owner
+  userId      String   @map("user_id") @db.Char(36)
+  title       String   @db.VarChar(80)
+  area        String   @db.VarChar(32)
+  unit        String?  @db.VarChar(16)
+  dailyTarget Decimal? @map("daily_target") @db.Decimal(8, 2)
+  startDate   DateTime @map("start_date") @db.Date
+  days        Int      @db.UnsignedSmallInt
+  createdById String?  @map("created_by_id") @db.Char(36)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user         User                   @relation("challengeOwner", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy    User?                  @relation("challengeCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  participants ChallengeParticipant[]
+  checkins     ChallengeCheckin[]
+
+  @@index([userId, startDate])
+  @@map("challenges")
+}
+
+model ChallengeParticipant {
+  challengeId String   @map("challenge_id") @db.Char(36)
+  userId      String   @map("user_id") @db.Char(36)
+  joinedAt    DateTime @default(now()) @map("joined_at") @db.DateTime(3)
+
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([challengeId, userId])
+  @@index([userId])
+  @@map("challenge_participants")
+}
+
+/// One person's day of a challenge: done (with an amount, for measured challenges).
+model ChallengeCheckin {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  challengeId String   @map("challenge_id") @db.Char(36)
+  userId      String   @map("user_id") @db.Char(36)
+  date        DateTime @db.Date
+  amount      Decimal? @db.Decimal(8, 2)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([challengeId, userId, date])
+  @@index([userId])
+  @@map("challenge_checkins")
 }

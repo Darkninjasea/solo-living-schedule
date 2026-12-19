@@ -11,7 +11,8 @@ async function signInAs(browser: Browser, login: string): Promise<Page> {
   await page.getByLabel('Email or username').fill(login);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // Signed in once the app's own menu shows (the sign-in page has a heading of its own).
+  await expect(page.getByRole('navigation', { name: 'Modules' })).toBeVisible();
   return page;
 }
 

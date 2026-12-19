@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { CalendarClock, MapPin, MessagesSquare, Repeat, Trash2, TriangleAlert } from 'lucide-react';
-import { useNavigate } from 'react-router';
+import { CalendarClock, MapPin, Repeat, Trash2, TriangleAlert } from 'lucide-react';
 import {
   ACTIVITY_STATUSES,
   ACTIVITY_STATUS_LABELS,
@@ -31,6 +30,13 @@ import {
 import { useAccess } from '../../hooks/useAccess';
 import { PeopleLine } from '../partner/people';
 import { PrivateBadge } from '../partner/sharing';
+import { IS_CLAUDE } from '../../services/platform';
+import {
+  RecordComments,
+  RecordHistory,
+  RecordTabs,
+  type RecordView,
+} from '../tasks/RecordActivity';
 import { errorMessage } from '../../services/api';
 import { schedulesApi } from '../../services/endpoints';
 import { formatDateLabel, formatTimeRange } from './calendar-utils';
@@ -69,10 +75,10 @@ function Body({
   onEditSeries: (schedule: ScheduleDTO) => void;
 }) {
   const refresh = useRefreshSchedule();
-  const navigate = useNavigate();
   const { can, shared } = useAccess();
   const { guard, conflictDialog } = useConflictGuard();
   const [status, setStatus] = useState(occ.status);
+  const [view, setView] = useState<RecordView>('details');
   const start = new Date(occ.startAt);
   const end = new Date(occ.endAt);
   const [busy, setBusy] = useState(false);
@@ -156,289 +162,316 @@ function Body({
   return (
     <>
       <DialogContent title={occ.title} description={`${dateLabel}, ${formatTimeRange(occ)}`}>
-        <DialogBody className="flex flex-col gap-4">
-          {error && (
-            <Alert variant="destructive">
-              <TriangleAlert aria-hidden />
-              <span>{error}</span>
-            </Alert>
-          )}
-          <div className="flex flex-wrap gap-2">
-            {occ.priority !== 'MEDIUM' && (
-              <Badge
-                variant={occ.priority === 'URGENT' || occ.priority === 'HIGH' ? 'warning' : 'muted'}
-              >
-                {PRIORITY_LABELS[occ.priority]} priority
-              </Badge>
-            )}
-            {occ.category && (
-              <Badge variant="muted">
-                <span
-                  aria-hidden
-                  className="size-2 rounded-full"
-                  style={{ background: occ.category.color }}
-                />
-                {occ.category.name}
-              </Badge>
-            )}
-            {occ.recurring && (
-              <Badge variant="muted">
-                <Repeat aria-hidden />
-                Repeats
-              </Badge>
-            )}
-            {occ.moved && <Badge variant="outline">Moved from its usual time</Badge>}
-            {occ.conflictsWith.length > 0 && (
-              <Badge variant="warning">
-                <TriangleAlert aria-hidden />
-                Overlaps {occ.conflictsWith.length} other{' '}
-                {occ.conflictsWith.length === 1 ? 'item' : 'items'}
-              </Badge>
-            )}
-            {occ.reminderMinutes !== null && (
-              <Badge variant="muted">{describeReminder(occ.reminderMinutes)}</Badge>
-            )}
-            <PrivateBadge visibility={occ.visibility} />
+        {!IS_CLAUDE && (
+          <div className="px-6 pt-4">
+            <RecordTabs value={view} onChange={setView} />
           </div>
+        )}
+        {view !== 'details' ? (
+          <>
+            <DialogBody>
+              {view === 'comments' ? (
+                <RecordComments threadType="SCHEDULE" threadId={occ.scheduleId} />
+              ) : (
+                <RecordHistory kind="schedule" id={occ.scheduleId} />
+              )}
+            </DialogBody>
+            <DialogFooter>
+              <Button variant="ghost" onClick={onClose}>
+                Close
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogBody className="flex flex-col gap-4">
+              {error && (
+                <Alert variant="destructive">
+                  <TriangleAlert aria-hidden />
+                  <span>{error}</span>
+                </Alert>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {occ.priority !== 'MEDIUM' && (
+                  <Badge
+                    variant={
+                      occ.priority === 'URGENT' || occ.priority === 'HIGH' ? 'warning' : 'muted'
+                    }
+                  >
+                    {PRIORITY_LABELS[occ.priority]} priority
+                  </Badge>
+                )}
+                {occ.category && (
+                  <Badge variant="muted">
+                    <span
+                      aria-hidden
+                      className="size-2 rounded-full"
+                      style={{ background: occ.category.color }}
+                    />
+                    {occ.category.name}
+                  </Badge>
+                )}
+                {occ.recurring && (
+                  <Badge variant="muted">
+                    <Repeat aria-hidden />
+                    Repeats
+                  </Badge>
+                )}
+                {occ.moved && <Badge variant="outline">Moved from its usual time</Badge>}
+                {occ.conflictsWith.length > 0 && (
+                  <Badge variant="warning">
+                    <TriangleAlert aria-hidden />
+                    Overlaps {occ.conflictsWith.length} other{' '}
+                    {occ.conflictsWith.length === 1 ? 'item' : 'items'}
+                  </Badge>
+                )}
+                {occ.reminderMinutes !== null && (
+                  <Badge variant="muted">{describeReminder(occ.reminderMinutes)}</Badge>
+                )}
+                <PrivateBadge visibility={occ.visibility} />
+              </div>
 
-          {can('schedule.edit') ? (
-            <SegmentedControl
-              label="Status"
-              value={status}
-              onValueChange={(v) => void changeStatus(v)}
-              options={ACTIVITY_STATUSES.map((v) => ({
-                value: v,
-                label: ACTIVITY_STATUS_LABELS[v],
-              }))}
-            />
-          ) : (
-            status !== 'PENDING' && (
-              <Badge variant="outline">{ACTIVITY_STATUS_LABELS[status]}</Badge>
-            )
-          )}
+              {can('schedule.edit') ? (
+                <SegmentedControl
+                  label="Status"
+                  value={status}
+                  onValueChange={(v) => void changeStatus(v)}
+                  options={ACTIVITY_STATUSES.map((v) => ({
+                    value: v,
+                    label: ACTIVITY_STATUS_LABELS[v],
+                  }))}
+                />
+              ) : (
+                status !== 'PENDING' && (
+                  <Badge variant="outline">{ACTIVITY_STATUS_LABELS[status]}</Badge>
+                )
+              )}
 
-          {shared && <PeopleLine item={occ} />}
+              {shared && <PeopleLine item={occ} />}
 
-          {occ.location && (
-            <p className="flex items-center gap-2 text-sm">
-              <MapPin aria-hidden className="size-4 text-muted-foreground" />
-              {occ.location}
-            </p>
-          )}
-          {multiDay && !occ.allDay && (
-            <p className="text-sm text-muted-foreground">
-              Ends{' '}
-              {formatDateLabel(toLocalDate(end), {
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric',
-              })}
-            </p>
-          )}
-          {occ.description && (
-            <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
-              {occ.description}
-            </p>
-          )}
-
-          {occ.routine && steps.length > 0 && (
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">
-                Steps{' '}
-                {canCheckOff
-                  ? `(${steps.filter((s) => s.completed).length} of ${steps.length} done)`
-                  : ''}
-              </legend>
-              <ul className="flex flex-col gap-2">
-                {steps.map((step) => (
-                  <li key={step.id}>
-                    <label className="flex items-center gap-3 text-sm">
-                      <Checkbox
-                        checked={step.completed}
-                        disabled={!canCheckOff}
-                        onCheckedChange={(v) => toggleStep(step.id, v === true)}
-                      />
-                      <span
-                        className={
-                          step.completed ? 'text-muted-foreground line-through' : undefined
-                        }
-                      >
-                        {step.title}
-                      </span>
-                      {step.durationMinutes && (
-                        <span className="text-xs text-muted-foreground">
-                          {step.durationMinutes} min
-                        </span>
-                      )}
-                    </label>
-                  </li>
-                ))}
-              </ul>
-              {!canCheckOff && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  You can check steps off on the day.
+              {occ.location && (
+                <p className="flex items-center gap-2 text-sm">
+                  <MapPin aria-hidden className="size-4 text-muted-foreground" />
+                  {occ.location}
                 </p>
               )}
-            </fieldset>
-          )}
+              {multiDay && !occ.allDay && (
+                <p className="text-sm text-muted-foreground">
+                  Ends{' '}
+                  {formatDateLabel(toLocalDate(end), {
+                    weekday: 'long',
+                    month: 'long',
+                    day: 'numeric',
+                  })}
+                </p>
+              )}
+              {occ.description && (
+                <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
+                  {occ.description}
+                </p>
+              )}
 
-          {rescheduling && (
-            <div className="rounded-panel border border-border p-4">
-              <p className="mb-3 flex items-center gap-2 text-sm font-medium">
-                <CalendarClock aria-hidden className="size-4 text-primary" />
-                {occ.recurring ? 'Reschedule only this one' : 'Reschedule'}
-              </p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field
-                  id="move-start-date"
-                  label="Date"
-                  type="date"
-                  value={move.startDate}
-                  onChange={(e) => {
-                    const shift = diffDays(move.startDate, e.target.value);
-                    setMove((m) => ({
-                      ...m,
-                      startDate: e.target.value,
-                      endDate: addDays(m.endDate, shift),
-                    }));
-                  }}
-                />
-                {!occ.allDay && (
-                  <>
+              {occ.routine && steps.length > 0 && (
+                <fieldset>
+                  <legend className="mb-2 text-sm font-medium">
+                    Steps{' '}
+                    {canCheckOff
+                      ? `(${steps.filter((s) => s.completed).length} of ${steps.length} done)`
+                      : ''}
+                  </legend>
+                  <ul className="flex flex-col gap-2">
+                    {steps.map((step) => (
+                      <li key={step.id}>
+                        <label className="flex items-center gap-3 text-sm">
+                          <Checkbox
+                            checked={step.completed}
+                            disabled={!canCheckOff}
+                            onCheckedChange={(v) => toggleStep(step.id, v === true)}
+                          />
+                          <span
+                            className={
+                              step.completed ? 'text-muted-foreground line-through' : undefined
+                            }
+                          >
+                            {step.title}
+                          </span>
+                          {step.durationMinutes && (
+                            <span className="text-xs text-muted-foreground">
+                              {step.durationMinutes} min
+                            </span>
+                          )}
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                  {!canCheckOff && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      You can check steps off on the day.
+                    </p>
+                  )}
+                </fieldset>
+              )}
+
+              {rescheduling && (
+                <div className="rounded-panel border border-border p-4">
+                  <p className="mb-3 flex items-center gap-2 text-sm font-medium">
+                    <CalendarClock aria-hidden className="size-4 text-primary" />
+                    {occ.recurring ? 'Reschedule only this one' : 'Reschedule'}
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <Field
-                      id="move-start"
-                      label="Start"
-                      type="time"
-                      step={300}
-                      value={move.startTime}
-                      onChange={(e) => setMove((m) => ({ ...m, startTime: e.target.value }))}
-                    />
-                    <Field
-                      id="move-end-date"
-                      label="End date"
+                      id="move-start-date"
+                      label="Date"
                       type="date"
-                      value={move.endDate}
-                      onChange={(e) => setMove((m) => ({ ...m, endDate: e.target.value }))}
+                      value={move.startDate}
+                      onChange={(e) => {
+                        const shift = diffDays(move.startDate, e.target.value);
+                        setMove((m) => ({
+                          ...m,
+                          startDate: e.target.value,
+                          endDate: addDays(m.endDate, shift),
+                        }));
+                      }}
                     />
-                    <Field
-                      id="move-end"
-                      label="End"
-                      type="time"
-                      step={300}
-                      value={move.endTime}
-                      onChange={(e) => setMove((m) => ({ ...m, endTime: e.target.value }))}
-                    />
+                    {!occ.allDay && (
+                      <>
+                        <Field
+                          id="move-start"
+                          label="Start"
+                          type="time"
+                          step={300}
+                          value={move.startTime}
+                          onChange={(e) => setMove((m) => ({ ...m, startTime: e.target.value }))}
+                        />
+                        <Field
+                          id="move-end-date"
+                          label="End date"
+                          type="date"
+                          value={move.endDate}
+                          onChange={(e) => setMove((m) => ({ ...m, endDate: e.target.value }))}
+                        />
+                        <Field
+                          id="move-end"
+                          label="End"
+                          type="time"
+                          step={300}
+                          value={move.endTime}
+                          onChange={(e) => setMove((m) => ({ ...m, endTime: e.target.value }))}
+                        />
+                      </>
+                    )}
+                  </div>
+                  <div className="mt-4 flex justify-end gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => setRescheduling(false)}>
+                      Cancel
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        run(
+                          () =>
+                            guard(
+                              (confirmConflicts, slot) =>
+                                schedulesApi.moveOccurrence(occ.scheduleId, occ.originalStart, {
+                                  startDate: slot?.startDate ?? move.startDate,
+                                  startTime: occ.allDay
+                                    ? null
+                                    : (slot?.startTime ?? move.startTime),
+                                  endDate: occ.allDay
+                                    ? move.startDate
+                                    : (slot?.endDate ?? move.endDate),
+                                  endTime: occ.allDay ? null : (slot?.endTime ?? move.endTime),
+                                  confirmConflicts,
+                                }),
+                              { retime: !occ.allDay },
+                            ),
+                          'Rescheduled',
+                        )
+                      }
+                    >
+                      {busy && <Spinner label="Saving" />}
+                      Save new time
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </DialogBody>
+            <DialogFooter className="justify-between">
+              <div className="flex flex-wrap gap-2">
+                {!can('schedule.delete') ? null : occ.recurring ? (
+                  <>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        confirm === 'one'
+                          ? run(
+                              () =>
+                                schedulesApi.cancelOccurrence(occ.scheduleId, occ.originalStart),
+                              'Deleted this one',
+                            )
+                          : setConfirm('one')
+                      }
+                    >
+                      <Trash2 aria-hidden />
+                      {confirm === 'one' ? 'Confirm: delete this one' : 'Delete this one'}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        confirm === 'series'
+                          ? run(
+                              () => schedulesApi.remove(occ.scheduleId),
+                              occ.kind === 'ROUTINE' ? 'Routine deleted' : 'Series deleted',
+                            )
+                          : setConfirm('series')
+                      }
+                    >
+                      {confirm === 'series' ? 'Confirm: delete all' : 'Delete all'}
+                    </Button>
                   </>
+                ) : (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      confirm === 'one'
+                        ? run(() => schedulesApi.remove(occ.scheduleId), 'Event deleted')
+                        : setConfirm('one')
+                    }
+                  >
+                    <Trash2 aria-hidden />
+                    {confirm === 'one' ? 'Confirm delete' : 'Delete'}
+                  </Button>
                 )}
               </div>
-              <div className="mt-4 flex justify-end gap-2">
-                <Button variant="ghost" size="sm" onClick={() => setRescheduling(false)}>
-                  Cancel
-                </Button>
+              <div className="flex flex-wrap gap-2">
+                {!rescheduling && can('schedule.reschedule') && (
+                  <Button variant="outline" size="sm" onClick={() => setRescheduling(true)}>
+                    {occ.recurring ? 'Reschedule this one' : 'Reschedule'}
+                  </Button>
+                )}
                 <Button
                   size="sm"
-                  disabled={busy}
-                  onClick={() =>
-                    run(
-                      () =>
-                        guard((confirmConflicts) =>
-                          schedulesApi.moveOccurrence(occ.scheduleId, occ.originalStart, {
-                            startDate: move.startDate,
-                            startTime: occ.allDay ? null : move.startTime,
-                            endDate: occ.allDay ? move.startDate : move.endDate,
-                            endTime: occ.allDay ? null : move.endTime,
-                            confirmConflicts,
-                          }),
-                        ),
-                      'Rescheduled',
-                    )
-                  }
+                  onClick={editSeries}
+                  disabled={busy || !can('schedule.edit')}
+                  hidden={!can('schedule.edit')}
                 >
-                  {busy && <Spinner label="Saving" />}
-                  Save new time
+                  {occ.recurring
+                    ? occ.kind === 'ROUTINE'
+                      ? 'Edit routine'
+                      : 'Edit series'
+                    : 'Edit'}
                 </Button>
               </div>
-            </div>
-          )}
-        </DialogBody>
-        <DialogFooter className="justify-between">
-          <div className="flex flex-wrap gap-2">
-            {!can('schedule.delete') ? null : occ.recurring ? (
-              <>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() =>
-                    confirm === 'one'
-                      ? run(
-                          () => schedulesApi.cancelOccurrence(occ.scheduleId, occ.originalStart),
-                          'Deleted this one',
-                        )
-                      : setConfirm('one')
-                  }
-                >
-                  <Trash2 aria-hidden />
-                  {confirm === 'one' ? 'Confirm: delete this one' : 'Delete this one'}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() =>
-                    confirm === 'series'
-                      ? run(
-                          () => schedulesApi.remove(occ.scheduleId),
-                          occ.kind === 'ROUTINE' ? 'Routine deleted' : 'Series deleted',
-                        )
-                      : setConfirm('series')
-                  }
-                >
-                  {confirm === 'series' ? 'Confirm: delete all' : 'Delete all'}
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant="destructive"
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  confirm === 'one'
-                    ? run(() => schedulesApi.remove(occ.scheduleId), 'Event deleted')
-                    : setConfirm('one')
-                }
-              >
-                <Trash2 aria-hidden />
-                {confirm === 'one' ? 'Confirm delete' : 'Delete'}
-              </Button>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {shared && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => navigate(`/notes?thread=SCHEDULE:${occ.scheduleId}`)}
-              >
-                <MessagesSquare aria-hidden />
-                Discuss
-              </Button>
-            )}
-            {!rescheduling && can('schedule.reschedule') && (
-              <Button variant="outline" size="sm" onClick={() => setRescheduling(true)}>
-                {occ.recurring ? 'Reschedule this one' : 'Reschedule'}
-              </Button>
-            )}
-            <Button
-              size="sm"
-              onClick={editSeries}
-              disabled={busy || !can('schedule.edit')}
-              hidden={!can('schedule.edit')}
-            >
-              {occ.recurring ? (occ.kind === 'ROUTINE' ? 'Edit routine' : 'Edit series') : 'Edit'}
-            </Button>
-          </div>
-        </DialogFooter>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
       {conflictDialog}
     </>

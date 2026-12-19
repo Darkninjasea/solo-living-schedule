@@ -235,9 +235,9 @@ async function route(req: Request): Promise<unknown> {
           return { task: await rt.tasks.update(id, parseWith(taskPatchSchema, body)) };
         if (is('DELETE', 2)) return rt.tasks.remove(id);
         if (is('POST', 3) && b === 'complete')
-          return { task: await rt.tasks.setCompleted(id, true) };
+          return { task: await rt.tasks.setCompleted(id, true), next: null };
         if (is('POST', 3) && b === 'reopen')
-          return { task: await rt.tasks.setCompleted(id, false) };
+          return { task: await rt.tasks.setCompleted(id, false), next: null };
       }
       throw notAvailable();
     }

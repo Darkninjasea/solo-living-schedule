@@ -3,6 +3,7 @@ import { PageTitle } from '../components/PageTitle';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
+  Repeat,
   CalendarDays,
   Ellipsis,
   MessagesSquare,
@@ -121,6 +122,12 @@ function TaskRow({
             >
               <CalendarDays aria-hidden className="size-3.5" />
               {task.overdue ? `Overdue, ${due}` : due}
+            </span>
+          )}
+          {task.recurrenceText && (
+            <span className="inline-flex items-center gap-1">
+              <Repeat aria-hidden className="size-3.5" />
+              {task.recurrenceText}
             </span>
           )}
           {task.category && (
@@ -262,8 +269,14 @@ export function TasksPage() {
       overdue: done ? false : t.overdue,
     }));
     try {
-      await tasksApi.setCompleted(task.id, done, task.title);
-      if (done) toast.success('Done', { description: task.title });
+      const { next } = await tasksApi.setCompleted(task.id, done, task.title);
+      if (done) {
+        toast.success('Done', {
+          description: next?.dueDate
+            ? `${task.title}. Next one: ${dueLabel(next)?.toLowerCase() ?? next.dueDate}`
+            : task.title,
+        });
+      }
     } catch (error) {
       if (reportQueued(error)) return;
       toast.error("That task wasn't updated", { description: errorMessage(error) });

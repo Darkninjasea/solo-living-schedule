@@ -274,15 +274,24 @@ const taskFields = {
   assigneeId: z.uuid().nullable().optional(),
   /** V2: PRIVATE hides it from the partner. Missing: the default for the person's role. */
   visibility: z.enum(['PRIVATE', 'SHARED']).nullable().optional(),
+  /** V2: repeat after completion (needs a due date) */
+  recurrence: recurrenceSchema.nullable().optional(),
 };
 
 const dueTimeNeedsDate = (t: { dueDate?: string | null; dueTime?: string | null }) =>
   !(t.dueTime && !t.dueDate);
 
+const repeatNeedsDate = (t: { dueDate?: string | null; recurrence?: unknown }) =>
+  !(t.recurrence && !t.dueDate);
+
 export const taskInputSchema = z
   .object(taskFields)
   .strict()
-  .refine(dueTimeNeedsDate, { path: ['dueTime'], message: 'Pick a due date for the time' });
+  .refine(dueTimeNeedsDate, { path: ['dueTime'], message: 'Pick a due date for the time' })
+  .refine(repeatNeedsDate, {
+    path: ['recurrence'],
+    message: 'Pick a due date for a repeating task',
+  });
 
 export type TaskInput = z.infer<typeof taskInputSchema>;
 
@@ -297,6 +306,7 @@ export const taskPatchSchema = z
     remindAt: taskFields.remindAt,
     assigneeId: taskFields.assigneeId,
     visibility: taskFields.visibility,
+    recurrence: taskFields.recurrence,
   })
   .strict()
   .refine((t) => Object.keys(t).length > 0, 'Nothing to update');

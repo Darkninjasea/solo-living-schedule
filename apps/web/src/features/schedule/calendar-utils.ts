@@ -16,7 +16,10 @@ import {
   type OccurrenceDTO,
 } from '@sls/shared';
 
-export type CalendarView = 'day' | 'week' | 'month';
+export type CalendarView = 'day' | 'week' | 'month' | 'agenda';
+
+/** V2: the agenda lists this many days from the chosen date. */
+export const AGENDA_DAYS = 14;
 
 export interface ViewRange {
   start: string;
@@ -31,6 +34,9 @@ export function viewRange(view: CalendarView, date: string, weekStartsOn: 0 | 1)
   if (view === 'day') {
     start = date;
     length = 1;
+  } else if (view === 'agenda') {
+    start = date;
+    length = AGENDA_DAYS;
   } else if (view === 'week') {
     start = startOfWeek(date, weekStartsOn);
     length = 7;
@@ -45,6 +51,7 @@ export function viewRange(view: CalendarView, date: string, weekStartsOn: 0 | 1)
 export function shiftDate(view: CalendarView, date: string, direction: 1 | -1): string {
   if (view === 'day') return addDays(date, direction);
   if (view === 'week') return addDays(date, 7 * direction);
+  if (view === 'agenda') return addDays(date, AGENDA_DAYS * direction);
   const { year, month } = addMonths(date, direction);
   return formatLocalDate({ year, month, day: 1 });
 }
@@ -66,7 +73,7 @@ export function viewTitle(view: CalendarView, date: string, range: ViewRange): s
     });
   if (view === 'month') return formatDateLabel(date, { month: 'long', year: 'numeric' });
   const first = range.days[0]!;
-  const last = range.days[6]!;
+  const last = range.days[range.days.length - 1]!;
   const a = parseLocalDate(first);
   const b = parseLocalDate(last);
   if (a.month === b.month) {
@@ -157,5 +164,5 @@ export function eventColorStyle(occ: Pick<OccurrenceDTO, 'category'>): CSSProper
 }
 
 export function isValidView(value: string | null): value is CalendarView {
-  return value === 'day' || value === 'week' || value === 'month';
+  return value === 'day' || value === 'week' || value === 'month' || value === 'agenda';
 }

@@ -65,7 +65,28 @@ export class ReminderService {
     return `${formatTime(start, opts)} – ${formatTime(end, opts)}`;
   }
 
+  private allowedCache = new Map<string, Promise<(type: NotificationType) => boolean>>();
+
+  /** The automation gate and the person's own notification choices, for one run. */
+  private allowedFor(userId: string): Promise<(type: NotificationType) => boolean> {
+    let cached = this.allowedCache.get(userId);
+    if (!cached) {
+      cached = (async () => {
+        const allowed = this.gate ? await this.gate(userId) : () => true;
+        const settings = await this.ctx.prisma.userSettings.findUnique({
+          where: { userId },
+          select: { notificationPreferences: true },
+        });
+        const prefs = parseNotificationPreferences(settings?.notificationPreferences ?? null);
+        return (type: NotificationType) => allowed(type) && notificationAllowed(prefs, type);
+      })();
+      this.allowedCache.set(userId, cached);
+    }
+    return cached;
+  }
+
   async dispatch({ from, to }: JobWindow): Promise<DispatchResult> {
+    this.allowedCache.clear();
     const entries: NewNotification[] = [];
     const users = await this.ctx.prisma.user.findMany({ select: { id: true } });
 
@@ -79,16 +100,12 @@ export class ReminderService {
       if (this.budgets) mine.push(...(await this.budgets.alertNotices(userId, to)));
       for (const source of this.sources) mine.push(...(await source.notices(userId, from, to)));
       if (mine.length === 0) continue;
-      const allowed = this.gate ? await this.gate(userId) : () => true;
-      // Each person's own notification choices (Settings → Notifications) apply too.
-      const settings = await this.ctx.prisma.userSettings.findUnique({
-        where: { userId },
-        select: { notificationPreferences: true },
-      });
-      const prefs = parseNotificationPreferences(settings?.notificationPreferences ?? null);
-      entries.push(...mine.filter((n) => allowed(n.type) && notificationAllowed(prefs, n.type)));
+      // Each person's own choices apply (Settings → Notifications), including to a reminder one
+      // account's records send to the other (V2: a chore that's the partner's turn).
+      for (const n of mine) {
+        if ((await this.allowedFor(n.userId))(n.type)) entries.push(n);
+      }
     }
-
     const created = await this.notifications.createMany(entries);
     return { created, considered: entries.length };
   }

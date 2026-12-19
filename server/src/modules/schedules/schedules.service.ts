@@ -13,6 +13,9 @@ import {
   seriesEndDate,
   startOfLocalDay,
   toLocalDate,
+  toLocalTime,
+  zonedTimeToUtc,
+  type SuggestedSlotDTO,
   todayLocal,
   type ExpandedOccurrence,
   type OccurrenceDTO,
@@ -61,6 +64,14 @@ export interface ExpandedItem {
   id: string;
   row: ScheduleRow;
   occurrence: ExpandedOccurrence;
+}
+
+interface ConflictResult {
+  conflicts: ScheduleConflictDTO[];
+  count: number;
+  /** The new or moved occurrence of the first clash */
+  first?: TimedItem;
+  exclude: ExcludeOptions;
 }
 
 interface ExcludeOptions {
@@ -307,9 +318,9 @@ export class ScheduleService {
     userId: string,
     candidates: TimedItem[],
     exclude: ExcludeOptions,
-  ): Promise<{ conflicts: ScheduleConflictDTO[]; count: number }> {
+  ): Promise<ConflictResult> {
     const timed = candidates.filter((c) => !c.allDay);
-    if (timed.length === 0) return { conflicts: [], count: 0 };
+    if (timed.length === 0) return { conflicts: [], count: 0, exclude };
     const windowStart = new Date(Math.min(...timed.map((c) => c.startAt.getTime())));
     const windowEnd = new Date(Math.max(...timed.map((c) => c.endAt.getTime())));
     const existing = await this.expandRange(userId, windowStart, windowEnd, exclude);
@@ -325,6 +336,8 @@ export class ScheduleService {
     );
     return {
       count: pairs.length,
+      first: pairs[0]?.candidate,
+      exclude,
       conflicts: pairs.slice(0, MAX_CONFLICTS_RETURNED).map(({ candidate, existing: other }) => {
         const item = byId.get(other.id)!;
         return {
@@ -339,22 +352,91 @@ export class ScheduleService {
     };
   }
 
-  /** Never changes anything silently: overlapping times need an explicit confirmation. */
-  private assertConflictsConfirmed(
-    result: { conflicts: ScheduleConflictDTO[]; count: number },
+  /**
+   * Never changes anything silently: overlapping times need an explicit confirmation. The
+   * refusal lists what overlaps and (V2) suggests free times of the same length that day.
+   */
+  private async assertConflictsConfirmed(
+    userId: string,
+    result: ConflictResult,
     confirmed?: boolean,
-  ) {
+  ): Promise<void> {
     if (result.count === 0 || confirmed) return;
     const first = result.conflicts[0]!;
     const others = result.count - 1;
+    const suggestions = result.first
+      ? await this.freeSlotsNear(userId, result.first, result.exclude)
+      : [];
     throw new AppError(
       409,
       'SCHEDULE_CONFLICT',
       `This overlaps with "${first.title}"${others > 0 ? ` and ${others} more` : ''}. Save anyway or pick another time.`,
       undefined,
       undefined,
-      { conflicts: result.conflicts, conflictCount: result.count },
+      { conflicts: result.conflicts, conflictCount: result.count, suggestions },
     );
+  }
+
+  /**
+   * Up to three free times of the same length on the day of the clash (or the next day), between
+   * 6 AM and 10 PM, nearest the time asked for first. Only what the caller can see counts.
+   */
+  async freeSlotsNear(
+    userId: string,
+    candidate: TimedItem,
+    exclude: ExcludeOptions,
+    now: Date = new Date(),
+  ): Promise<SuggestedSlotDTO[]> {
+    const duration = candidate.endAt.getTime() - candidate.startAt.getTime();
+    if (duration <= 0 || duration > 16 * 3_600_000) return [];
+    const step = 15 * 60_000;
+    const firstDay = toLocalDate(candidate.startAt, this.timeZone);
+    for (const offset of [0, 1]) {
+      const date = addDays(firstDay, offset);
+      const from = zonedTimeToUtc(date, '06:00', this.timeZone).getTime();
+      const until = zonedTimeToUtc(date, '22:00', this.timeZone).getTime();
+      const busy = (
+        await this.expandRange(
+          userId,
+          startOfLocalDay(date, this.timeZone),
+          startOfLocalDay(addDays(date, 1), this.timeZone),
+          exclude,
+        )
+      )
+        .filter((i) => !i.row.allDay)
+        .map((i) => [i.occurrence.startAt.getTime(), i.occurrence.endAt.getTime()] as const);
+      const free: number[] = [];
+      for (
+        let t = Math.ceil(Math.max(from, now.getTime()) / step) * step;
+        t + duration <= until;
+        t += step
+      ) {
+        if (!busy.some(([s, e]) => s < t + duration && e > t)) free.push(t);
+      }
+      const wanted = candidate.startAt.getTime();
+      const picks: number[] = [];
+      for (const t of free.sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted))) {
+        if (picks.some((p) => Math.abs(p - t) < duration)) continue;
+        picks.push(t);
+        if (picks.length === 3) break;
+      }
+      if (picks.length === 0) continue;
+      return picks
+        .sort((a, b) => a - b)
+        .map((t) => {
+          const start = new Date(t);
+          const end = new Date(t + duration);
+          return {
+            startAt: start.toISOString(),
+            endAt: end.toISOString(),
+            startDate: toLocalDate(start, this.timeZone),
+            startTime: toLocalTime(start, this.timeZone),
+            endDate: toLocalDate(end, this.timeZone),
+            endTime: toLocalTime(end, this.timeZone),
+          };
+        });
+    }
+    return [];
   }
 
   private signatureHash(input: ScheduleInput, startAt: Date, endAt: Date): string | null {
@@ -419,7 +501,7 @@ export class ScheduleService {
       this.candidatesFor(series, [], input.allDay, now),
       {},
     );
-    this.assertConflictsConfirmed(conflicts, input.confirmConflicts);
+    await this.assertConflictsConfirmed(userId, conflicts, input.confirmConflicts);
 
     const isRoutine = input.kind === 'ROUTINE';
     try {
@@ -524,7 +606,7 @@ export class ScheduleService {
         scheduleId: id,
       },
     );
-    this.assertConflictsConfirmed(conflicts, confirmConflicts === true);
+    await this.assertConflictsConfirmed(userId, conflicts, confirmConflicts === true);
 
     const isRoutine = merged.kind === 'ROUTINE';
     try {
@@ -620,7 +702,7 @@ export class ScheduleService {
       if (originalStartMs !== row.startAt.getTime())
         throw AppError.notFound('Occurrence not found');
       const conflicts = await this.findConflicts(userId, [candidate], { scheduleId: id });
-      this.assertConflictsConfirmed(conflicts, input.confirmConflicts);
+      await this.assertConflictsConfirmed(userId, conflicts, input.confirmConflicts);
       await this.ctx.prisma.schedule.update({
         where: { id },
         data: { startAt, endAt, updatedById: currentActor(userId) },
@@ -638,7 +720,7 @@ export class ScheduleService {
     const conflicts = await this.findConflicts(userId, [candidate], {
       occurrence: { scheduleId: id, originalStartMs },
     });
-    this.assertConflictsConfirmed(conflicts, input.confirmConflicts);
+    await this.assertConflictsConfirmed(userId, conflicts, input.confirmConflicts);
 
     const originalStart = new Date(originalStartMs);
     const duration = row.endAt.getTime() - row.startAt.getTime();

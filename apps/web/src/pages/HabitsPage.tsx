@@ -1,9 +1,23 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronLeft, ChevronRight, Flame, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  Lock,
+  Pencil,
+  Plus,
+  Trash2,
+  Trophy,
+} from 'lucide-react';
 import {
   HABIT_AREAS,
+  HABIT_UNITS,
   addDays,
+  formatQuantity,
+  isQuantityString,
+  parseQuantity,
   shiftMonth,
   todayLocal,
   type DayState,
@@ -20,6 +34,7 @@ import {
   DialogContent,
   DialogFooter,
   Field,
+  Input,
   Label,
   SegmentedControl,
   Select,
@@ -33,7 +48,8 @@ import {
 import { PageHeader, dayLabel, monthLabel } from '../features/finance/finance-ui';
 import { useFormErrors } from '../hooks/useFormErrors';
 import { errorMessage } from '../services/api';
-import { habitsApi, schedulesApi } from '../services/endpoints';
+import { achievementsApi, habitsApi, schedulesApi } from '../services/endpoints';
+import { IS_CLAUDE } from '../services/platform';
 import { queryKeys } from '../services/query-client';
 
 type DialogState =
@@ -72,6 +88,29 @@ export function HabitsPage() {
     try {
       await habitsApi.checkin(h.id, { date: today, status });
       refresh();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
+  // V2: measured habits add to today's amount.
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const addAmount = async (h: HabitDTO) => {
+    const value = (amounts[h.id] ?? '').trim();
+    if (!isQuantityString(value) || parseQuantity(value) <= 0) {
+      toast.error('Enter an amount, such as 10 or 2.5');
+      return;
+    }
+    const total = parseQuantity(value) + (h.todayAmount ? parseQuantity(h.todayAmount) : 0);
+    try {
+      const res = await habitsApi.checkin(h.id, { date: today, amount: formatQuantity(total) });
+      setAmounts((a) => ({ ...a, [h.id]: '' }));
+      toast.success(
+        res.habit.today === 'DONE'
+          ? `${h.name}: done for today`
+          : `${h.name}: ${res.habit.todayAmount} of ${h.dailyTarget} ${h.unit}`,
+      );
+      refresh();
+      void qc.invalidateQueries({ queryKey: ['achievements'] });
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -119,7 +158,9 @@ export function HabitsPage() {
                   </span>
                   <span className="block text-xs text-muted-foreground">
                     {h.areaName}, {h.ruleText.toLowerCase()}
+                    {h.dailyTarget && `, ${h.dailyTarget} ${h.unit} a day`}
                     {h.routineTitle && `, with ${h.routineTitle}`}
+                    {h.reminderTime && `, reminder at ${h.reminderTime}`}
                   </span>
                 </button>
                 <Button
@@ -140,7 +181,46 @@ export function HabitsPage() {
                   )}
                 />
                 <span className="tabular">{streakText(h)}</span>
+                {h.percent30 !== null && (
+                  <span className="ml-auto text-xs text-muted-foreground tabular">
+                    {h.percent30}% over 30 days
+                  </span>
+                )}
               </p>
+              {h.unit && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm tabular">
+                    Today: <span className="font-medium">{h.todayAmount ?? '0'}</span>
+                    {h.dailyTarget ? ` of ${h.dailyTarget}` : ''} {h.unit}
+                    {h.weekAmount && (
+                      <span className="text-xs text-muted-foreground">
+                        {' '}
+                        · {h.weekAmount} this week
+                      </span>
+                    )}
+                  </p>
+                  <form
+                    className="flex gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void addAmount(h);
+                    }}
+                  >
+                    <Input
+                      aria-label={`Add ${h.unit} for ${h.name}`}
+                      inputMode="decimal"
+                      placeholder={h.unit}
+                      className="w-28"
+                      value={amounts[h.id] ?? ''}
+                      onChange={(e) => setAmounts((a) => ({ ...a, [h.id]: e.target.value }))}
+                    />
+                    <Button type="submit" variant="outline" size="sm" className="self-center">
+                      <Plus aria-hidden />
+                      Add
+                    </Button>
+                  </form>
+                </div>
+              )}
               <div>
                 <div
                   role="progressbar"
@@ -229,6 +309,9 @@ export function HabitsPage() {
         </div>
       )}
 
+      {!IS_CLAUDE && <Trackers />}
+      {!IS_CLAUDE && <Achievements />}
+
       <Dialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
         {dialog?.kind === 'habit' && (
           <HabitDialog habit={dialog.habit} onClose={() => setDialog(null)} onDone={refresh} />
@@ -238,6 +321,111 @@ export function HabitsPage() {
         )}
       </Dialog>
     </div>
+  );
+}
+
+/** V2: reading, study, exercise… totals of measured habits. */
+function Trackers() {
+  const trackers = useQuery({ queryKey: ['habits', 'trackers'], queryFn: habitsApi.trackers });
+  const items = trackers.data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby="trackers-heading" className="flex flex-col gap-3">
+      <h2 id="trackers-heading" className="font-display text-lg font-semibold">
+        Trackers
+      </h2>
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {items.map((t) => (
+          <li key={`${t.area}-${t.unit}`} className="glass rounded-panel p-4">
+            <p className="text-sm text-muted-foreground">
+              {t.areaName}
+              {t.habits > 1 && ` · ${t.habits} habits`}
+            </p>
+            <p className="mt-1 font-display text-2xl font-semibold tabular">
+              {t.week} <span className="text-sm font-normal text-muted-foreground">{t.unit}</span>
+            </p>
+            <p className="text-xs text-muted-foreground tabular">
+              this week · {t.month} this month
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** V2: personal achievements, earned once each. */
+function Achievements() {
+  const list = useQuery({ queryKey: ['achievements'], queryFn: achievementsApi.list });
+  if (!list.data) return null;
+  const { items, earned } = list.data;
+  return (
+    <section
+      id="achievements"
+      aria-labelledby="achievements-heading"
+      className="flex flex-col gap-3"
+    >
+      <div className="flex items-baseline gap-3">
+        <h2 id="achievements-heading" className="font-display text-lg font-semibold">
+          Achievements
+        </h2>
+        <span className="text-sm text-muted-foreground tabular">
+          {earned} of {items.length}
+        </span>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {items.map((a) => (
+          <li
+            key={a.code}
+            className={cn(
+              'flex flex-col gap-2 rounded-panel border p-4',
+              a.earnedAt ? 'glass-spot border-warning/30' : 'border-border bg-background/30',
+            )}
+          >
+            <span
+              className={cn(
+                'grid size-9 place-items-center rounded-full',
+                a.earnedAt ? 'bg-warning/15 text-warning' : 'bg-surface text-muted-foreground',
+              )}
+            >
+              {a.earnedAt ? (
+                <Trophy aria-hidden className="size-4" />
+              ) : (
+                <Lock aria-hidden className="size-4" />
+              )}
+            </span>
+            <div>
+              <p className="text-sm font-medium">{a.title}</p>
+              <p className="text-xs text-muted-foreground">{a.description}</p>
+            </div>
+            {a.earnedAt ? (
+              <p className="mt-auto text-xs text-warning">
+                Earned {dayLabel(a.earnedAt.slice(0, 10), { month: 'short', day: 'numeric' })}
+              </p>
+            ) : (
+              <div className="mt-auto">
+                <div
+                  role="progressbar"
+                  aria-label={`${a.title}: ${a.current} of ${a.target} ${a.unit}`}
+                  aria-valuemin={0}
+                  aria-valuemax={a.target}
+                  aria-valuenow={a.current}
+                  className="h-1.5 rounded-full bg-surface"
+                >
+                  <div
+                    className="h-full rounded-full bg-primary/70"
+                    style={{ width: `${Math.round((a.current / a.target) * 100)}%` }}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground tabular">
+                  {a.current} of {a.target} {a.unit}
+                </p>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -380,6 +568,9 @@ function HabitDialog({
     startDate: habit?.startDate ?? today,
     routineId: habit?.routineId ?? '',
     notes: habit?.notes ?? '',
+    unit: habit?.unit ?? '',
+    dailyTarget: habit?.dailyTarget ?? '',
+    reminderTime: habit?.reminderTime ?? '',
   });
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
@@ -406,6 +597,13 @@ function HabitDialog({
       startDate: form.startDate,
       routineId: form.routineId || null,
       notes: form.notes,
+      ...(IS_CLAUDE
+        ? {}
+        : {
+            unit: (form.unit || null) as (typeof HABIT_UNITS)[number] | null,
+            dailyTarget: form.unit && form.dailyTarget.trim() ? form.dailyTarget.trim() : null,
+            reminderTime: form.reminderTime || null,
+          }),
     };
     setSaving(true);
     try {
@@ -534,6 +732,43 @@ function HabitDialog({
               {errors.routineId && <p className="text-sm text-destructive">{errors.routineId}</p>}
             </div>
           </div>
+          {!IS_CLAUDE && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="habit-unit">Measured in</Label>
+                <Select
+                  id="habit-unit"
+                  value={form.unit}
+                  onChange={(e) => set('unit', e.target.value)}
+                >
+                  <option value="">Done or not done</option>
+                  {HABIT_UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <Field
+                id="habit-target"
+                label="Each day (optional)"
+                inputMode="decimal"
+                placeholder={form.unit ? `30 ${form.unit}` : 'Pick a unit'}
+                disabled={!form.unit}
+                value={form.dailyTarget}
+                onChange={(e) => set('dailyTarget', e.target.value)}
+                error={errors.dailyTarget}
+              />
+              <Field
+                id="habit-reminder"
+                type="time"
+                label="Reminder (optional)"
+                value={form.reminderTime}
+                onChange={(e) => set('reminderTime', e.target.value)}
+                error={errors.reminderTime}
+              />
+            </div>
+          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor="habit-notes">Notes (optional)</Label>
             <Textarea

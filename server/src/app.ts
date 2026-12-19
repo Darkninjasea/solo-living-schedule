@@ -35,7 +35,12 @@ import {
   createFinanceRouter,
   createSavingsRouter,
 } from './modules/finance/finance.routes.ts';
-import { createGoalsRouter, createHabitsRouter } from './modules/habits/habits.routes.ts';
+import {
+  createAchievementsRouter,
+  createChallengesRouter,
+  createGoalsRouter,
+  createHabitsRouter,
+} from './modules/habits/habits.routes.ts';
 import { createHouseholdRouter } from './modules/household/household.routes.ts';
 import type { AiProvider } from './modules/intelligence/ai-provider.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
@@ -232,6 +237,8 @@ export function createApp(
   api.use('/events', requireAuth, services.live.router());
   api.use('/partner', requireAuth, createPartnerRouter(services));
   api.use('/together', requireAuth, createTogetherRouter(services));
+  api.use('/achievements', requireAuth, createAchievementsRouter(services));
+  api.use('/challenges', requireAuth, createChallengesRouter(services));
   api.use('/notes', requireAuth, createNotesRouter(services));
   api.use(
     '/backup',

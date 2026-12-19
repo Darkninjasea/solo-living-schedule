@@ -1,5 +1,12 @@
 import { Router, type Request } from 'express';
-import { ACTIVITY_STATUS_LABELS, todayLocal, toLocalDate, type ScheduleDTO } from '@sls/shared';
+import {
+  ACTIVITY_STATUS_LABELS,
+  todayLocal,
+  toLocalDate,
+  type HistoryChange,
+  type HistoryEntryDTO,
+  type ScheduleDTO,
+} from '@sls/shared';
 import {
   activityStatusSchema,
   moveOccurrenceSchema,
@@ -26,6 +33,26 @@ export function createSchedulesRouter(services: Services): Router {
   const { collab } = services;
   const tz = () => collab.timeZone;
 
+  const ownerName = (req: Request) => {
+    const access = getAccess(req);
+    return access.role === 'OWNER' ? access.actorName : access.ownerName;
+  };
+  const history = (
+    req: Request,
+    id: string,
+    action: HistoryEntryDTO['action'],
+    title: string,
+    changes?: HistoryChange[],
+  ) =>
+    services.history.record({
+      ownerId: getAccess(req).ownerId,
+      entityType: 'SCHEDULE',
+      entityId: id,
+      actorId: getAccess(req).actorId,
+      action,
+      title,
+      changes,
+    });
   const notice = (
     req: Request,
     s: ScheduleDTO,
@@ -72,6 +99,11 @@ export function createSchedulesRouter(services: Services): Router {
     remindersAllowed(req, input.reminderMinutes);
     collab.checkAssignee(req, input.assigneeId);
     const result = await services.schedules.create(ownerId, input);
+    await history(req, result.schedule.id, 'created', result.schedule.title);
+    await collab.notifyConflict(req, result.schedule, result.conflicts, {
+      date: result.schedule.startDate,
+      time: result.schedule.allDay ? null : result.schedule.startTime,
+    });
     await collab.after(req, {
       action: AUDIT_ACTIONS.scheduleCreated,
       entityType: 'schedule',
@@ -94,6 +126,14 @@ export function createSchedulesRouter(services: Services): Router {
     res.json({ schedule: await services.schedules.get(ownerId, id) });
   });
 
+  // V2: who changed what, newest first. Readable by whoever can read the schedule.
+  router.get('/:id/history', async (req, res) => {
+    const ownerId = ownerFor(req, 'schedule.view');
+    const { id } = parseWith(scheduleIdParamsSchema, req.params);
+    await services.schedules.get(ownerId, id);
+    res.json({ items: await services.history.list(ownerId, 'SCHEDULE', id) });
+  });
+
   // Edits the whole series.
   router.patch('/:id', async (req, res) => {
     const patch = parseWith(schedulePatchSchema, req.body);
@@ -107,7 +147,19 @@ export function createSchedulesRouter(services: Services): Router {
     );
     if (changed.reminder) remindersAllowed(req, patch.reminderMinutes ?? 0);
     if (changed.assignee) collab.checkAssignee(req, patch.assigneeId);
+    const before = await services.schedules.get(ownerId, id);
     const result = await services.schedules.update(ownerId, id, patch);
+    await collab.notifyConflict(req, result.schedule, result.conflicts, {
+      date: result.schedule.startDate,
+      time: result.schedule.allDay ? null : result.schedule.startTime,
+    });
+    await history(
+      req,
+      id,
+      changed.timing ? 'moved' : 'updated',
+      result.schedule.title,
+      services.history.scheduleChanges(before, result.schedule, ownerName(req)),
+    );
     const reminderChanged = changed.reminder;
     const timing = changed.timing;
     await collab.after(req, {
@@ -146,6 +198,7 @@ export function createSchedulesRouter(services: Services): Router {
     const before = await services.schedules.get(ownerId, id);
     collab.requireConfirmation(req, `“${before.title}”`);
     await services.schedules.remove(ownerId, id);
+    await history(req, id, 'deleted', before.title);
     await collab.after(req, {
       action: AUDIT_ACTIONS.scheduleDeleted,
       entityType: 'schedule',
@@ -163,6 +216,18 @@ export function createSchedulesRouter(services: Services): Router {
     const { id, originalStart } = parseWith(occurrenceParamsSchema, req.params);
     const input = parseWith(moveOccurrenceSchema, req.body);
     const result = await services.schedules.moveOccurrence(ownerId, id, originalStart, input);
+    await collab.notifyConflict(req, result.schedule, result.conflicts, {
+      date: input.startDate,
+      time: input.startTime ?? null,
+    });
+    await history(req, id, 'moved', result.schedule.title, [
+      {
+        field: 'occurrence',
+        label: 'One occurrence',
+        from: services.history.instant(new Date(originalStart).toISOString()),
+        to: whenText(input.startDate, input.startTime ?? null) || null,
+      },
+    ]);
     await collab.after(req, {
       action: AUDIT_ACTIONS.scheduleMoved,
       entityType: 'schedule',
@@ -184,6 +249,14 @@ export function createSchedulesRouter(services: Services): Router {
     const before = await services.schedules.get(ownerId, id);
     collab.requireConfirmation(req, `this occurrence of “${before.title}”`);
     await services.schedules.cancelOccurrence(ownerId, id, originalStart);
+    await history(req, id, 'deleted', before.title, [
+      {
+        field: 'occurrence',
+        label: 'One occurrence',
+        from: services.history.instant(new Date(originalStart).toISOString()),
+        to: null,
+      },
+    ]);
     await collab.after(req, {
       action: AUDIT_ACTIONS.scheduleDeleted,
       entityType: 'schedule',
@@ -216,6 +289,14 @@ export function createSchedulesRouter(services: Services): Router {
       originalStart,
       status,
     );
+    await history(req, id, 'status', schedule.title, [
+      {
+        field: 'status',
+        label: `Status, ${services.history.instant(new Date(originalStart).toISOString())}`,
+        from: null,
+        to: ACTIVITY_STATUS_LABELS[status],
+      },
+    ]);
     await collab.after(req, {
       action: AUDIT_ACTIONS.scheduleUpdated,
       entityType: 'schedule',

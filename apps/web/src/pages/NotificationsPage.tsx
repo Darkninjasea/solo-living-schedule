@@ -21,6 +21,12 @@ import {
   Workflow,
   StickyNote,
   MessagesSquare,
+  Flame,
+  UtensilsCrossed,
+  HeartHandshake,
+  CalendarX2,
+  Trophy,
+  Swords,
 } from 'lucide-react';
 import {
   formatDateTime,
@@ -54,6 +60,12 @@ const TYPE_ICONS: Record<NotificationType, LucideIcon> = {
   NOTE_POSTED: StickyNote,
   MESSAGE_RECEIVED: MessagesSquare,
   DEADLINE_SOON: AlarmClock,
+  HABIT_REMINDER: Flame,
+  MEAL_REMINDER: UtensilsCrossed,
+  INVITATION: HeartHandshake,
+  SCHEDULE_CONFLICT: CalendarX2,
+  ACHIEVEMENT: Trophy,
+  CHALLENGE_UPDATE: Swords,
 };
 
 const PAGE_SIZE = 20;

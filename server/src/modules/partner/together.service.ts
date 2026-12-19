@@ -90,6 +90,8 @@ const PARTNERSHIP_ACTIONS = new Set([
   'partner.permissions.changed',
   'partner.role.changed',
   'note.created',
+  'challenge.created',
+  'challenge.checked_in',
 ]);
 const FINANCE_ACTIONS = new Set([
   'finance.transaction.created',
@@ -424,7 +426,13 @@ export class TogetherService {
           overdue: c.overdue,
           priority: null,
           categoryColor: null,
-          assigneeName: null,
+          // V2 Phase 3: whose turn it is
+          assigneeName:
+            c.turn === 'ANYONE'
+              ? null
+              : (c.turn === 'OWNER') === (pair.myRole !== 'PARTNER')
+                ? pair.me.displayName
+                : (pair.other?.displayName ?? null),
           createdByName: null,
           link: this.linkFor(pair, choreOwner, '/household'),
         });
@@ -617,10 +625,11 @@ export class TogetherService {
     else if (FINANCE_ACTIONS.has(row.action)) kind = 'finance';
     else if (row.action === MODULE_ACTION) kind = 'module';
     else if (row.action === 'note.created') kind = 'note';
+    else if (row.action.startsWith('challenge.')) kind = 'challenge';
     else kind = 'partnership';
 
     // ── Who may see it ──
-    if (kind === 'partnership' || kind === 'note') {
+    if (kind === 'partnership' || kind === 'note' || kind === 'challenge') {
       if (subjectId !== pair.ownerId) return null;
       if (kind === 'note' && data.kind === 'JOURNAL') return null;
     } else if (actorId !== subjectId) {
@@ -706,6 +715,18 @@ export class TogetherService {
             : `changed what ${partnerName} can do`;
         link = pair.myRole === 'OWNER' ? '/settings#partner' : null;
         break;
+      case 'challenge.created':
+        text = `started the challenge ${title ?? ''}`.trim();
+        link = '/together#challenges';
+        break;
+      case 'challenge.checked_in':
+        text =
+          `did day ${typeof data.day === 'number' ? data.day : ''} of ${title ?? 'a challenge'}`.replace(
+            'day  of',
+            'a day of',
+          );
+        link = '/together#challenges';
+        break;
       case 'partner.role.changed': {
         const label = roleLabel(
           (typeof data.role === 'string' ? data.role : 'CUSTOM') as Parameters<typeof roleLabel>[0],
@@ -742,7 +763,8 @@ export class TogetherService {
       }
     }
     // Links open the viewer's own pages, or the workspace they're a partner in.
-    if (link && subjectId !== me) {
+    // (Challenges live on this page for both of them: no space to switch to.)
+    if (link && subjectId !== me && kind !== 'challenge') {
       link =
         pair.myRole === 'PARTNER' && subjectId === pair.ownerId
           ? `${link}${link.includes('?') ? '&' : '?'}space=workspace`

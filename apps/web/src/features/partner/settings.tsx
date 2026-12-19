@@ -32,7 +32,9 @@ import {
 import { useAccess } from '../../hooks/useAccess';
 import { useFormErrors } from '../../hooks/useFormErrors';
 import { errorMessage } from '../../services/api';
-import { notificationPrefsApi, workspaceApi } from '../../services/endpoints';
+import { myInvitationsApi, notificationPrefsApi, workspaceApi } from '../../services/endpoints';
+import { setSpace } from '../../services/space';
+import { useNavigate } from 'react-router';
 import { IS_CLAUDE } from '../../services/platform';
 import { queryKeys } from '../../services/query-client';
 import {
@@ -84,6 +86,7 @@ function PartnerManager() {
 
   return (
     <div className="flex flex-col gap-6">
+      {!active && <InvitationsForMe />}
       {active ? (
         <PartnerCard data={ws.data} onChange={set} />
       ) : (
@@ -153,6 +156,7 @@ const PERMISSION_GROUPS: ReadonlyArray<{
       'notes.add',
       'productivity.view',
       'routines.suggest',
+      'challenges.join',
     ],
   },
   {
@@ -177,6 +181,71 @@ const PERMISSION_GROUPS: ReadonlyArray<{
 ];
 
 const ROLE_ORDER: readonly PresetRole[] = ['PARTNER', 'VIEWER', 'HOUSEHOLD'];
+
+/**
+ * V2: invitations sent to your own (confirmed) email by someone in this app. Accepting makes you
+ * their partner; your own records stay yours and private.
+ */
+function InvitationsForMe() {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const mine = useQuery({ queryKey: ['invitations', 'mine'], queryFn: myInvitationsApi.list });
+  const answer = useMutation({
+    mutationFn: async ({ id, accept }: { id: string; accept: boolean }) =>
+      accept ? myInvitationsApi.accept(id) : myInvitationsApi.decline(id),
+    onSuccess: async (res, { accept }) => {
+      if (accept && res) {
+        toast.success(`You’re now ${res.ownerName}’s partner`);
+        await qc.invalidateQueries({ queryKey: queryKeys.me });
+        setSpace('workspace');
+        navigate('/', { replace: true });
+      } else {
+        toast.success('Invitation declined');
+        void qc.invalidateQueries({ queryKey: ['invitations'] });
+      }
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const items = mine.data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="my-invitations"
+      className="glass-spot flex flex-col gap-3 rounded-panel p-4"
+    >
+      <h3 id="my-invitations" className="font-medium">
+        Invitations for you
+      </h3>
+      <ul className="flex flex-col gap-3">
+        {items.map((i) => (
+          <li key={i.id} className="flex flex-wrap items-center gap-3">
+            <p className="min-w-0 flex-1 text-sm">
+              <span className="font-medium">{i.ownerName}</span> invited you to be their partner.
+              <span className="block text-xs text-muted-foreground">
+                Expires {when(i.expiresAt)}. You keep your own account and private records.
+              </span>
+            </p>
+            <Button
+              size="sm"
+              disabled={answer.isPending}
+              onClick={() => answer.mutate({ id: i.id, accept: true })}
+            >
+              Accept
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={answer.isPending}
+              onClick={() => answer.mutate({ id: i.id, accept: false })}
+            >
+              Decline
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 /** Owner: start from a ready-made role, or name the mix of switches below as their own. */
 function RolePicker({

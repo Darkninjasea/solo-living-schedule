@@ -155,6 +155,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       conflicts: error.conflicts,
       conflictCount: error.conflictCount,
       duplicateOf: error.duplicateOf,
+      suggestions: error.suggestions,
     });
   }
 

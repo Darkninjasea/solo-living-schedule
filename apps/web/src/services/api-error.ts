@@ -10,7 +10,7 @@ export class ApiError extends Error {
     /** Structured extras: schedule conflicts, duplicate ids. */
     public readonly extra: Pick<
       ApiErrorBody['error'],
-      'conflicts' | 'conflictCount' | 'duplicateOf'
+      'conflicts' | 'conflictCount' | 'duplicateOf' | 'suggestions'
     > = {},
   ) {
     super(message);

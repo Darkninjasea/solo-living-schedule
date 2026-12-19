@@ -12,6 +12,10 @@ import {
   scaleNutrition,
   toMoneyString,
   todayLocal,
+  zonedTimeToUtc,
+  MEAL_REMINDER_MINUTES,
+  MEAL_SLOT_LABELS,
+  MEAL_TIMES,
   type MealEatenResponse,
   type MealPlanDTO,
   type MealPlanDaySummary,
@@ -32,6 +36,7 @@ import type { Prisma } from '../../lib/prisma.ts';
 import { AppError } from '../../utils/errors.ts';
 import { dbDateToLocal, localDateToDb } from '../finance/finance-common.ts';
 import type { NutritionService } from './nutrition.service.ts';
+import type { NewNotification } from '../notifications/notifications.service.ts';
 
 const planInclude = {
   recipe: { include: { ingredients: { orderBy: { position: 'asc' } } } },
@@ -334,5 +339,44 @@ export class MealPlanService {
         kcal: this.figures(r).nutrition?.kcal ?? null,
       })),
     };
+  }
+
+  /**
+   * V2: half an hour before each usual meal time, a reminder of the meal planned for it (while
+   * it's still planned: not eaten, not skipped).
+   */
+  async notices(userId: string, from: Date, to: Date): Promise<NewNotification[]> {
+    const tz = this.ctx.config.timezone;
+    const first = todayLocal(from, tz);
+    const last = todayLocal(to, tz);
+    const rows = await this.ctx.prisma.mealPlan.findMany({
+      where: {
+        userId,
+        status: 'PLANNED',
+        date: { gte: localDateToDb(first), lte: localDateToDb(last) },
+      },
+      orderBy: [{ date: 'asc' }, { meal: 'asc' }],
+    });
+    const result: NewNotification[] = [];
+    for (const r of rows) {
+      const date = dbDateToLocal(r.date);
+      const mealAt = zonedTimeToUtc(date, MEAL_TIMES[r.meal], tz);
+      const at = new Date(mealAt.getTime() - MEAL_REMINDER_MINUTES * 60_000);
+      if (at <= from || at > to) continue;
+      result.push({
+        userId,
+        type: 'MEAL_REMINDER',
+        title: `${MEAL_SLOT_LABELS[r.meal]} in ${MEAL_REMINDER_MINUTES} minutes: ${r.title}`,
+        body: `${formatQuantity(parseQuantity(r.servings.toString()))} serving${
+          parseQuantity(r.servings.toString()) === 1000 ? '' : 's'
+        } planned`,
+        link: `/meals?date=${date}`,
+        sourceType: 'meal_plan',
+        sourceId: r.id,
+        dedupeKey: `meal:${r.id}:${date}:${r.meal}`,
+        scheduledFor: at,
+      });
+    }
+    return result;
   }
 }

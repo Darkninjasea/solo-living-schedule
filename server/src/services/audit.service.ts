@@ -58,6 +58,9 @@ export const AUDIT_ACTIONS = {
   partnerInvitationEmailed: 'partner.invitation.emailed',
   partnerRoleChanged: 'partner.role.changed',
   partnerModuleChanged: 'partner.module.changed',
+  partnerInvitationDeclined: 'partner.invitation.declined',
+  challengeCreated: 'challenge.created',
+  challengeCheckedIn: 'challenge.checked_in',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

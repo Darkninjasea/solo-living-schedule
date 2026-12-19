@@ -80,7 +80,8 @@ export interface TimelineResponse {
   free: FreeSlot[];
 }
 
-export type FeedKind = 'schedule' | 'task' | 'note' | 'partnership' | 'module' | 'finance';
+export type FeedKind =
+  'schedule' | 'task' | 'note' | 'partnership' | 'module' | 'finance' | 'challenge';
 
 export interface FeedItem {
   id: string;

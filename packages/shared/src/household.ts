@@ -144,3 +144,38 @@ export function choreOverdueSince(
 
 /** How far ahead a due date can be ticked off early (a chore done the day before it's due). */
 export const CHORE_EARLY_DAYS = 6;
+
+// ── V2: the shared household checklist ──────────────────────────────────────
+
+/** Who does a chore: either person, one of them, or taking turns (owner first). */
+export const CHORE_ASSIGNMENTS = ['ANYONE', 'OWNER', 'PARTNER', 'TAKE_TURNS'] as const;
+export type ChoreAssignment = (typeof CHORE_ASSIGNMENTS)[number];
+/** Whose it is on one due date. */
+export type ChoreTurn = 'ANYONE' | 'OWNER' | 'PARTNER';
+
+/** Taking turns goes by due date: the first is the owner's, the next the partner's, and so on. */
+export function choreTurn(
+  assignment: ChoreAssignment,
+  schedule: ChoreSchedule,
+  date: LocalDate,
+): ChoreTurn {
+  if (assignment !== 'TAKE_TURNS') return assignment;
+  const index = choreDueDates(schedule, schedule.startDate, date).length - 1;
+  return index % 2 === 0 ? 'OWNER' : 'PARTNER';
+}
+
+/** The specification's shared household checklist, as ready-made chores. */
+export const HOUSEHOLD_CHECKLIST: ReadonlyArray<{
+  title: string;
+  category: ChoreCategory;
+  frequency: ChoreFrequency;
+  weekdays?: number[];
+  dayOfMonth?: number;
+}> = [
+  { title: 'Clean bedroom', category: 'cleaning', frequency: 'WEEKLY', weekdays: [6] },
+  { title: 'Wash dishes', category: 'kitchen', frequency: 'DAILY' },
+  { title: 'Purchase groceries', category: 'shopping', frequency: 'WEEKLY', weekdays: [0] },
+  { title: 'Prepare dinner', category: 'kitchen', frequency: 'DAILY' },
+  { title: 'Pay electricity bill', category: 'utilities', frequency: 'MONTHLY', dayOfMonth: 10 },
+  { title: 'Organize study materials', category: 'other', frequency: 'WEEKLY', weekdays: [0] },
+];

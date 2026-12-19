@@ -16,6 +16,7 @@ import {
   habitDayState,
   habitStreaks,
   habitWeekProgress,
+  habitCompletionPercent,
   parseLocalDate,
   parseQuantity,
   startOfWeek,
@@ -89,6 +90,13 @@ export class LocalHabitService {
       today: habitDayState(rule, today, today, checkins.get(today)),
       streak: habitStreaks(rule, checkins, today, weekStartsOn),
       week: habitWeekProgress(rule, checkins, today, weekStartsOn),
+      // Measured habits and reminders need the self-hosted edition.
+      unit: null,
+      dailyTarget: null,
+      todayAmount: null,
+      weekAmount: null,
+      reminderTime: null,
+      percent30: habitCompletionPercent(rule, checkins, today),
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
     };
@@ -169,7 +177,7 @@ export class LocalHabitService {
     if (input.date > today) throw validation('date', "That day hasn't come yet");
     if (input.date < row.startDate) throw validation('date', 'That is before the habit started');
     const cid = checkinId(row.id, input.date);
-    if (input.status === null) {
+    if (input.status === null || input.status === undefined) {
       if (this.store.rows.habitlog.has(cid)) await this.store.remove('habitlog', cid);
     } else {
       await this.store.put('habitlog', {

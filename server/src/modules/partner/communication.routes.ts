@@ -187,7 +187,8 @@ export function createMessagesRouter(services: Services): Router {
     mayPost(req);
     const input = parseWith(messageInputSchema, req.body);
     const access = getAccess(req);
-    const title = await communication.threadTitle(access, input, visibility(req));
+    const thread = await communication.threadInfo(access, input, visibility(req));
+    const title = thread.title;
     const message = await communication.sendMessage(access, input);
     await collab.after(req, {
       action: AUDIT_ACTIONS.messageSent,
@@ -205,6 +206,8 @@ export function createMessagesRouter(services: Services): Router {
         link: threadLink(input),
         sourceType: 'message',
         sourceId: message.id,
+        // V2: a comment on a private schedule or task stays between you and yourself.
+        visibility: thread.visibility,
       },
     });
     res.status(201).json({ message });

@@ -31,6 +31,7 @@ export const PARTNER_PERMISSION_KEYS = [
   'productivity.view',
   'routines.suggest',
   'events.view',
+  'challenges.join',
   'finance.manage',
   'meals.manage',
   'groceries.manage',
@@ -117,6 +118,12 @@ export const PARTNER_PERMISSIONS: readonly PermissionDefinition[] = [
     key: 'events.view',
     label: 'View upcoming events',
     description: 'Your calendar beyond today.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'challenges.join',
+    label: 'Shared challenges',
+    description: 'Start challenges with you and check in on them.',
     defaultAllowed: true,
   },
   {
@@ -371,6 +378,15 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   email: false,
 };
 
+/** V2 meal reminders: half an hour before these usual meal times (Manila time). */
+export const MEAL_TIMES = {
+  BREAKFAST: '07:30',
+  LUNCH: '12:00',
+  SNACK: '15:30',
+  DINNER: '18:30',
+} as const;
+export const MEAL_REMINDER_MINUTES = 30;
+
 /** The notification types a person can switch, grouped for the settings screen. */
 export const NOTIFICATION_PREFERENCE_TYPES: ReadonlyArray<{
   type: NotificationType;
@@ -425,6 +441,42 @@ export const NOTIFICATION_PREFERENCE_TYPES: ReadonlyArray<{
     label: 'Briefings and reviews',
     description: 'Morning briefing, evening review and other automations.',
     shared: false,
+  },
+  {
+    type: 'HABIT_REMINDER',
+    label: 'Habit reminders',
+    description: 'At the time set on a habit, if it isn’t done yet that day.',
+    shared: false,
+  },
+  {
+    type: 'MEAL_REMINDER',
+    label: 'Meal reminders',
+    description: 'Half an hour before a planned meal that isn’t marked eaten.',
+    shared: false,
+  },
+  {
+    type: 'INVITATION',
+    label: 'Partner invitations',
+    description: 'When someone invites you to be their partner.',
+    shared: false,
+  },
+  {
+    type: 'SCHEDULE_CONFLICT',
+    label: 'Overlapping plans',
+    description: 'When the other person saves something that overlaps your plans.',
+    shared: true,
+  },
+  {
+    type: 'ACHIEVEMENT',
+    label: 'Achievements',
+    description: 'Streaks, milestones and finished challenges.',
+    shared: false,
+  },
+  {
+    type: 'CHALLENGE_UPDATE',
+    label: 'Shared challenges',
+    description: 'When the other person starts a challenge with you, or finishes one.',
+    shared: true,
   },
 ];
 

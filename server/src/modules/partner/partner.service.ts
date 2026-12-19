@@ -22,6 +22,7 @@ import type {
 import type { AppContext } from '../../context.ts';
 import { isUniqueConstraintError } from '../../lib/prisma.ts';
 import { AUDIT_ACTIONS, type AuditService } from '../../services/audit.service.ts';
+import type { NotificationService } from '../notifications/notifications.service.ts';
 import { buildMail, type Mailer } from '../../services/mail.service.ts';
 import { hashPassword } from '../../services/password.service.ts';
 import { SESSION_USER_SELECT, type SessionService } from '../../services/session.service.ts';
@@ -118,6 +119,7 @@ export class PartnerService {
     private readonly audit: AuditService,
     private readonly live?: LiveHub,
     private readonly mailer?: Mailer,
+    private readonly notifications?: NotificationService,
   ) {}
 
   private get prisma() {
@@ -265,7 +267,130 @@ export class PartnerService {
         entityId: row.id,
       });
     }
+    await this.noticeToInvitee(row.id, input.email, owner.displayName, now);
     return { invitation: toInvitation(row, now), link };
+  }
+
+  /**
+   * V2: someone who already has an account with a confirmed email gets the invitation inside
+   * the app too, and can accept or decline it there (no link needed).
+   */
+  private async noticeToInvitee(id: string, email: string, ownerName: string, now: Date) {
+    if (!this.notifications) return;
+    const invitee = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, emailVerifiedAt: true },
+    });
+    if (!invitee?.emailVerifiedAt) return;
+    await this.notifications.createMany([
+      {
+        userId: invitee.id,
+        type: 'INVITATION',
+        title: `${ownerName} invited you to be their partner`,
+        body: 'Accept or decline it in Settings, under Partner.',
+        link: '/settings#partner',
+        sourceType: 'partner_invitation',
+        sourceId: id,
+        dedupeKey: `invitation:${id}`,
+        scheduledFor: now,
+      },
+    ]);
+  }
+
+  /** V2: pending invitations for the signed-in person's confirmed email. */
+  async invitationsFor(user: { id: string; email: string }, now = new Date()) {
+    const me = await this.prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { emailVerifiedAt: true },
+    });
+    if (!me.emailVerifiedAt) return { items: [], emailVerified: false };
+    const rows = await this.prisma.partnerInvitation.findMany({
+      where: {
+        email: user.email,
+        acceptedAt: null,
+        revokedAt: null,
+        expiresAt: { gt: now },
+        workspace: { ownerId: { not: user.id }, members: { none: { status: 'ACTIVE' } } },
+      },
+      include: { workspace: { include: { owner: { select: { displayName: true } } } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return {
+      emailVerified: true,
+      items: rows.map((r) => ({
+        id: r.id,
+        ownerName: r.workspace.owner.displayName,
+        createdAt: r.createdAt.toISOString(),
+        expiresAt: r.expiresAt.toISOString(),
+      })),
+    };
+  }
+
+  private async pendingFor(user: { id: string; email: string }, id: string, now: Date) {
+    const me = await this.prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { emailVerifiedAt: true },
+    });
+    const row = await this.prisma.partnerInvitation.findFirst({
+      where: { id, email: user.email, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
+      include: { workspace: { include: { owner: { select: { displayName: true } } } } },
+    });
+    // Only for the invited, confirmed address: anyone else gets "not found".
+    if (!row || !me.emailVerifiedAt) throw AppError.notFound('Invitation not found');
+    return row;
+  }
+
+  /** V2: accept an invitation from inside the app (confirmed email only). */
+  async acceptById(
+    user: { id: string; email: string },
+    id: string,
+    req: Request,
+    now = new Date(),
+  ): Promise<JoinResult> {
+    const invitation = await this.pendingFor(user, id, now);
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await this.joinInTransaction(tx, invitation.id, user, now);
+        await this.audit.recordInTransaction(tx, {
+          action: AUDIT_ACTIONS.partnerJoined,
+          userId: user.id,
+          subjectUserId: invitation.workspace.ownerId,
+          req,
+          entityType: 'partner_invitation',
+          entityId: invitation.id,
+        });
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw new AppError(400, 'INVITATION_INVALID', 'This workspace already has a partner.');
+      }
+      throw error;
+    }
+    this.announceJoin(invitation.workspaceId, user.id);
+    return {
+      ownerName: invitation.workspace.owner.displayName,
+      workspaceId: invitation.workspaceId,
+    };
+  }
+
+  /** V2: say no. The owner sees it as declined; the link stops working. */
+  async declineById(
+    user: { id: string; email: string },
+    id: string,
+    req: Request,
+    now = new Date(),
+  ) {
+    const invitation = await this.pendingFor(user, id, now);
+    await this.prisma.partnerInvitation.update({ where: { id }, data: { revokedAt: now } });
+    await this.audit.record({
+      action: AUDIT_ACTIONS.partnerInvitationDeclined,
+      userId: user.id,
+      subjectUserId: invitation.workspace.ownerId,
+      req,
+      entityType: 'partner_invitation',
+      entityId: id,
+    });
+    this.live?.publish(invitation.workspaceId, { topic: 'workspace', actorId: user.id });
   }
 
   async revokeInvitation(ownerId: string, id: string, req: Request, now = new Date()) {

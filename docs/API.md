@@ -779,6 +779,93 @@ today: { mine, theirs, together, chores }, openTasks: { mine, theirs, together }
   (`me`/`partner`), `actorName`, `text` (`"added “Workout” to your schedule"`), `kind`, `whose`
   and `link`.
 
+## V2 core life management (Phase 3)
+
+### Repeating tasks
+
+Tasks accept `recurrence` (the schedule rule: `frequency` DAILY, WEEKLY or MONTHLY, `interval`,
+`weekdays`, `until` or `count`); it needs a due date. Completing a repeating task
+(`POST /tasks/:id/complete`) answers `{ task, next }`: the next task of the series, due on the
+rule's next date after the old due date, or after yesterday when it was late (missed days don't
+pile up). The reminder moves with it. `count` counts tasks in the series. Reopening takes the next
+one back while nobody has changed it. `TaskDTO` adds `recurrence`, `recurrenceText` and
+`seriesIndex`.
+
+### History and comments
+
+- `GET /tasks/:id/history` and `GET /schedules/:id/history` → `{ items }`, newest first: who
+  (`actor`), `action` (`created`, `updated`, `moved`, `completed`, `reopened`, `status`,
+  `deleted`) and `changes` (`{ field, label, from, to }`, values as shown, e.g.
+  `"Priority: Medium → Urgent"`). Readable by whoever can read the record (a partner: shared ones
+  only). An edit that changes nothing isn't recorded.
+- Comments are the record's discussion (`/messages` with `threadType` `TASK` or `SCHEDULE`), now
+  shown in the task and event dialogs for everyone. A comment on a private record never notifies
+  the partner.
+
+### Overlaps
+
+`409 SCHEDULE_CONFLICT` adds `suggestions`: up to three free times of the same length that day
+(or the next), between 06:00 and 22:00, nearest the time asked for, counting only what the caller
+can see. When an overlap is saved anyway, the other person gets `SCHEDULE_CONFLICT` if it affects
+them: always for a partner's change in the owner's calendar; for the owner's change, when what it
+overlaps is shared and theirs (made by or for them).
+
+### Shared household checklist
+
+Chores accept `assignment`: `ANYONE` (default), `OWNER`, `PARTNER` or `TAKE_TURNS` (the owner
+does the first due date, then they alternate). `PARTNER` and `TAKE_TURNS` need a partner (`400`).
+Occurrences add `turn` and `completedBy`; chores add `assignment` and `nextTurn`; completions add
+`completedBy`. A chore reminder goes to whoever it's for that day (the partner needs
+`household.manage`, otherwise it goes to the owner).
+
+### Habits, trackers and achievements
+
+- Habits accept `unit` (`minutes`, `pages`, `sessions`, `km`, `glasses`, `times`), `dailyTarget`
+  (needs a unit) and `reminderTime`. New areas: `reading`, `study`, `learning`.
+- `PUT /habits/:id/checkin` accepts `amount` instead of `status`: the day is done once it reaches
+  the target (any amount without one), otherwise partial (it neither counts nor breaks a streak).
+  `HabitDTO` adds `unit`, `dailyTarget`, `todayAmount`, `weekAmount`, `reminderTime` and
+  `percent30` (done against due over the last 30 days).
+- `GET /habits/trackers` → totals of measured habits by area and unit, this week and this month.
+- A goal linked to a habit, in the habit's own unit, adds up the amounts logged.
+- `GET /achievements` (the signed-in person's own, in either space) → the catalogue with
+  `earnedAt` and progress (`current` of `target`). Achievements are checked after check-ins,
+  goal entries, completed tasks and challenge days, awarded once, with an `ACHIEVEMENT`
+  notification.
+
+### Shared challenges (`/challenges`, signed in)
+
+For two connected people (a partner needs `challenges.join`, on by default). Like `/together`,
+resolved from the partnership, whichever space.
+
+- `GET /challenges` → `{ connected, items }` (active first).
+- `POST /challenges` `{ title, area, days (3–90), startDate (today to 60 days ahead), unit?,
+dailyTarget? }` → `201 { challenge }`; both people take part; the other gets
+  `CHALLENGE_UPDATE`. Without a partner: `409`.
+- `PUT /challenges/:id/checkin` `{ date, done, amount? }`: for the caller only, not in the future
+  or outside the challenge. A measured day counts once it reaches the target. Doing every day
+  earns "Challenge complete" and tells the other person.
+- `DELETE /challenges/:id`: the person who started it, or the workspace owner.
+- Each item: `status` (`UPCOMING`, `ACTIVE`, `FINISHED`), `dayNumber`, and per participant
+  `daysDone`, `streak`, `percent`, `todayDone`, `todayAmount`, `completed`.
+- The Together feed shows challenges started and days done.
+
+### Notifications
+
+New types (each can be switched off in Settings): `HABIT_REMINDER` (at a habit's time while it
+isn't done), `MEAL_REMINDER` (30 minutes before breakfast 07:30, lunch 12:00, snack 15:30 or
+dinner 18:30 when a meal is planned and not eaten), `INVITATION`, `SCHEDULE_CONFLICT`,
+`ACHIEVEMENT` and `CHALLENGE_UPDATE`. The daily summaries are the existing morning briefing and
+evening review (Automations). Each person's own choices apply, also to a reminder that another
+account's records send them.
+
+### Invitations inside the app
+
+Someone invited at an email that already has an account with a confirmed address also gets an
+`INVITATION` notification. `GET /invitations/mine` (signed in) lists pending invitations to the
+confirmed email; `POST /invitations/:id/accept` (`201`, like `/workspace/join`) and
+`POST /invitations/:id/decline` (`204`) answer one. Anyone else gets `404`.
+
 ## Shared partner workspace
 
 The owner invites one partner, who signs in with her own account and works on the owner's

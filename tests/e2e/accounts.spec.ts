@@ -111,7 +111,9 @@ test('two independent accounts connect in Partner mode', async ({ browser }) => 
 test('forgot password answers the same for any email', async ({ page }) => {
   await page.goto('/login');
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
-  await page.getByLabel('Email').fill('nobody-here@example.com');
+  // Wait for the page: the sign-in page's "Email or username" would match a looser label.
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
+  await page.getByLabel('Email', { exact: true }).fill('nobody-here@example.com');
   await page.getByRole('button', { name: 'Send reset link' }).click();
   await expect(page.getByText(/If an account uses that email/)).toBeVisible();
 });

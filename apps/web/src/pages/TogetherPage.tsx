@@ -33,6 +33,7 @@ import { Badge, Button, Skeleton, cn } from '@sls/ui';
 import { PageTitle } from '../components/PageTitle';
 import { Avatar } from '../features/account/Avatar';
 import { EventDialog, type EventDialogState } from '../features/schedule/EventDialog';
+import { ChallengesPanel } from '../features/partner/Challenges';
 import { errorMessage } from '../services/api';
 import { togetherApi } from '../services/endpoints';
 import { queryKeys } from '../services/query-client';
@@ -233,6 +234,7 @@ function Connected({ data }: { data: TogetherOverview }) {
         <SharedWeek partnerFirst={partnerFirst} />
         <ActivityFeed partnerFirst={partnerFirst} />
       </div>
+      <ChallengesPanel partnerFirst={partnerFirst} />
       <EventDialog
         state={dialog}
         onClose={() => {
@@ -604,6 +606,11 @@ function TimelineChip({ item, partnerFirst }: { item: TimelineItem; partnerFirst
       {item.side === 'together' && (item.assigneeName || item.createdByName) && (
         <span className="truncate text-[0.6875rem] text-muted-foreground">
           {item.assigneeName ? `For ${item.assigneeName}` : `Added by ${item.createdByName}`}
+        </span>
+      )}
+      {item.side === 'household' && item.assigneeName && (
+        <span className="truncate text-[0.6875rem] text-muted-foreground">
+          {item.assigneeName}’s turn
         </span>
       )}
     </>

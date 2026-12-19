@@ -2,7 +2,7 @@
 
 **Your day. Your money. Your life.**
 
-> **V2 in progress: Solo and Partner mode with two real accounts.** Phases 1 and 2 of the V2
+> **V2 in progress: Solo and Partner mode with two real accounts.** Phases 1 to 3 of the V2
 > roadmap are built and tested. Anyone can create an account, choose **Solo mode** or **Partner
 > mode** in a short setup wizard, and connect with one partner who has their own independent
 > account. Each person keeps a private life; a partner switches to the other person's workspace
@@ -10,7 +10,10 @@
 > and tasks, **roles** (Partner, Viewer, Household helper or a custom one), partner access to
 > meals, groceries, chores, habits, sleep and money when the owner allows it, and the
 > **Together** page: both lives on one shared calendar, time you're both free, and an activity
-> feed. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#v2-phase-2-collaboration) and,
+> feed. Phase 3 adds repeating tasks, comments and a change history on tasks and events, an
+> agenda view, free times offered when plans overlap, a shared household checklist that takes
+> turns, habits measured in minutes or pages with reminders, achievements and shared challenges.
+> See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#v2-phase-3-core-life-management) and,
 > for XAMPP on Windows, [docs/XAMPP.md](docs/XAMPP.md).
 
 A personal life-management operating system for one owner: schedule, tasks, money, meals, sleep,

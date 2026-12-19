@@ -22,6 +22,7 @@ import {
 } from '../features/schedule/calendar-utils';
 import { EventDialog, type EventDialogState } from '../features/schedule/EventDialog';
 import { MonthGrid } from '../features/schedule/MonthGrid';
+import { AgendaList } from '../features/schedule/AgendaList';
 import { OccurrenceDialog } from '../features/schedule/OccurrenceDialog';
 import { RoutinesPanel } from '../features/schedule/RoutinesPanel';
 import { TimeGrid, type CalendarHandlers } from '../features/schedule/TimeGrid';
@@ -109,11 +110,21 @@ export function SchedulePage() {
           },
       );
       try {
-        await guard((confirmConflicts) =>
-          schedulesApi.moveOccurrence(occ.scheduleId, occ.originalStart, {
-            ...target,
-            confirmConflicts,
-          }),
+        await guard(
+          (confirmConflicts, slot) =>
+            schedulesApi.moveOccurrence(occ.scheduleId, occ.originalStart, {
+              ...target,
+              ...(slot
+                ? {
+                    startDate: slot.startDate,
+                    startTime: slot.startTime,
+                    endDate: slot.endDate,
+                    endTime: slot.endTime,
+                  }
+                : {}),
+              confirmConflicts,
+            }),
+          { retime: !occ.allDay },
         );
         toast.success(occ.recurring ? 'Moved this occurrence only' : 'Event moved', {
           description: occ.recurring ? 'To move every occurrence, edit the series.' : undefined,
@@ -159,7 +170,7 @@ export function SchedulePage() {
               onClick={() =>
                 setEventDialog({
                   mode: 'create',
-                  defaults: { date: view === 'month' ? today : date },
+                  defaults: { date: view === 'month' || view === 'agenda' ? today : date },
                 })
               }
             >
@@ -191,7 +202,7 @@ export function SchedulePage() {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Previous ${view}`}
+                aria-label={`Previous ${view === 'agenda' ? 'two weeks' : view}`}
                 onClick={() => update({ date: shiftDate(view, date, -1) })}
               >
                 <ChevronLeft aria-hidden />
@@ -199,7 +210,7 @@ export function SchedulePage() {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Next ${view}`}
+                aria-label={`Next ${view === 'agenda' ? 'two weeks' : view}`}
                 onClick={() => update({ date: shiftDate(view, date, 1) })}
               >
                 <ChevronRight aria-hidden />
@@ -216,6 +227,7 @@ export function SchedulePage() {
                 { value: 'day', label: 'Day' },
                 { value: 'week', label: 'Week' },
                 { value: 'month', label: 'Month' },
+                { value: 'agenda', label: 'Agenda' },
               ]}
             />
           </div>
@@ -240,6 +252,13 @@ export function SchedulePage() {
               role="status"
               aria-label="Loading calendar"
               className="glass h-[560px] animate-pulse rounded-2xl motion-reduce:animate-none"
+            />
+          ) : view === 'agenda' ? (
+            <AgendaList
+              days={range.days}
+              occurrences={occurrences.data?.occurrences ?? []}
+              today={today}
+              handlers={handlers}
             />
           ) : view === 'month' ? (
             <MonthGrid

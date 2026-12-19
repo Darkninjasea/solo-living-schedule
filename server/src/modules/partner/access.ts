@@ -188,7 +188,9 @@ export const workspaceGate: RequestHandler = (req, _res, next) => {
     path.startsWith('/auth') ||
     path.startsWith('/system') ||
     path === '/events' ||
-    inArea(path, '/together')
+    inArea(path, '/together') ||
+    inArea(path, '/achievements') ||
+    inArea(path, '/challenges')
   ) {
     return next();
   }
@@ -239,6 +241,8 @@ const PARTNER_AREAS = [
   '/task-categories',
   '/events',
   '/together',
+  '/achievements',
+  '/challenges',
   '/notes',
   '/messages',
   // Transactions only, and only with "Manage financial transactions" (checked in the router).

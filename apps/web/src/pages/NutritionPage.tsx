@@ -17,6 +17,7 @@ import {
   FOOD_STATE_LABELS,
   MEAL_SLOTS,
   MEAL_SLOT_LABELS,
+  NUTRITION_ORIGIN_LABELS,
   addDays,
   parseQuantity,
   todayLocal,
@@ -28,7 +29,12 @@ import {
   type NutritionSource,
   type NutritionTargetsDTO,
 } from '@sls/shared';
-import { foodInputSchema, foodLogInputSchema, nutritionTargetsSchema } from '@sls/validation';
+import {
+  foodInputSchema,
+  foodLogInputSchema,
+  foodLogPatchSchema,
+  nutritionTargetsSchema,
+} from '@sls/validation';
 import {
   Badge,
   Button,
@@ -57,6 +63,7 @@ import {
   ml,
 } from '../features/kitchen/nutrition-ui';
 import { useFormErrors } from '../hooks/useFormErrors';
+import { IS_CLAUDE } from '../services/platform';
 import { errorMessage } from '../services/api';
 import { nutritionApi, recipesApi } from '../services/endpoints';
 import { queryKeys } from '../services/query-client';
@@ -66,7 +73,8 @@ type DialogState =
   | { kind: 'log'; meal: MealSlot }
   | { kind: 'foods' }
   | { kind: 'photo' }
-  | { kind: 'targets'; targets: NutritionTargetsDTO };
+  | { kind: 'targets'; targets: NutritionTargetsDTO }
+  | { kind: 'edit'; entry: FoodLogDTO };
 
 const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat', 'fiber'] as const;
 const NUTRIENT_LABELS: Record<(typeof NUTRIENTS)[number], string> = {
@@ -318,10 +326,24 @@ export function NutritionPage() {
                           </div>
                           <div className="flex shrink-0 flex-col items-end gap-1">
                             <span className="text-sm tabular">{kcal(e.nutrition.kcal)}</span>
-                            {e.nutritionSource === 'ESTIMATE' && (
+                            {e.correctedAt ? (
+                              <Badge variant="default">{NUTRITION_ORIGIN_LABELS.CORRECTED}</Badge>
+                            ) : e.nutritionSource === 'ESTIMATE' ? (
                               <Badge variant="muted">Estimate</Badge>
+                            ) : (
+                              <Badge variant="success">Label</Badge>
                             )}
                           </div>
+                          {!IS_CLAUDE && (
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Correct ${e.name}`}
+                              onClick={() => setDialog({ kind: 'edit', entry: e })}
+                            >
+                              <Pencil aria-hidden />
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="icon-sm"
@@ -395,6 +417,13 @@ export function NutritionPage() {
           />
         )}
         {dialog?.kind === 'foods' && <FoodsDialog onClose={() => setDialog(null)} />}
+        {dialog?.kind === 'edit' && (
+          <CorrectEntryDialog
+            entry={dialog.entry}
+            onClose={() => setDialog(null)}
+            onDone={refresh}
+          />
+        )}
         {dialog?.kind === 'photo' && (
           <PhotoEstimateDialog
             date={date}
@@ -1168,6 +1197,109 @@ function TargetsDialog({
           <Button type="submit" disabled={saving}>
             {saving && <Spinner label="Saving" />}
             Save targets
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  );
+}
+
+/**
+ * V2: correct a logged entry by hand. Changing only the servings rescales its numbers; entering
+ * new numbers replaces them and marks the entry as corrected (instead of label or estimate).
+ */
+function CorrectEntryDialog({
+  entry,
+  onClose,
+  onDone,
+}: {
+  entry: FoodLogDTO;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { errors, validate, fromServer } = useFormErrors();
+  const [saving, setSaving] = useState(false);
+  const [servings, setServings] = useState(entry.servings);
+  const [numbers, setNumbers] = useState<Record<(typeof NUTRIENTS)[number], string>>(() => ({
+    kcal: String(entry.nutrition.kcal),
+    protein: String(entry.nutrition.protein),
+    carbs: String(entry.nutrition.carbs),
+    fat: String(entry.nutrition.fat),
+    fiber: String(entry.nutrition.fiber),
+  }));
+  const changedNumbers = NUTRIENTS.some((k) => Number(numbers[k]) !== entry.nutrition[k]);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const patch = validate(foodLogPatchSchema, {
+      ...(servings !== entry.servings ? { servings } : {}),
+      ...(changedNumbers
+        ? {
+            nutrition: Object.fromEntries(NUTRIENTS.map((k) => [k, Number(numbers[k])])),
+          }
+        : {}),
+    });
+    if (!patch) return;
+    setSaving(true);
+    try {
+      await nutritionApi.updateLog(entry.id, patch);
+      toast.success('Entry corrected');
+      onDone();
+      onClose();
+    } catch (err) {
+      if (!fromServer(err)) toast.error(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <DialogContent
+      title={`Correct “${entry.name}”`}
+      description={
+        entry.correctedAt
+          ? 'You corrected these numbers before.'
+          : entry.nutritionSource === 'LABEL'
+            ? 'These numbers came from a food label.'
+            : 'These numbers are an estimate.'
+      }
+      size="md"
+    >
+      <form onSubmit={submit} noValidate className="contents">
+        <DialogBody className="flex flex-col gap-4">
+          <Field
+            id="correct-servings"
+            label="Servings eaten"
+            inputMode="decimal"
+            hint="Changing only this scales the numbers below."
+            value={servings}
+            onChange={(e) => setServings(e.target.value)}
+            error={errors.servings}
+          />
+          <fieldset className="grid gap-3 sm:grid-cols-5">
+            <legend className="mb-2 text-sm font-medium">Totals for what you ate</legend>
+            {NUTRIENTS.map((k) => (
+              <Field
+                key={k}
+                id={`correct-${k}`}
+                label={NUTRIENT_LABELS[k]}
+                inputMode="decimal"
+                value={numbers[k]}
+                onChange={(e) => setNumbers((n) => ({ ...n, [k]: e.target.value }))}
+                error={errors[`nutrition.${k}`]}
+              />
+            ))}
+          </fieldset>
+          <p className="text-xs text-muted-foreground">
+            New numbers replace the logged ones and the entry shows as corrected by you.
+          </p>
+          {errors.form && <p className="text-sm text-destructive">{errors.form}</p>}
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving && <Spinner label="Saving" />}
+            Save correction
           </Button>
         </DialogFooter>
       </form>

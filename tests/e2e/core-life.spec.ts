@@ -81,7 +81,7 @@ test('core life management for two', async ({ browser }) => {
   await expect(clash.getByText('Free at these times instead')).toBeVisible();
   await clash.getByRole('list', { name: 'Free times' }).getByRole('button').first().click();
   await expect(clash).toHaveCount(0);
-  await expect(cara.getByText('Event added')).toBeVisible();
+  await expect(cara.getByText('Event added').last()).toBeVisible();
   await cara
     .getByRole('radiogroup', { name: 'Calendar view' })
     .getByRole('radio', { name: 'Agenda' })

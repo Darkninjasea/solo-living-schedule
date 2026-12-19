@@ -81,7 +81,7 @@ export interface TimelineResponse {
 }
 
 export type FeedKind =
-  'schedule' | 'task' | 'note' | 'partnership' | 'module' | 'finance' | 'challenge';
+  'schedule' | 'task' | 'note' | 'partnership' | 'module' | 'finance' | 'challenge' | 'expense';
 
 export interface FeedItem {
   id: string;

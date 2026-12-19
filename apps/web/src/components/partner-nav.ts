@@ -10,6 +10,7 @@ import {
   NotebookPen,
   Settings,
   ClipboardList,
+  HandCoins,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -54,6 +55,15 @@ export const PARTNER_FINANCE_NAV: NavEntry = {
   label: 'Finance',
   short: 'Finance',
   Icon: Wallet,
+};
+
+/** V2: the pair's shared expenses, for both people (from either space). */
+export const SHARED_EXPENSES_NAV: NavEntry = {
+  id: 'shared-expenses',
+  to: '/shared-expenses',
+  label: 'Shared expenses',
+  short: 'Split',
+  Icon: HandCoins,
 };
 
 /** The owner's extra entries once a partner shares the workspace: Together, Notes & messages. */

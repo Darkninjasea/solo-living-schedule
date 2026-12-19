@@ -46,6 +46,8 @@ import type { AiProvider } from './modules/intelligence/ai-provider.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
 import type { HealthAiProvider } from './modules/health/health-ai.ts';
 import { createSleepRouter } from './modules/sleep/sleep.routes.ts';
+import { createSharedExpensesRouter } from './modules/finance/shared-expenses.routes.ts';
+import { createWellnessRouter } from './modules/wellness/wellness.routes.ts';
 import {
   createGroceriesRouter,
   createInventoryRouter,
@@ -239,6 +241,7 @@ export function createApp(
   api.use('/together', requireAuth, createTogetherRouter(services));
   api.use('/achievements', requireAuth, createAchievementsRouter(services));
   api.use('/challenges', requireAuth, createChallengesRouter(services));
+  api.use('/shared-expenses', requireAuth, createSharedExpensesRouter(services));
   api.use('/notes', requireAuth, createNotesRouter(services));
   api.use(
     '/backup',
@@ -269,6 +272,7 @@ export function createApp(
   api.use('/habits', requireAuth, createHabitsRouter(services));
   api.use('/goals', requireAuth, createGoalsRouter(services));
   api.use('/sleep', requireAuth, createSleepRouter(services));
+  api.use('/wellness', requireAuth, createWellnessRouter(services));
   api.use('/health', requireAuth, createHealthRouter(services, limiters.ai));
   api.use('/ai', requireAuth, createAiRouter(services, limiters.ai));
   api.use('/reports', requireAuth, createReportsRouter(services, limiters.ai));

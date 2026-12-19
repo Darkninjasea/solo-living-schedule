@@ -29,6 +29,7 @@ import {
   recipeListQuerySchema,
   recipePatchSchema,
   waterLogInputSchema,
+  foodLogPatchSchema,
 } from '@sls/validation';
 import { getAuth } from '../../middleware/auth.ts';
 import type { Services } from '../../services/index.ts';
@@ -129,6 +130,12 @@ export function createNutritionRouter(services: Services): Router {
       .status(201)
       .json({ entry: await n.addLog(userId(req), parseWith(foodLogInputSchema, req.body)) });
   });
+  router.patch('/logs/:id', async (req, res) => {
+    const { id } = parseWith(idParamSchema, req.params);
+    res.json({
+      entry: await n.updateLog(userId(req), id, parseWith(foodLogPatchSchema, req.body)),
+    });
+  });
   router.delete('/logs/:id', async (req, res) => {
     const { id } = parseWith(idParamSchema, req.params);
     await n.removeLog(userId(req), id);
@@ -176,7 +183,7 @@ export function createMealPlansRouter(services: Services): Router {
   router.post('/:id/eaten', async (req, res) => {
     const { id } = parseWith(idParamSchema, req.params);
     const input = parseWith(mealEatenSchema, req.body);
-    if (input.logNutrition) alsoNeeds(req, 'nutrition.manage', 'log nutrition');
+    // V2: each person's portion goes to their own nutrition record, so no extra permission.
     res.json(await plans.markEaten(userId(req), id, input));
   });
   router.post('/:id/skip', async (req, res) => {

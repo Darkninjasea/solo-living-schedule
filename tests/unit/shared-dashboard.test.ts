@@ -46,11 +46,11 @@ describe('dashboard layout normalisation', () => {
 });
 
 describe('module and widget registry', () => {
-  it('lists the 22 modules from the specification in order, with unique ids and paths', () => {
-    expect(MODULES).toHaveLength(22);
-    expect(MODULES.map((m) => m.order)).toEqual(Array.from({ length: 22 }, (_, i) => i + 1));
-    expect(new Set(MODULES.map((m) => m.id)).size).toBe(22);
-    expect(new Set(MODULES.map((m) => m.path)).size).toBe(22);
+  it('lists the 22 modules from the specification, plus V2 Wellness, in order, with unique ids and paths', () => {
+    expect(MODULES).toHaveLength(23);
+    expect(MODULES.map((m) => m.order)).toEqual(Array.from({ length: 23 }, (_, i) => i + 1));
+    expect(new Set(MODULES.map((m) => m.id)).size).toBe(23);
+    expect(new Set(MODULES.map((m) => m.path)).size).toBe(23);
   });
 
   it('never marks a module from a later phase as available', () => {

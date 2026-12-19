@@ -13,6 +13,7 @@ import {
   scaleInt,
   todayLocal,
   toMoneyString,
+  type MealFor,
   type MealPlanDTO,
   type MealPlanDaySummary,
   type MealPlanRangeResponse,
@@ -193,6 +194,7 @@ export function MealPlannerPage() {
               : plans.data.days.filter((d) => d.date.startsWith(date.slice(0, 7)))
           }
           label={view === 'week' ? 'Week total' : viewTitle('month', date, range)}
+          mine={plans.data.mine}
         />
       )}
 
@@ -395,7 +397,16 @@ function MonthView({
   );
 }
 
-function PeriodSummary({ days, label }: { days: MealPlanDaySummary[]; label: string }) {
+function PeriodSummary({
+  days,
+  label,
+  mine,
+}: {
+  days: MealPlanDaySummary[];
+  label: string;
+  mine?: MealPlanRangeResponse['mine'];
+}) {
+  const people = useMealPeople();
   const meals = days.reduce((n, d) => n + d.meals, 0);
   if (meals === 0) {
     return <p className="text-sm text-muted-foreground">Nothing planned for these dates yet.</p>;
@@ -425,6 +436,7 @@ function PeriodSummary({ days, label }: { days: MealPlanDaySummary[]; label: str
           <dd className="font-medium tabular">{kcal(Math.round(kcalTotal / daysPlanned))}</dd>
         </div>
       </dl>
+      {people && mine && <MySharePart mine={mine} dates={days.map((d) => d.date)} />}
       <p className="text-xs text-muted-foreground">
         Costs and calories are estimates from your recipes. They are not expenses or meals eaten.
         {incomplete && ' Some meals have no cost or nutrition, so the sums are partial.'}
@@ -517,7 +529,9 @@ function PlanDialog({
     title: editing && !editing.recipeId ? editing.title : '',
     servings: editing?.servings ?? '1',
     notes: editing?.notes ?? '',
+    forWhom: (editing?.forWhom ?? 'BOTH') as MealFor,
   });
+  const people = useMealPeople();
   const recipes = useQuery({
     queryKey: queryKeys.recipes({}),
     queryFn: () => recipesApi.list({}),
@@ -538,6 +552,7 @@ function PlanDialog({
           servings: form.servings,
           notes: form.notes,
           ...(editing.recipeId ? {} : { title: form.title }),
+          ...(people ? { forWhom: form.forWhom } : {}),
         });
         if (!patch) return;
         await mealPlansApi.update(editing.id, patch);
@@ -550,6 +565,7 @@ function PlanDialog({
           notes: form.notes,
           recipeId: source === 'recipe' ? form.recipeId || null : null,
           title: source === 'text' ? form.title : null,
+          ...(people ? { forWhom: form.forWhom } : {}),
         });
         if (!input) return;
         const { plan } = await mealPlansApi.create(input);
@@ -665,6 +681,25 @@ function PlanDialog({
               .
             </p>
           )}
+          {people && (
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium">Who it’s for</span>
+              <SegmentedControl
+                label="Who it’s for"
+                value={form.forWhom}
+                onValueChange={(v) => set('forWhom', v)}
+                options={[
+                  { value: 'BOTH', label: 'Both of you' },
+                  { value: 'OWNER', label: people.owner },
+                  { value: 'PARTNER', label: people.partner },
+                ]}
+              />
+              <p className="text-xs text-muted-foreground">
+                Each person marks their own portion as eaten; it goes to their own nutrition record
+                and counts against their own targets.
+              </p>
+            </div>
+          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor="plan-notes">Notes (optional)</Label>
             <Textarea
@@ -686,6 +721,32 @@ function PlanDialog({
       </form>
     </DialogContent>
   );
+}
+
+/** Your own planned intake (your share of shared meals) against your own targets. */
+function MySharePart({ mine, dates }: { mine: MealPlanRangeResponse['mine']; dates: string[] }) {
+  const inView = mine.days.filter((d) => dates.includes(d.date) && d.nutrition.kcal > 0);
+  if (inView.length === 0) return null;
+  const avg = (pick: (n: (typeof inView)[number]['nutrition']) => number) =>
+    Math.round(inView.reduce((a, d) => a + pick(d.nutrition), 0) / inView.length);
+  const kcalAvg = avg((n) => n.kcal);
+  const protein = avg((n) => Number(n.protein));
+  return (
+    <p className="text-sm" data-testid="my-planned-intake">
+      <span className="font-medium">Your share:</span> about {kcal(kcalAvg)} and {protein} g protein
+      a planned day
+      {mine.targets.kcal ? `, against your target of ${kcal(mine.targets.kcal)}` : ''}.
+    </p>
+  );
+}
+
+/** In a shared workspace: the two people a meal can be for (first names). */
+function useMealPeople(): { owner: string; partner: string } | null {
+  const { access, isPartner } = useAccess();
+  const name = (n: string) => n.split(' ')[0] || n;
+  if (isPartner) return { owner: name(access.ownerName), partner: 'Me' };
+  if (access.partner) return { owner: 'Me', partner: name(access.partner.displayName) };
+  return null;
 }
 
 function MealDialog({
@@ -759,11 +820,26 @@ function MealDialog({
           </div>
         </dl>
         {plan.notes && <p className="whitespace-pre-wrap">{plan.notes}</p>}
-        {plan.status === 'EATEN' && (
+        {plan.eaters.length > 1 || plan.eaters.some((e) => !e.isMe) ? (
+          <ul className="flex flex-col gap-1.5" aria-label="Who it’s for">
+            {plan.eaters.map((e) => (
+              <li key={e.id} className="flex items-center gap-2">
+                <span className="font-medium">{e.isMe ? 'You' : e.displayName}</span>
+                <span className="text-muted-foreground">
+                  · {e.plannedServings} serving{e.plannedServings === '1' ? '' : 's'} planned
+                </span>
+                <Badge variant={e.eaten ? 'success' : 'muted'} className="ml-auto">
+                  {e.eaten ? 'Eaten' : 'Not yet'}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {plan.eaters.find((e) => e.isMe)?.eaten && (
           <p className="text-muted-foreground">
             {plan.foodLogId
-              ? 'Logged in the Nutrition Tracker. Undo removes that entry too.'
-              : 'Not added to the Nutrition Tracker.'}
+              ? 'Your portion is in your Nutrition Tracker. Undo removes that entry too.'
+              : 'Your portion wasn’t added to your Nutrition Tracker.'}
           </p>
         )}
       </DialogBody>
@@ -776,7 +852,7 @@ function MealDialog({
           Delete
         </Button>
         <div className="flex flex-wrap gap-2">
-          {plan.status === 'PLANNED' ? (
+          {plan.status === 'PLANNED' && (
             <>
               <Button variant="ghost" disabled={busy} onClick={onEdit}>
                 Edit
@@ -788,17 +864,20 @@ function MealDialog({
               >
                 Skip
               </Button>
-              <Button disabled={busy} onClick={onEaten}>
-                Mark as eaten
-              </Button>
             </>
-          ) : (
+          )}
+          {(plan.status === 'SKIPPED' || plan.eaters.find((e) => e.isMe)?.eaten) && (
             <Button
               variant="outline"
               disabled={busy}
               onClick={() => act(() => mealPlansApi.undo(plan.id), 'Back to planned')}
             >
-              Undo {plan.status === 'EATEN' ? '"eaten"' : '"skipped"'}
+              Undo {plan.status === 'SKIPPED' ? '"skipped"' : 'my "eaten"'}
+            </Button>
+          )}
+          {plan.mayMarkEaten && (
+            <Button disabled={busy} onClick={onEaten}>
+              {plan.eaters.length > 1 ? 'I ate this' : 'Mark as eaten'}
             </Button>
           )}
         </div>

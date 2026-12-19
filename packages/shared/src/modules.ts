@@ -44,6 +44,7 @@ export type ModuleId =
   | 'bills'
   | 'savings'
   | 'sleep'
+  | 'wellness'
   | 'health'
   | 'meals'
   | 'cooking'
@@ -61,7 +62,7 @@ export type ModuleId =
 
 export interface AppModule {
   id: ModuleId;
-  /** Navigation order from the specification (1–22). */
+  /** Navigation order: the specification's 22 modules, with V2's Wellness after Sleep. */
   order: number;
   label: string;
   path: string;
@@ -69,6 +70,8 @@ export interface AppModule {
   phase: PhaseNumber;
   status: ModuleStatus;
   summary: string;
+  /** V2 modules the Claude edition (in-browser, single person) doesn't have */
+  serverOnly?: boolean;
 }
 
 export const MODULES: readonly AppModule[] = [
@@ -160,8 +163,20 @@ export const MODULES: readonly AppModule[] = [
       'Sleep logs that handle sessions crossing midnight, consistency analytics, goals and routines.',
   },
   {
-    id: 'health',
+    id: 'wellness',
     order: 9,
+    label: 'Wellness',
+    path: '/wellness',
+    group: 'wellbeing',
+    phase: 8,
+    status: 'available',
+    summary:
+      'Exercise, water and a daily check-in with an optional private journal, with weekly statistics and general insights.',
+    serverOnly: true,
+  },
+  {
+    id: 'health',
+    order: 10,
     label: 'Health Checker AI',
     path: '/health',
     group: 'wellbeing',
@@ -172,7 +187,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'meals',
-    order: 10,
+    order: 11,
     label: 'Meal Planner',
     path: '/meals',
     group: 'kitchen',
@@ -183,7 +198,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'cooking',
-    order: 11,
+    order: 12,
     label: 'AI Cooking Guide',
     path: '/cooking',
     group: 'kitchen',
@@ -194,7 +209,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'nutrition',
-    order: 12,
+    order: 13,
     label: 'Nutrition Tracker',
     path: '/nutrition',
     group: 'kitchen',
@@ -205,7 +220,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'recipes',
-    order: 13,
+    order: 14,
     label: 'Recipe Library',
     path: '/recipes',
     group: 'kitchen',
@@ -216,7 +231,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'groceries',
-    order: 14,
+    order: 15,
     label: 'Grocery Manager',
     path: '/groceries',
     group: 'kitchen',
@@ -226,7 +241,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'household',
-    order: 15,
+    order: 16,
     label: 'Household',
     path: '/household',
     group: 'home',
@@ -236,7 +251,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'habits',
-    order: 16,
+    order: 17,
     label: 'Habit Tracker',
     path: '/habits',
     group: 'daily',
@@ -246,7 +261,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'goals',
-    order: 17,
+    order: 18,
     label: 'Goals',
     path: '/goals',
     group: 'daily',
@@ -256,7 +271,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'reports',
-    order: 18,
+    order: 19,
     label: 'Reports & Analytics',
     path: '/reports',
     group: 'insights',
@@ -267,7 +282,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'assistant',
-    order: 19,
+    order: 20,
     label: 'AI Assistant',
     path: '/assistant',
     group: 'insights',
@@ -278,7 +293,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'notifications',
-    order: 20,
+    order: 21,
     label: 'Notifications',
     path: '/notifications',
     group: 'system',
@@ -288,7 +303,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'settings',
-    order: 21,
+    order: 22,
     label: 'Settings',
     path: '/settings',
     group: 'system',
@@ -299,7 +314,7 @@ export const MODULES: readonly AppModule[] = [
   },
   {
     id: 'backup',
-    order: 22,
+    order: 23,
     label: 'Backup & Restore',
     path: '/backup',
     group: 'system',

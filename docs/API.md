@@ -779,6 +779,64 @@ today: { mine, theirs, together, chores }, openTasks: { mine, theirs, together }
   (`me`/`partner`), `actorName`, `text` (`"added “Workout” to your schedule"`), `kind`, `whose`
   and `link`.
 
+## V2 personal management (Phase 4)
+
+### Private and shared transactions
+
+Transactions accept and return `visibility` (`PRIVATE` or `SHARED`); a new one is private unless
+the owner says otherwise. A partner working in the owner's workspace sees and changes only shared
+ones (lists, totals, `/finance/summary`, budgets and exports included); what they add is always
+shared, and only the owner may change `visibility` (403 otherwise). `sharedExpenseId` is set on a
+transaction that is someone's share of a shared expense.
+
+### Shared expenses (`/shared-expenses`)
+
+The pair's ledger; it ignores `x-sls-space` and works for the signed-in person. Writing needs
+`expenses.share` for a partner (reading doesn't).
+
+| Method | Path                               | Body / query                                                                                                                                                                                              | Answer                                                                                                                               |
+| ------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/shared-expenses`                 | `month=YYYY-MM`                                                                                                                                                                                           | `connected`, `balance` (positive: the other owes you), `balanceText`, `mayEdit`, `items`, `settlements`, `monthTotals`, `byCategory` |
+| POST   | `/shared-expenses`                 | `date`, `description`, `category` (expense), `amount`, `paidBy` (`ME`/`THEM`), `split` (`EQUAL`, `PERCENT` + `payerPercent`, `EXACT` + `payerShare`, `PAYER_ONLY`, `OTHER_ONLY`), `notes`, `addToMyBooks` | 201 `{ expense }`; 409 without a partner                                                                                             |
+| PATCH  | `/shared-expenses/:id`             | any of the above                                                                                                                                                                                          | `{ expense }`; amounts can't change once a share is in someone's books (409)                                                         |
+| POST   | `/shared-expenses/:id/my-books`    | —                                                                                                                                                                                                         | adds your share to your own expenses (private), once                                                                                 |
+| DELETE | `/shared-expenses/:id`             | —                                                                                                                                                                                                         | 204; shares already in someone's books stay there                                                                                    |
+| POST   | `/shared-expenses/settlements`     | `direction` (`I_PAID`/`THEY_PAID`), `amount`, `date`, `note`                                                                                                                                              | 201 `{ settlement }`                                                                                                                 |
+| DELETE | `/shared-expenses/settlements/:id` | —                                                                                                                                                                                                         | 204                                                                                                                                  |
+
+Each expense carries `myShare`, `theirShare`, `effect` (what it moves between you), `inMyBooks` and
+`inTheirBooks`. An equal split gives an odd centavo to the payer.
+
+### Shared meals and corrections
+
+`POST/PATCH /meal-plans` accept `forWhom` (`OWNER`, `PARTNER`, `BOTH`; default `BOTH` once there is
+a partner, and only `OWNER` without one). Plans return `forWhom`, `eaters` (each person's planned
+servings and whether they ate it) and `mayMarkEaten`; `foodLogId` is the viewer's own entry. `POST
+/meal-plans/:id/eaten` records the caller's own portion and logs it to the caller's own nutrition
+record; `undo` removes only the caller's part. `GET /meal-plans` adds `mine`: the caller's planned
+intake per day against their own targets.
+
+`PATCH /nutrition/logs/:id` (`name`, `meal`, `servings`, `nutrition`): new `nutrition` totals
+replace the logged numbers and set `correctedAt`; new `servings` alone rescale them.
+
+### Wellness (`/wellness`)
+
+Personal only; a partner in someone else's workspace gets 403.
+
+| Method     | Path                              | Notes                                                                                                                         |
+| ---------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| GET        | `/wellness/today`                 | today's check-in, exercise, water and goals                                                                                   |
+| GET        | `/wellness/week?start=YYYY-MM-DD` | the week containing `start`: days (sleep, water, exercise, active minutes, check-in), totals, goals, `insights`, `disclaimer` |
+| GET/PUT    | `/wellness/goals`                 | `activeMinutesWeek`, `activeDaysWeek`, `checkinReminder` (HH:MM)                                                              |
+| GET/POST   | `/wellness/exercise`              | `from`/`to`; `date`, `activity`, `name`, `minutes` (1–600), `intensity`                                                       |
+| PUT/DELETE | `/wellness/exercise/:id`          |                                                                                                                               |
+| GET        | `/wellness/checkins`              | `from`/`to`                                                                                                                   |
+| PUT        | `/wellness/checkins`              | `date`, `mood`, `energy`, `stress` (1–5), `journal` (sealed); one per day, saving again replaces it                           |
+| DELETE     | `/wellness/checkins/:date`        |                                                                                                                               |
+
+Active minutes count moderate minutes once and vigorous ones twice; light activity is shown but
+doesn't count. Exercise and check-ins can be logged up to 60 days back, never ahead.
+
 ## V2 core life management (Phase 3)
 
 ### Repeating tasks

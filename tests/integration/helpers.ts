@@ -46,6 +46,12 @@ export function createHarness(
 
 /** Removes every row, children first. */
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
+  await prisma.expenseSettlement.deleteMany();
+  await prisma.sharedExpense.deleteMany();
+  await prisma.exerciseLog.deleteMany();
+  await prisma.wellnessCheckin.deleteMany();
+  await prisma.wellnessGoal.deleteMany();
+  await prisma.mealPortion.deleteMany();
   await prisma.backupRecord.deleteMany();
   await prisma.backupSettings.deleteMany();
   await prisma.idempotencyKey.deleteMany();

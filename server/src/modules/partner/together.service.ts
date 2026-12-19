@@ -20,6 +20,8 @@ import {
   type TogetherOverview,
   type TogetherPerson,
   type TogetherSide,
+  formatPeso,
+  parseMoney,
 } from '@sls/shared';
 import type { Prisma } from '../../lib/prisma.ts';
 import type { AppContext } from '../../context.ts';
@@ -92,6 +94,9 @@ const PARTNERSHIP_ACTIONS = new Set([
   'note.created',
   'challenge.created',
   'challenge.checked_in',
+  'expense.shared.created',
+  'expense.shared.deleted',
+  'expense.settled',
 ]);
 const FINANCE_ACTIONS = new Set([
   'finance.transaction.created',
@@ -626,10 +631,11 @@ export class TogetherService {
     else if (row.action === MODULE_ACTION) kind = 'module';
     else if (row.action === 'note.created') kind = 'note';
     else if (row.action.startsWith('challenge.')) kind = 'challenge';
+    else if (row.action.startsWith('expense.')) kind = 'expense';
     else kind = 'partnership';
 
     // ── Who may see it ──
-    if (kind === 'partnership' || kind === 'note' || kind === 'challenge') {
+    if (kind === 'partnership' || kind === 'note' || kind === 'challenge' || kind === 'expense') {
       if (subjectId !== pair.ownerId) return null;
       if (kind === 'note' && data.kind === 'JOURNAL') return null;
     } else if (actorId !== subjectId) {
@@ -715,6 +721,19 @@ export class TogetherService {
             : `changed what ${partnerName} can do`;
         link = pair.myRole === 'OWNER' ? '/settings#partner' : null;
         break;
+      case 'expense.shared.created':
+        text =
+          `added a shared expense ${title ?? ''}${typeof data.amount === 'string' ? ` (${formatPeso(parseMoney(data.amount))})` : ''}`.trim();
+        link = '/shared-expenses';
+        break;
+      case 'expense.shared.deleted':
+        text = `removed the shared expense ${title ?? ''}`.trim();
+        link = '/shared-expenses';
+        break;
+      case 'expense.settled':
+        text = `recorded a payment of ${typeof data.amount === 'string' ? formatPeso(parseMoney(data.amount)) : 'money'} ${data.fromId === actorId ? `to ${actorId === me ? (pair.other?.displayName ?? 'your partner') : 'you'}` : `from ${actorId === me ? (pair.other?.displayName ?? 'your partner') : 'you'}`}`;
+        link = '/shared-expenses';
+        break;
       case 'challenge.created':
         text = `started the challenge ${title ?? ''}`.trim();
         link = '/together#challenges';
@@ -764,7 +783,7 @@ export class TogetherService {
     }
     // Links open the viewer's own pages, or the workspace they're a partner in.
     // (Challenges live on this page for both of them: no space to switch to.)
-    if (link && subjectId !== me && kind !== 'challenge') {
+    if (link && subjectId !== me && kind !== 'challenge' && kind !== 'expense') {
       link =
         pair.myRole === 'PARTNER' && subjectId === pair.ownerId
           ? `${link}${link.includes('?') ? '&' : '?'}space=workspace`

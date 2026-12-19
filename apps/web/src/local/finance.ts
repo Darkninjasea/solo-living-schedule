@@ -131,6 +131,8 @@ export class LocalTransactionService {
         row.source === 'BILL_PAYMENT' && row.billId
           ? { id: row.billId, name: bill?.name ?? row.description, paymentId: row.id }
           : null,
+      visibility: 'PRIVATE',
+      sharedExpenseId: null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

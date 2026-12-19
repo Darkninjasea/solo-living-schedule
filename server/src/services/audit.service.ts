@@ -61,6 +61,11 @@ export const AUDIT_ACTIONS = {
   partnerInvitationDeclined: 'partner.invitation.declined',
   challengeCreated: 'challenge.created',
   challengeCheckedIn: 'challenge.checked_in',
+  sharedExpenseCreated: 'expense.shared.created',
+  sharedExpenseUpdated: 'expense.shared.updated',
+  sharedExpenseDeleted: 'expense.shared.deleted',
+  sharedExpenseSettled: 'expense.settled',
+  sharedSettlementDeleted: 'expense.settlement.deleted',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

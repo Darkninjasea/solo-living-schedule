@@ -78,6 +78,12 @@ const HealthPage = lazy(() =>
   import('./pages/HealthPage').then((m) => ({ default: m.HealthPage })),
 );
 const SleepPage = lazy(() => import('./pages/SleepPage').then((m) => ({ default: m.SleepPage })));
+const WellnessPage = lazy(() =>
+  import('./pages/WellnessPage').then((m) => ({ default: m.WellnessPage })),
+);
+const SharedExpensesPage = lazy(() =>
+  import('./pages/SharedExpensesPage').then((m) => ({ default: m.SharedExpensesPage })),
+);
 const ReportsPage = lazy(() =>
   import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 );
@@ -320,6 +326,14 @@ export function App({ Router = BrowserRouter, Gate = Passthrough }: AppProps) {
                     </Page>
                   }
                 />
+                <Route
+                  path="/shared-expenses"
+                  element={
+                    <Page>
+                      <SharedExpensesPage />
+                    </Page>
+                  }
+                />
                 <Route element={<OwnerOrShared />}>
                   <Route
                     path="/backup"
@@ -366,6 +380,14 @@ export function App({ Router = BrowserRouter, Gate = Passthrough }: AppProps) {
                     element={
                       <Page>
                         <SleepPage />
+                      </Page>
+                    }
+                  />
+                  <Route
+                    path="/wellness"
+                    element={
+                      <Page>
+                        <WellnessPage />
                       </Page>
                     }
                   />

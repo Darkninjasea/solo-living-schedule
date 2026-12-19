@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Plus, Search } from 'lucide-react';
+import { Download, Plus, Search, Users } from 'lucide-react';
 import { monthRange, todayLocal, type TransactionDTO, type TransactionType } from '@sls/shared';
 import {
   Badge,
@@ -37,7 +37,7 @@ type TypeFilter = 'ALL' | TransactionType;
 
 export function FinancePage() {
   const qc = useQueryClient();
-  const { isPartner, ownerName } = useAccess();
+  const { isPartner, ownerName, access } = useAccess();
   const options = useFinanceOptions();
   const [month, setMonth] = useState(currentMonth);
   const [type, setType] = useState<TypeFilter>('ALL');
@@ -242,6 +242,16 @@ export function FinancePage() {
                     <span className="flex items-center gap-2 font-medium">
                       <span className="truncate">{t.description}</span>
                       {t.bill && <Badge variant="outline">Bill</Badge>}
+                      {access.partner && !isPartner && t.visibility === 'SHARED' && (
+                        <span
+                          className="inline-flex shrink-0 items-center text-primary"
+                          title={`Shared with ${access.partner.displayName}`}
+                        >
+                          <Users aria-hidden className="size-3.5" />
+                          <span className="sr-only">Shared with {access.partner.displayName}</span>
+                        </span>
+                      )}
+                      {t.sharedExpenseId && <Badge variant="outline">Shared expense</Badge>}
                     </span>
                     <span className="block truncate text-sm text-muted-foreground">
                       {t.categoryName}

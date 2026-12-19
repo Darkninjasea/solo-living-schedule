@@ -216,6 +216,18 @@ DELETE FROM _prisma_migrations
 with the app version from before Phase 7 deployed. Backup files already made stay readable by a
 version that has the backup feature.
 
+## V2 tables
+
+| Migration                         | Adds                                                                                                                                                                                          | Rollback                                                |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `20261219010000_v2_accounts`      | Accounts for both people, Solo and Partner mode, invitations                                                                                                                                  | `database/rollback/20261219010000_v2_accounts.sql`      |
+| `20261219080000_v2_collaboration` | `visibility` on schedules and tasks, roles, module permissions, `audit_logs.subject_user_id`                                                                                                  | `database/rollback/20261219080000_v2_collaboration.sql` |
+| `20261219140000_v2_core_life`     | Repeating tasks, `record_history`, chore turns, measured habits, `achievements`, `challenges`                                                                                                 | `database/rollback/20261219140000_v2_core_life.sql`     |
+| `20261219200000_v2_personal`      | `transactions.visibility`, `shared_expenses`, `expense_settlements`, `meal_plans.for_whom`, `meal_portions`, `food_logs.corrected_at`, `exercise_logs`, `wellness_checkins`, `wellness_goals` | `database/rollback/20261219200000_v2_personal.sql`      |
+
+`wellness_checkins.journal_sealed` is encrypted with `HEALTH_DATA_KEY`, like health records, and
+the wellness tables are left out of backups unless health records are included.
+
 ## Applying migrations
 
 ```bash

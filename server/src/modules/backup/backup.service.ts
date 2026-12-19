@@ -27,8 +27,9 @@ import {
   type TableDump,
 } from './backup-file.ts';
 
-/** Health and sleep records: only in a backup with the owner's consent. */
-export const isSensitiveTable = (table: string) => /^(health_|sleep_)/.test(table);
+/** Health, sleep and (V2) wellness records: only in a backup with the owner's consent. */
+export const isSensitiveTable = (table: string) =>
+  /^(health_|sleep_|wellness_|exercise_)/.test(table);
 
 /**
  * Never inside a backup: Prisma's history, sign-in sessions (a restore signs everyone out), the

@@ -22,6 +22,7 @@ const AFFECTS: Record<Topic, string[]> = {
     'workspace',
     'auth',
     'together',
+    'challenges',
     'recipes',
     'meal-plans',
     'groceries',
@@ -35,7 +36,7 @@ const AFFECTS: Record<Topic, string[]> = {
     'bills',
     'savings',
   ],
-  finance: ['finance', 'dashboard', 'reports', 'together'],
+  finance: ['finance', 'shared-expenses', 'dashboard', 'reports', 'together'],
 };
 
 function refresh(qc: QueryClient, topic: Topic) {

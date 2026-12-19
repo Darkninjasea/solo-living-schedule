@@ -22,6 +22,7 @@ import {
 import type {
   FoodInput,
   FoodLogInput,
+  FoodLogPatchInput,
   FoodPatchInput,
   NutritionTargetsInput,
   WaterLogInput,
@@ -105,6 +106,7 @@ export class NutritionService {
       servingLabel: r.servingLabel,
       nutrition: nutritionToDTO(rowNutrition(r)),
       nutritionSource: r.nutritionSource,
+      correctedAt: r.correctedAt?.toISOString() ?? null,
       createdAt: r.createdAt.toISOString(),
     };
   }
@@ -304,10 +306,38 @@ export class NutritionService {
   }
 
   /** A meal plan that made this entry stays eaten, without the link. */
+  /**
+   * V2: a hand correction. New totals replace the logged numbers and mark the entry corrected
+   * (whatever its source was); a new servings amount alone rescales the numbers it had.
+   */
+  async updateLog(userId: string, id: string, patch: FoodLogPatchInput): Promise<FoodLogDTO> {
+    const row = await this.ctx.prisma.foodLog.findFirst({ where: { id, userId } });
+    if (!row) throw AppError.notFound('Entry not found');
+    const data: Prisma.FoodLogUpdateInput = {};
+    if (patch.name !== undefined) data.name = patch.name;
+    if (patch.meal !== undefined) data.meal = patch.meal;
+    if (patch.servings !== undefined) data.servings = patch.servings;
+    if (patch.nutrition) {
+      Object.assign(data, nutritionColumns(nutritionFromDTO(patch.nutrition)));
+      data.correctedAt = new Date();
+    } else if (patch.servings !== undefined) {
+      const before = parseQuantity(row.servings.toFixed(3));
+      const after = parseQuantity(patch.servings);
+      if (before > 0)
+        Object.assign(data, nutritionColumns(scaleNutrition(rowNutrition(row), after, before)));
+    }
+    const updated = await this.ctx.prisma.foodLog.update({ where: { id: row.id }, data });
+    return this.logDTO(updated);
+  }
+
   async removeLog(userId: string, id: string): Promise<void> {
     const { count } = await this.ctx.prisma.foodLog.deleteMany({ where: { id, userId } });
     if (count === 0) throw AppError.notFound('Entry not found');
     await this.ctx.prisma.mealPlan.updateMany({
+      where: { userId, foodLogId: id },
+      data: { foodLogId: null },
+    });
+    await this.ctx.prisma.mealPortion.updateMany({
       where: { userId, foodLogId: id },
       data: { foodLogId: null },
     });

@@ -13,7 +13,10 @@
 > feed. Phase 3 adds repeating tasks, comments and a change history on tasks and events, an
 > agenda view, free times offered when plans overlap, a shared household checklist that takes
 > turns, habits measured in minutes or pages with reminders, achievements and shared challenges.
-> See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#v2-phase-3-core-life-management) and,
+> Phase 4 keeps money private by default, adds shared expenses with splitting and settling up,
+> meals planned for two that each person logs to their own nutrition record, corrections of
+> logged food, and a private Wellness page (exercise, water, daily check-ins with a journal).
+> See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#v2-phase-4-personal-management) and,
 > for XAMPP on Windows, [docs/XAMPP.md](docs/XAMPP.md).
 
 A personal life-management operating system for one owner: schedule, tasks, money, meals, sleep,

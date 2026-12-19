@@ -49,84 +49,97 @@ model User {
   createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
 
-  settings            UserSettings?
-  profile             UserProfile?
-  emailVerifications  EmailVerification[]
-  passwordResets      PasswordReset[]
-  sessions            Session[]
-  auditLogs           AuditLog[]
-  auditSubjectLogs    AuditLog[]                @relation("auditSubject")
-  historyOwned        RecordHistory[]           @relation("historyOwner")
-  historyActed        RecordHistory[]           @relation("historyActor")
-  choresCompleted     ChoreCompletion[]         @relation("choreCompletedBy")
-  achievements        Achievement[]
-  challenges          Challenge[]               @relation("challengeOwner")
-  challengesCreated   Challenge[]               @relation("challengeCreatedBy")
-  challengeSeats      ChallengeParticipant[]
-  challengeCheckins   ChallengeCheckin[]
-  taskCategories      TaskCategory[]
-  schedules           Schedule[]
-  tasks               Task[]
-  notifications       Notification[]
-  routineStepLogs     RoutineStepLog[]
-  paymentMethods      PaymentMethod[]
-  transactions        Transaction[]
-  budgets             Budget[]
-  bills               Bill[]
-  billPayments        BillPayment[]
-  savingsGoals        SavingsGoal[]
-  savingsEntries      SavingsEntry[]
-  recipes             Recipe[]
-  foods               Food[]
-  foodLogs            FoodLog[]
-  waterLogs           WaterLog[]
-  nutritionTarget     NutritionTarget?
-  mealPlans           MealPlan[]
-  shoppingLists       ShoppingList[]
-  inventoryItems      InventoryItem[]
-  inventoryUsage      InventoryUsage[]
-  chores              Chore[]
-  choreDone           ChoreCompletion[]
-  habits              Habit[]
-  habitCheckins       HabitCheckin[]
-  goals               Goal[]
-  goalEntries         GoalEntry[]
-  sleepLogs           SleepLog[]
-  sleepGoal           SleepGoal?
-  sleepReminders      SleepReminder[]
-  sleepImports        SleepImportLog[]
-  sleepDevices        SleepDeviceConnection[]
-  healthProfile       HealthProfile?
-  healthConditions    HealthCondition[]
-  healthAllergies     HealthAllergy[]
-  healthMedications   HealthMedication[]
-  healthReadings      HealthReading[]
-  healthSymptoms      HealthSymptom[]
-  healthAppointments  HealthAppointment[]
-  healthAssessments   HealthAssessment[]
-  healthConversations HealthAiConversation[]
-  healthConsents      HealthConsent[]
-  automationRules     AutomationRule[]
-  automationLogs      AutomationLog[]
-  weeklyReports       WeeklyReport[]
-  aiConversations     AiConversation[]
-  foodPhotoAnalyses   FoodPhotoAnalysis[]
-  workspaceOwned      SharedWorkspace?          @relation("workspaceOwner")
-  membership          WorkspaceMember?
-  schedulesCreated    Schedule[]                @relation("scheduleCreatedBy")
-  schedulesUpdated    Schedule[]                @relation("scheduleUpdatedBy")
-  schedulesAssigned   Schedule[]                @relation("scheduleAssignee")
-  occurrenceStates    ScheduleOccurrenceState[]
-  tasksCreated        Task[]                    @relation("taskCreatedBy")
-  tasksUpdated        Task[]                    @relation("taskUpdatedBy")
-  tasksAssigned       Task[]                    @relation("taskAssignee")
-  tasksCompleted      Task[]                    @relation("taskCompletedBy")
-  notificationsActed  Notification[]            @relation("notificationActor")
-  notesAuthored       AssistantNote[]           @relation("noteAuthor")
-  notesResolved       AssistantNote[]           @relation("noteResolvedBy")
-  messages            SharedMessage[]
-  reactions           MessageReaction[]
-  idempotencyKeys     IdempotencyKey[]
+  settings                UserSettings?
+  profile                 UserProfile?
+  emailVerifications      EmailVerification[]
+  passwordResets          PasswordReset[]
+  sessions                Session[]
+  auditLogs               AuditLog[]
+  auditSubjectLogs        AuditLog[]                @relation("auditSubject")
+  historyOwned            RecordHistory[]           @relation("historyOwner")
+  historyActed            RecordHistory[]           @relation("historyActor")
+  choresCompleted         ChoreCompletion[]         @relation("choreCompletedBy")
+  achievements            Achievement[]
+  challenges              Challenge[]               @relation("challengeOwner")
+  challengesCreated       Challenge[]               @relation("challengeCreatedBy")
+  challengeSeats          ChallengeParticipant[]
+  challengeCheckins       ChallengeCheckin[]
+  sharedExpensesOwned     SharedExpense[]           @relation("sharedExpenseOwner")
+  sharedExpensesPartnered SharedExpense[]           @relation("sharedExpensePartner")
+  sharedExpensesPaid      SharedExpense[]           @relation("sharedExpensePaidBy")
+  sharedExpensesCreated   SharedExpense[]           @relation("sharedExpenseCreatedBy")
+  settlementsOwned        ExpenseSettlement[]       @relation("settlementOwner")
+  settlementsPartnered    ExpenseSettlement[]       @relation("settlementPartner")
+  settlementsFrom         ExpenseSettlement[]       @relation("settlementFrom")
+  settlementsTo           ExpenseSettlement[]       @relation("settlementTo")
+  settlementsCreated      ExpenseSettlement[]       @relation("settlementCreatedBy")
+  mealPortions            MealPortion[]
+  exerciseLogs            ExerciseLog[]
+  wellnessCheckins        WellnessCheckin[]
+  wellnessGoal            WellnessGoal?
+  taskCategories          TaskCategory[]
+  schedules               Schedule[]
+  tasks                   Task[]
+  notifications           Notification[]
+  routineStepLogs         RoutineStepLog[]
+  paymentMethods          PaymentMethod[]
+  transactions            Transaction[]
+  budgets                 Budget[]
+  bills                   Bill[]
+  billPayments            BillPayment[]
+  savingsGoals            SavingsGoal[]
+  savingsEntries          SavingsEntry[]
+  recipes                 Recipe[]
+  foods                   Food[]
+  foodLogs                FoodLog[]
+  waterLogs               WaterLog[]
+  nutritionTarget         NutritionTarget?
+  mealPlans               MealPlan[]
+  shoppingLists           ShoppingList[]
+  inventoryItems          InventoryItem[]
+  inventoryUsage          InventoryUsage[]
+  chores                  Chore[]
+  choreDone               ChoreCompletion[]
+  habits                  Habit[]
+  habitCheckins           HabitCheckin[]
+  goals                   Goal[]
+  goalEntries             GoalEntry[]
+  sleepLogs               SleepLog[]
+  sleepGoal               SleepGoal?
+  sleepReminders          SleepReminder[]
+  sleepImports            SleepImportLog[]
+  sleepDevices            SleepDeviceConnection[]
+  healthProfile           HealthProfile?
+  healthConditions        HealthCondition[]
+  healthAllergies         HealthAllergy[]
+  healthMedications       HealthMedication[]
+  healthReadings          HealthReading[]
+  healthSymptoms          HealthSymptom[]
+  healthAppointments      HealthAppointment[]
+  healthAssessments       HealthAssessment[]
+  healthConversations     HealthAiConversation[]
+  healthConsents          HealthConsent[]
+  automationRules         AutomationRule[]
+  automationLogs          AutomationLog[]
+  weeklyReports           WeeklyReport[]
+  aiConversations         AiConversation[]
+  foodPhotoAnalyses       FoodPhotoAnalysis[]
+  workspaceOwned          SharedWorkspace?          @relation("workspaceOwner")
+  membership              WorkspaceMember?
+  schedulesCreated        Schedule[]                @relation("scheduleCreatedBy")
+  schedulesUpdated        Schedule[]                @relation("scheduleUpdatedBy")
+  schedulesAssigned       Schedule[]                @relation("scheduleAssignee")
+  occurrenceStates        ScheduleOccurrenceState[]
+  tasksCreated            Task[]                    @relation("taskCreatedBy")
+  tasksUpdated            Task[]                    @relation("taskUpdatedBy")
+  tasksAssigned           Task[]                    @relation("taskAssignee")
+  tasksCompleted          Task[]                    @relation("taskCompletedBy")
+  notificationsActed      Notification[]            @relation("notificationActor")
+  notesAuthored           AssistantNote[]           @relation("noteAuthor")
+  notesResolved           AssistantNote[]           @relation("noteResolvedBy")
+  messages                SharedMessage[]
+  reactions               MessageReaction[]
+  idempotencyKeys         IdempotencyKey[]
 
   @@map("users")
 }
@@ -305,6 +318,8 @@ enum NotificationType {
   SCHEDULE_CONFLICT
   ACHIEVEMENT
   CHALLENGE_UPDATE
+  WELLNESS_REMINDER
+  SHARED_EXPENSE
 }
 
 /// Categories shared by schedules and tasks. The nine built-in categories are created per owner.
@@ -609,9 +624,14 @@ model Transaction {
   paymentMethodId String?           @map("payment_method_id") @db.Char(36)
   /// BILL_PAYMENT rows are created by paying a bill and change only through Bills.
   source          TransactionSource @default(MANUAL)
+  /// V2: PRIVATE stays the owner's; SHARED is visible to a partner allowed to manage finances
+  visibility      Visibility        @default(PRIVATE)
+  /// V2: this is someone's share of a shared expense, added to their own books
+  sharedExpenseId String?           @map("shared_expense_id") @db.Char(36)
   createdAt       DateTime          @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt       DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
 
+  sharedExpense SharedExpense? @relation(fields: [sharedExpenseId], references: [id], onDelete: SetNull)
   shoppingList  ShoppingList?
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   paymentMethod PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
@@ -620,7 +640,77 @@ model Transaction {
   @@index([userId, occurredOn])
   @@index([userId, type, occurredOn])
   @@index([paymentMethodId])
+  @@index([sharedExpenseId])
+  @@index([userId, visibility, occurredOn])
   @@map("transactions")
+}
+
+enum SplitKind {
+  EQUAL
+  PERCENT
+  EXACT
+  PAYER_ONLY
+  OTHER_ONLY
+}
+
+/// V2: an expense two partners share. ownerId and partnerId are the two people (the workspace
+/// owner and the partner at the time); ownerShare + partnerShare always equals amount.
+model SharedExpense {
+  id           String    @id @default(uuid(7)) @db.Char(36)
+  ownerId      String    @map("owner_id") @db.Char(36)
+  partnerId    String    @map("partner_id") @db.Char(36)
+  paidById     String    @map("paid_by_id") @db.Char(36)
+  createdById  String?   @map("created_by_id") @db.Char(36)
+  occurredOn   DateTime  @map("occurred_on") @db.Date
+  description  String    @db.VarChar(120)
+  category     String    @db.VarChar(32)
+  amount       Decimal   @db.Decimal(15, 2)
+  split        SplitKind @default(EQUAL)
+  payerPercent Int?      @map("payer_percent") @db.UnsignedTinyInt
+  ownerShare   Decimal   @map("owner_share") @db.Decimal(15, 2)
+  partnerShare Decimal   @map("partner_share") @db.Decimal(15, 2)
+  notes        String?   @db.VarChar(300)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  owner        User          @relation("sharedExpenseOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  partner      User          @relation("sharedExpensePartner", fields: [partnerId], references: [id], onDelete: Cascade)
+  paidBy       User          @relation("sharedExpensePaidBy", fields: [paidById], references: [id], onDelete: Cascade)
+  createdBy    User?         @relation("sharedExpenseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  transactions Transaction[]
+
+  @@index([ownerId, partnerId, occurredOn])
+  @@index([partnerId])
+  @@index([paidById])
+  @@index([createdById])
+  @@map("shared_expenses")
+}
+
+/// V2: one partner paying the other back.
+model ExpenseSettlement {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  ownerId     String   @map("owner_id") @db.Char(36)
+  partnerId   String   @map("partner_id") @db.Char(36)
+  fromId      String   @map("from_id") @db.Char(36)
+  toId        String   @map("to_id") @db.Char(36)
+  amount      Decimal  @db.Decimal(15, 2)
+  occurredOn  DateTime @map("occurred_on") @db.Date
+  note        String?  @db.VarChar(200)
+  createdById String?  @map("created_by_id") @db.Char(36)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  owner     User  @relation("settlementOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  partner   User  @relation("settlementPartner", fields: [partnerId], references: [id], onDelete: Cascade)
+  from      User  @relation("settlementFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to        User  @relation("settlementTo", fields: [toId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("settlementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, partnerId, occurredOn])
+  @@index([partnerId])
+  @@index([fromId])
+  @@index([toId])
+  @@index([createdById])
+  @@map("expense_settlements")
 }
 
 /// One budget per owner and month.
@@ -908,6 +998,8 @@ model FoodLog {
   fatTenths       Int             @map("fat_tenths") @db.UnsignedInt
   fiberTenths     Int             @map("fiber_tenths") @db.UnsignedInt
   nutritionSource NutritionSource @map("nutrition_source")
+  /// V2: set when the numbers were corrected by hand
+  correctedAt     DateTime?       @map("corrected_at") @db.DateTime(3)
   createdAt       DateTime        @default(now()) @map("created_at") @db.DateTime(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -948,15 +1040,41 @@ model MealPlan {
   notes     String?    @db.VarChar(300)
   status    MealStatus @default(PLANNED)
   foodLogId String?    @unique @map("food_log_id") @db.Char(36)
+  /// V2: who it's for in a shared workspace
+  forWhom   MealFor    @default(OWNER) @map("for_whom")
   createdAt DateTime   @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
 
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  recipe Recipe? @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe   Recipe?       @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+  portions MealPortion[]
 
   @@index([userId, date])
   @@index([recipeId])
   @@map("meal_plans")
+}
+
+enum MealFor {
+  OWNER
+  PARTNER
+  BOTH
+}
+
+/// V2: one eater's confirmation of a planned meal. The nutrition entry, if any, is in that
+/// person's own record.
+model MealPortion {
+  mealPlanId String   @map("meal_plan_id") @db.Char(36)
+  userId     String   @map("user_id") @db.Char(36)
+  servings   Decimal  @db.Decimal(10, 3)
+  foodLogId  String?  @map("food_log_id") @db.Char(36)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  mealPlan MealPlan @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([mealPlanId, userId])
+  @@index([userId])
+  @@map("meal_portions")
 }
 
 enum InventoryLocation {
@@ -2059,4 +2177,61 @@ model ChallengeCheckin {
   @@unique([challengeId, userId, date])
   @@index([userId])
   @@map("challenge_checkins")
+}
+
+// ── V2 wellness ────────────────────────────────────────────────────────────
+
+enum ExerciseIntensity {
+  LIGHT
+  MODERATE
+  VIGOROUS
+}
+
+model ExerciseLog {
+  id        String            @id @default(uuid(7)) @db.Char(36)
+  userId    String            @map("user_id") @db.Char(36)
+  date      DateTime          @db.Date
+  /// Slug from EXERCISE_ACTIVITIES in @sls/shared
+  activity  String            @db.VarChar(20)
+  name      String?           @db.VarChar(80)
+  minutes   Int               @db.UnsignedSmallInt
+  intensity ExerciseIntensity @default(MODERATE)
+  notes     String?           @db.VarChar(300)
+  createdAt DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("exercise_logs")
+}
+
+/// A daily check-in: mood, energy and stress (1–5), and an optional journal entry, sealed with
+/// the same key as health records. Only its writer can read it.
+model WellnessCheckin {
+  id            String   @id @default(uuid(7)) @db.Char(36)
+  userId        String   @map("user_id") @db.Char(36)
+  date          DateTime @db.Date
+  mood          Int      @db.UnsignedTinyInt
+  energy        Int      @db.UnsignedTinyInt
+  stress        Int      @db.UnsignedTinyInt
+  journalSealed String?  @map("journal_sealed") @db.Text
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@map("wellness_checkins")
+}
+
+model WellnessGoal {
+  userId            String   @id @map("user_id") @db.Char(36)
+  activeMinutesWeek Int      @default(150) @map("active_minutes_week") @db.UnsignedSmallInt
+  activeDaysWeek    Int?     @map("active_days_week") @db.UnsignedTinyInt
+  checkinReminder   String?  @map("checkin_reminder") @db.Char(5)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("wellness_goals")
 }

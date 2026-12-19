@@ -13,6 +13,7 @@ import {
   isQuantityString,
   parseQuantity,
 } from '@sls/shared';
+import { MEAL_FOR } from '@sls/shared';
 import { amountSchema } from './finance.js';
 import { localDateSchema } from './scheduling.js';
 
@@ -256,6 +257,7 @@ export const mealPlanInputSchema = z
     title: nullableText(100, 'Meal'),
     servings: quantitySchema,
     notes: nullableText(300, 'Notes'),
+    forWhom: z.enum(MEAL_FOR, { message: 'Choose who it’s for' }).optional(),
   })
   .strict()
   .refine((p) => p.recipeId || p.title, {
@@ -271,6 +273,7 @@ export const mealPlanPatchSchema = z
     title: text(100, 'Meal').optional(),
     servings: quantitySchema.optional(),
     notes: nullableText(300, 'Notes'),
+    forWhom: z.enum(MEAL_FOR, { message: 'Choose who it’s for' }).optional(),
   })
   .strict()
   .refine((p) => Object.keys(p).length > 0, 'Nothing to update');
@@ -294,6 +297,21 @@ export const mealEatenSchema = z
   .object({ servings: quantitySchema, logNutrition: z.boolean() })
   .strict();
 export type MealEatenInput = z.infer<typeof mealEatenSchema>;
+
+/**
+ * V2: correcting a logged food by hand. New totals replace the logged numbers (and mark the entry
+ * corrected); a new servings amount alone rescales them.
+ */
+export const foodLogPatchSchema = z
+  .object({
+    name: text(100, 'Name').optional(),
+    meal: z.enum(MEAL_SLOTS).optional(),
+    servings: servingsSchema.optional(),
+    nutrition: nutritionSchema.optional(),
+  })
+  .strict()
+  .refine((p) => Object.keys(p).length > 0, 'Nothing to update');
+export type FoodLogPatchInput = z.infer<typeof foodLogPatchSchema>;
 
 // ── Groceries and inventory ─────────────────────────────────────────────────
 

@@ -249,6 +249,7 @@ export class LocalNutritionService {
       servingLabel: r.servingLabel,
       nutrition: nutritionToDTO(r.nutrition),
       nutritionSource: r.nutritionSource,
+      correctedAt: null,
       createdAt: r.createdAt.toISOString(),
     };
   }
@@ -589,6 +590,19 @@ export class LocalMealPlanService {
       nutrition: nutrition ? nutritionToDTO(nutrition) : null,
       nutritionSource: nutrition ? (recipe?.nutritionSource ?? 'ESTIMATE') : null,
       estimatedCost: cost === null ? null : toMoneyString(cost),
+      // The Claude edition is for one person: every meal is theirs.
+      forWhom: 'OWNER',
+      eaters: [
+        {
+          id: 'me',
+          displayName: '',
+          isMe: true,
+          plannedServings: formatQuantity(row.servings),
+          eaten: row.status === 'EATEN',
+          logged: row.foodLogId !== null,
+        },
+      ],
+      mayMarkEaten: row.status === 'PLANNED',
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -636,6 +650,20 @@ export class LocalMealPlanService {
       items: rows.map((r) => this.toDTO(r)),
       days,
       totals: summarise(rows),
+      mine: {
+        targets: this.nutrition.getTargets(),
+        days: days.map((d) => {
+          const list = rows.filter((r) => r.date === d.date && r.status !== 'SKIPPED');
+          let total = ZERO_NUTRITION;
+          let unknownMeals = 0;
+          for (const r of list) {
+            const f = this.figures(r).nutrition;
+            if (f) total = addNutrition(total, f);
+            else unknownMeals++;
+          }
+          return { date: d.date, nutrition: nutritionToDTO(total), unknownMeals };
+        }),
+      },
     };
   }
 

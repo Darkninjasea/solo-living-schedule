@@ -27,6 +27,8 @@ import {
   CalendarX2,
   Trophy,
   Swords,
+  Activity,
+  HandCoins,
 } from 'lucide-react';
 import {
   formatDateTime,
@@ -66,6 +68,8 @@ const TYPE_ICONS: Record<NotificationType, LucideIcon> = {
   SCHEDULE_CONFLICT: CalendarX2,
   ACHIEVEMENT: Trophy,
   CHALLENGE_UPDATE: Swords,
+  WELLNESS_REMINDER: Activity,
+  SHARED_EXPENSE: HandCoins,
 };
 
 const PAGE_SIZE = 20;

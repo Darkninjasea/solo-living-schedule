@@ -32,6 +32,7 @@ export const PARTNER_PERMISSION_KEYS = [
   'routines.suggest',
   'events.view',
   'challenges.join',
+  'expenses.share',
   'finance.manage',
   'meals.manage',
   'groceries.manage',
@@ -124,6 +125,12 @@ export const PARTNER_PERMISSIONS: readonly PermissionDefinition[] = [
     key: 'challenges.join',
     label: 'Shared challenges',
     description: 'Start challenges with you and check in on them.',
+    defaultAllowed: true,
+  },
+  {
+    key: 'expenses.share',
+    label: 'Shared expenses',
+    description: 'Add expenses you split with each other and record settling up.',
     defaultAllowed: true,
   },
   {
@@ -477,6 +484,18 @@ export const NOTIFICATION_PREFERENCE_TYPES: ReadonlyArray<{
     label: 'Shared challenges',
     description: 'When the other person starts a challenge with you, or finishes one.',
     shared: true,
+  },
+  {
+    type: 'SHARED_EXPENSE',
+    label: 'Shared expenses',
+    description: 'When the other person adds or removes a shared expense, or settles up.',
+    shared: true,
+  },
+  {
+    type: 'WELLNESS_REMINDER',
+    label: 'Wellness check-in',
+    description: 'At the time you choose, if you haven’t checked in that day.',
+    shared: false,
   },
 ];
 

@@ -187,6 +187,50 @@ export class CollaborationService {
     });
   }
 
+  /**
+   * A notice to one person about the other's action outside a workspace request (shared
+   * expenses, challenges), with the same preference check and live update as `notify`.
+   */
+  async notifyPerson(
+    to: string,
+    actorId: string,
+    ownerId: string,
+    notice: Omit<CollabNotice, 'visibility'> & { dedupeKey?: string },
+  ) {
+    try {
+      if (!notificationAllowed(await this.preferences(to), notice.type)) return;
+      await this.notifications.createMany([
+        {
+          userId: to,
+          type: notice.type,
+          title: notice.title,
+          body: notice.body ?? null,
+          link: notice.link,
+          sourceType: notice.sourceType,
+          sourceId: notice.sourceId,
+          dedupeKey: notice.dedupeKey ?? `collab:${notice.type}:${notice.sourceId}:${randomUUID()}`,
+          actorId,
+        },
+      ]);
+      const ws = await this.ctx.prisma.sharedWorkspace.findUnique({
+        where: { ownerId },
+        select: { id: true },
+      });
+      if (ws) this.live.publish(ws.id, { topic: 'notifications', actorId }, to);
+    } catch (error) {
+      this.ctx.logger.warn({ err: error }, 'Could not create a notification for the other person');
+    }
+  }
+
+  /** Tells the other person's open screens that something in this area changed. */
+  async refreshPair(ownerId: string, actorId: string, topic: 'workspace' | 'finance') {
+    const ws = await this.ctx.prisma.sharedWorkspace.findUnique({
+      where: { ownerId },
+      select: { id: true },
+    });
+    if (ws) this.live.publish(ws.id, { topic, actorId });
+  }
+
   async notify(access: AccessContext, notice: CollabNotice) {
     const to = this.otherPerson(access);
     if (!to || notice.visibility === 'PRIVATE') return;

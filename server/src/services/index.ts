@@ -31,6 +31,8 @@ import { TogetherService } from '../modules/partner/together.service.ts';
 import { HistoryService } from '../modules/history/history.service.ts';
 import { AchievementService } from '../modules/habits/achievements.service.ts';
 import { ChallengeService } from '../modules/habits/challenges.service.ts';
+import { SharedExpenseService } from '../modules/finance/shared-expenses.service.ts';
+import { WellnessService } from '../modules/wellness/wellness.service.ts';
 import { createAiProvider, type AiProvider } from '../modules/intelligence/ai-provider.ts';
 import { AssistantService } from '../modules/intelligence/assistant.service.ts';
 import { CookingService } from '../modules/intelligence/cooking.service.ts';
@@ -84,6 +86,8 @@ export interface Services {
   history: HistoryService;
   achievements: AchievementService;
   challenges: ChallengeService;
+  sharedExpenses: SharedExpenseService;
+  wellness: WellnessService;
   intelligence: {
     core: IntelligenceCore;
     reports: ReportService;
@@ -125,9 +129,11 @@ export function createServices(
   const partner = new PartnerService(ctx, sessions, audit, live, mailer, notifications);
   const together = new TogetherService(ctx, schedules, household);
   const achievements = new AchievementService(ctx, habits, notifications);
+  const collab = new CollaborationService(ctx, audit, notifications, live);
+  const wellness = new WellnessService(ctx, settings);
   const base = {
     live,
-    collab: new CollaborationService(ctx, audit, notifications, live),
+    collab,
     audit,
     csrf,
     sessions,
@@ -143,6 +149,7 @@ export function createServices(
       habits,
       sleep,
       health,
+      wellness,
     ]),
     paymentMethods,
     transactions,
@@ -168,7 +175,9 @@ export function createServices(
     together,
     history: new HistoryService(ctx),
     achievements,
-    challenges: new ChallengeService(ctx, together, achievements, notifications, audit, live),
+    challenges: new ChallengeService(ctx, together, achievements, collab, audit),
+    sharedExpenses: new SharedExpenseService(ctx, together, audit, collab),
+    wellness,
     dashboard: new DashboardService(
       ctx,
       sessions,

@@ -16,6 +16,12 @@ import type {
 } from '@sls/validation';
 import type { AppContext } from '../../context.ts';
 import type { Prisma } from '../../lib/prisma.ts';
+import {
+  currentScope,
+  mayChangeVisibility,
+  visibleToCaller,
+  type Visibility,
+} from '../../lib/request-scope.ts';
 import { AppError } from '../../utils/errors.ts';
 import {
   cents,
@@ -40,6 +46,15 @@ const linkedMessage =
 function csvCell(value: string): string {
   const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/**
+ * V2: who sees a new transaction. Money is private by default; what a partner records in the
+ * owner's books is shared (they would otherwise lose sight of it at once).
+ */
+export function moneyVisibility(requested?: Visibility | null): Visibility {
+  if (currentScope()?.role === 'PARTNER') return 'SHARED';
+  return requested ?? 'PRIVATE';
 }
 
 export class TransactionService {
@@ -67,6 +82,8 @@ export class TransactionService {
             paymentId: row.billPayment.id,
           }
         : null,
+      visibility: row.visibility,
+      sharedExpenseId: row.sharedExpenseId,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -74,7 +91,7 @@ export class TransactionService {
 
   private async getRow(userId: string, id: string): Promise<TransactionRow> {
     const row = await this.ctx.prisma.transaction.findFirst({
-      where: { id, userId },
+      where: { id, userId, ...visibleToCaller() },
       include: transactionInclude,
     });
     if (!row) throw AppError.notFound('Transaction not found');
@@ -88,6 +105,7 @@ export class TransactionService {
   private where(userId: string, q: Partial<TransactionListQuery>): Prisma.TransactionWhereInput {
     return {
       userId,
+      ...visibleToCaller(),
       ...(q.from || q.to
         ? {
             occurredOn: {
@@ -145,6 +163,7 @@ export class TransactionService {
         notes: input.notes ?? null,
         paymentMethodId: paymentMethodId ?? null,
         source: 'MANUAL',
+        visibility: moneyVisibility(input.visibility),
       },
       include: transactionInclude,
     });
@@ -164,6 +183,12 @@ export class TransactionService {
     if (patch.date !== undefined) data.occurredOn = localDateToDb(patch.date);
     if (patch.description !== undefined) data.description = patch.description;
     if (patch.notes !== undefined) data.notes = patch.notes;
+    if (patch.visibility !== undefined && patch.visibility !== row.visibility) {
+      if (!mayChangeVisibility()) {
+        throw AppError.forbidden('Only the owner of this record can change who sees it.');
+      }
+      data.visibility = patch.visibility;
+    }
     if (patch.paymentMethodId !== undefined) {
       data.paymentMethodId =
         (await this.paymentMethods.resolve(userId, patch.paymentMethodId)) ?? null;
@@ -179,14 +204,20 @@ export class TransactionService {
   async remove(userId: string, id: string): Promise<void> {
     const row = await this.getRow(userId, id);
     if (row.source === 'BILL_PAYMENT') throw linkedRecord(linkedMessage);
-    await this.ctx.prisma.transaction.deleteMany({ where: { id: row.id, userId } });
+    await this.ctx.prisma.transaction.deleteMany({
+      where: { id: row.id, userId, ...visibleToCaller() },
+    });
   }
 
   /** Amounts in a month, for budgets and charts. */
   async monthRows(userId: string, month: string) {
     const { start, end } = monthRange(month);
     const rows = await this.ctx.prisma.transaction.findMany({
-      where: { userId, occurredOn: { gte: localDateToDb(start), lte: localDateToDb(end) } },
+      where: {
+        userId,
+        ...visibleToCaller(),
+        occurredOn: { gte: localDateToDb(start), lte: localDateToDb(end) },
+      },
       select: { type: true, amount: true, category: true, occurredOn: true, source: true },
     });
     return rows.map((r) => ({

@@ -38,7 +38,7 @@ import type { Prisma } from '../../lib/prisma.ts';
 import { AppError } from '../../utils/errors.ts';
 import { dbDateToLocal, localDateToDb } from '../finance/finance-common.ts';
 import type { PaymentMethodService } from '../finance/payment-methods.service.ts';
-import type { TransactionService } from '../finance/transactions.service.ts';
+import { moneyVisibility, type TransactionService } from '../finance/transactions.service.ts';
 import type { NewNotification } from '../notifications/notifications.service.ts';
 import { plannedRecipe, type MealPlanService } from './meal-plans.service.ts';
 
@@ -290,6 +290,7 @@ export class GroceryService {
           data: {
             userId,
             type: 'EXPENSE',
+            visibility: moneyVisibility(),
             amount: input.amount,
             category: 'groceries',
             occurredOn: localDateToDb(input.date),

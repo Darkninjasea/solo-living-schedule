@@ -225,7 +225,7 @@ export const requireOwner: RequestHandler = (req, _res, next) => {
 
 /**
  * Areas a partner may reach at all. Each still checks her permissions per action; everything
- * else (finance, health, sleep, AI settings, backups…) is owner-only by default.
+ * else (finance, health, sleep, wellness, AI settings, backups…) is owner-only by default.
  */
 const PARTNER_AREAS = [
   '/auth',
@@ -243,6 +243,8 @@ const PARTNER_AREAS = [
   '/together',
   '/achievements',
   '/challenges',
+  // V2: the pair's shared expenses (checked against "Shared expenses" in the service).
+  '/shared-expenses',
   '/notes',
   '/messages',
   // Transactions only, and only with "Manage financial transactions" (checked in the router).

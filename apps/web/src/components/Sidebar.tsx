@@ -21,6 +21,7 @@ import {
   PARTNER_FINANCE_NAV,
   PARTNER_MODULE_NAV,
   PARTNER_NAV,
+  SHARED_EXPENSES_NAV,
   TOGETHER_NAV,
   type NavEntry,
 } from './partner-nav';
@@ -144,6 +145,7 @@ function PartnerModules({ onNavigate }: { onNavigate?: () => void }) {
   const main = PARTNER_NAV.slice(0, 5);
   const tail = PARTNER_NAV.slice(5);
   const shared = [
+    SHARED_EXPENSES_NAV,
     ...(can('finance.manage') ? [PARTNER_FINANCE_NAV] : []),
     ...PARTNER_MODULE_NAV.filter((e) => can(e.permission)),
   ];
@@ -201,7 +203,9 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         ) : (
           <>
             {GROUP_ORDER.map((group) => {
-              const items = MODULES.filter((m) => m.group === group);
+              const items = MODULES.filter(
+                (m) => m.group === group && !(IS_CLAUDE && m.serverOnly),
+              );
               return (
                 <div key={group} className="mt-4 first:mt-0">
                   <p className="px-3 pb-1.5 text-xs font-medium tracking-[0.01em] text-muted-foreground/60">
@@ -216,6 +220,9 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     )}
                     {group === 'daily' && access.partner && (
                       <EntryItem entry={OWNER_SHARED_NAV} onNavigate={onNavigate} />
+                    )}
+                    {group === 'money' && (access.partner || me.data?.partnerOf) && (
+                      <EntryItem entry={SHARED_EXPENSES_NAV} onNavigate={onNavigate} />
                     )}
                   </ul>
                 </div>

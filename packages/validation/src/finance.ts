@@ -71,6 +71,7 @@ const transactionFields = {
   description: text(1, 120, 'Description'),
   notes: nullableText(1000, 'Notes'),
   paymentMethodId: z.uuid({ message: 'Choose a payment method' }).nullable().optional(),
+  visibility: z.enum(['PRIVATE', 'SHARED']).optional(),
 };
 
 export const transactionInputSchema = z
@@ -91,6 +92,7 @@ export const transactionPatchSchema = z
     description: transactionFields.description.optional(),
     notes: transactionFields.notes,
     paymentMethodId: transactionFields.paymentMethodId,
+    visibility: transactionFields.visibility,
   })
   .strict()
   .refine((t) => Object.keys(t).length > 0, 'Nothing to update');

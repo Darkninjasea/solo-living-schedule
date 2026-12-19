@@ -22,7 +22,9 @@ from offline use, and the backup settings and list themselves.
 
 ### Health and sleep records
 
-They are sensitive, so they are left out unless you say otherwise:
+They are sensitive, so they are left out unless you say otherwise. Since V2 Phase 4 the wellness
+records (exercise, daily check-ins and their journals, wellness goals) count as health records
+here and follow the same choices:
 
 - For a downloaded backup, tick "Include health and sleep records" and the confirmation below
   it. The confirmation is required each time.

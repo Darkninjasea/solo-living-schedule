@@ -33,7 +33,11 @@ import {
   toPaymentMethodDTO,
 } from './finance-common.ts';
 import type { PaymentMethodService } from './payment-methods.service.ts';
-import { transactionInclude, type TransactionService } from './transactions.service.ts';
+import {
+  moneyVisibility,
+  transactionInclude,
+  type TransactionService,
+} from './transactions.service.ts';
 
 const billInclude = {
   paymentMethod: true,
@@ -295,6 +299,7 @@ export class BillService {
           data: {
             userId,
             type: 'EXPENSE',
+            visibility: moneyVisibility(),
             amount,
             category: billExpenseCategory(row.category),
             occurredOn: localDateToDb(paidOn),

@@ -17,8 +17,7 @@ import { AUDIT_ACTIONS, type AuditService } from '../../services/audit.service.t
 import { AppError } from '../../utils/errors.ts';
 import { avatarUrlFor } from '../auth/auth.service.ts';
 import { dbDateToLocal, localDateToDb } from '../finance/finance-common.ts';
-import type { NotificationService } from '../notifications/notifications.service.ts';
-import type { LiveHub } from '../partner/live.ts';
+import type { CollaborationService } from '../partner/collab.service.ts';
 import type { Pair, TogetherService } from '../partner/together.service.ts';
 import type { AchievementService } from './achievements.service.ts';
 
@@ -50,9 +49,8 @@ export class ChallengeService {
     private readonly ctx: AppContext,
     private readonly together: TogetherService,
     private readonly achievements: AchievementService,
-    private readonly notifications: NotificationService,
+    private readonly collab: CollaborationService,
     private readonly audit: AuditService,
-    private readonly live?: LiveHub,
   ) {}
 
   private get prisma() {
@@ -156,27 +154,17 @@ export class ChallengeService {
     return row;
   }
 
-  private async workspaceId(ownerId: string) {
-    return (await this.prisma.sharedWorkspace.findUnique({ where: { ownerId } }))?.id ?? null;
-  }
-
   private async tell(pair: Pair, title: string, body: string | null, id: string, key: string) {
     if (!pair.other) return;
-    await this.notifications.createMany([
-      {
-        userId: pair.other.id,
-        type: 'CHALLENGE_UPDATE',
-        title,
-        body,
-        link: '/together#challenges',
-        sourceType: 'challenge',
-        sourceId: id,
-        dedupeKey: key,
-        actorId: pair.me.id,
-      },
-    ]);
-    const ws = await this.workspaceId(pair.ownerId!);
-    if (ws) this.live?.publish(ws, { topic: 'notifications', actorId: pair.me.id }, pair.other.id);
+    await this.collab.notifyPerson(pair.other.id, pair.me.id, pair.ownerId!, {
+      type: 'CHALLENGE_UPDATE',
+      title,
+      body,
+      link: '/together#challenges',
+      sourceType: 'challenge',
+      sourceId: id,
+      dedupeKey: key,
+    });
   }
 
   async create(userId: string, input: ChallengeInput, req: Request, now = new Date()) {
@@ -287,8 +275,7 @@ export class ChallengeService {
         `challenge:${id}:finished:${userId}`,
       );
     }
-    const ws = await this.workspaceId(pair.ownerId);
-    if (ws) this.live?.publish(ws, { topic: 'workspace', actorId: userId });
+    await this.collab.refreshPair(pair.ownerId, userId, 'workspace');
     return updated;
   }
 

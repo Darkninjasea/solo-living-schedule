@@ -112,6 +112,13 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
+      // V2 Phase 4: private wellness, shared expenses split and settled, a meal for two.
+      name: 'personal',
+      testMatch: 'personal.spec.ts',
+      dependencies: ['core-life'],
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
       // The Claude edition: same screens, no server, data in the page (localStorage here).
       name: 'claude-edition',
       testMatch: 'claude-edition.spec.ts',

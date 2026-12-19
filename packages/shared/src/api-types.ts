@@ -1,3 +1,4 @@
+import type { MealEaterDTO, MealFor, MyPlannedNutrition } from './personal.js';
 import type { ActivityStatus, WorkspaceAccessDTO } from './partner.js';
 import type { DashboardLayoutItem, DashboardWidgetId } from './dashboard.js';
 import type { PhaseNumber } from './modules.js';
@@ -541,7 +542,9 @@ export type NotificationType =
   | 'INVITATION'
   | 'SCHEDULE_CONFLICT'
   | 'ACHIEVEMENT'
-  | 'CHALLENGE_UPDATE';
+  | 'CHALLENGE_UPDATE'
+  | 'WELLNESS_REMINDER'
+  | 'SHARED_EXPENSE';
 
 export interface NotificationDTO {
   id: string;
@@ -597,6 +600,10 @@ export interface TransactionDTO {
   source: TransactionSource;
   /** Set when the expense was created by paying a bill; it is then edited from Bills. */
   bill: { id: string; name: string; paymentId: string } | null;
+  /** V2: PRIVATE stays the owner's; SHARED is visible to a partner allowed to manage finances. */
+  visibility: 'PRIVATE' | 'SHARED';
+  /** V2: set when it is someone's share of a shared expense */
+  sharedExpenseId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -890,6 +897,8 @@ export interface FoodLogDTO {
   servingLabel: string | null;
   nutrition: NutritionDTO;
   nutritionSource: NutritionSource;
+  /** V2: when the numbers were corrected by hand (they then show as corrected) */
+  correctedAt: string | null;
   createdAt: string;
 }
 
@@ -947,6 +956,11 @@ export interface MealPlanDTO {
   nutritionSource: NutritionSource | null;
   /** Estimate from the recipe's ingredient costs; never an expense. */
   estimatedCost: string | null;
+  /** V2: who it's for in a shared workspace, and each eater's own confirmation */
+  forWhom: MealFor;
+  eaters: MealEaterDTO[];
+  /** The viewer is one of the eaters and hasn't marked it yet */
+  mayMarkEaten: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -967,6 +981,8 @@ export interface MealPlanRangeResponse {
   items: MealPlanDTO[];
   days: MealPlanDaySummary[];
   totals: Omit<MealPlanDaySummary, 'date'>;
+  /** V2: the viewer's own planned intake from the meals they eat, against their own targets */
+  mine: MyPlannedNutrition;
 }
 
 export interface PlannedGroceryItemDTO {

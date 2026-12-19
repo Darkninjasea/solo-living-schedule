@@ -29,7 +29,9 @@ import {
   cn,
   toast,
 } from '@sls/ui';
+import { useAccess } from '../../hooks/useAccess';
 import { useFormErrors } from '../../hooks/useFormErrors';
+import { MoneyVisibilityField } from '../partner/sharing';
 import { errorMessage } from '../../services/api';
 import { financeApi } from '../../services/endpoints';
 import { queryKeys } from '../../services/query-client';
@@ -327,6 +329,7 @@ interface TxForm {
   description: string;
   notes: string;
   paymentMethodId: string;
+  visibility: 'PRIVATE' | 'SHARED';
 }
 
 export function TransactionDialog({
@@ -352,6 +355,7 @@ export function TransactionDialog({
           description: transaction.description,
           notes: transaction.notes ?? '',
           paymentMethodId: transaction.paymentMethod?.id ?? '',
+          visibility: transaction.visibility,
         }
       : {
           type: defaultType,
@@ -361,8 +365,10 @@ export function TransactionDialog({
           description: '',
           notes: '',
           paymentMethodId: '',
+          visibility: 'PRIVATE',
         },
   );
+  const { access, isPartner } = useAccess();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -375,10 +381,13 @@ export function TransactionDialog({
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    const { visibility, ...rest } = form;
     const parsed = validate(transactionInputSchema, {
-      ...form,
+      ...rest,
       notes: form.notes,
       paymentMethodId: form.paymentMethodId || null,
+      // Only an owner with a partner chooses; otherwise the server's rule applies.
+      ...(access.partner && !isPartner ? { visibility } : {}),
     });
     if (!parsed) return;
     setSaving(true);
@@ -535,6 +544,7 @@ export function TransactionDialog({
               savings. To track a goal, add it in Savings too.
             </p>
           )}
+          <MoneyVisibilityField value={form.visibility} onChange={(v) => set('visibility', v)} />
           <div className="flex flex-col gap-2">
             <Label htmlFor="tx-notes">Notes</Label>
             <Textarea

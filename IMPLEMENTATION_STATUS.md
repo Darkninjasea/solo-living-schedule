@@ -1,6 +1,6 @@
 # Implementation status
 
-_Last updated: 19 December 2026 (session 13: V2 Phase 3)_
+_Last updated: 19 December 2026 (session 14: V2 Phase 4)_
 
 | Phase | Name               | Status                                                             |
 | ----- | ------------------ | ------------------------------------------------------------------ |
@@ -28,6 +28,41 @@ The app also runs inside Claude as a private artifact (the **Claude edition**, s
 and offline use need the self-hosted edition.
 
 To host it for free, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+---
+
+## V2 Phase 4: Personal management
+
+| Area            | Item                                                                                                                                                                                                                                                                                                                                                                                                                                      | Status                                |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Database        | Migration `20261219200000_v2_personal`: `transactions.visibility` and `shared_expense_id`, `shared_expenses`, `expense_settlements`, `meal_plans.for_whom`, `meal_portions`, `food_logs.corrected_at`, `exercise_logs`, `wellness_checkins` (journal sealed with AES-256-GCM), `wellness_goals`; notification types `WELLNESS_REMINDER` and `SHARED_EXPENSE`; rollback script                                                             | Done (hand-written, see limitation 5) |
+| Private money   | Every transaction is PRIVATE or SHARED. Private ones never reach a partner, even one allowed to manage finances: not in lists, totals, the summary, budgets, by id or in CSV exports. What a partner records in the owner's books is shared; only the owner changes visibility. Partners who could already see the owner's transactions keep seeing the existing ones (the migration marks them shared)                                   | Done                                  |
+| Shared expenses | A ledger the pair shares (`/shared-expenses`, reachable from either space): who paid, five ways to split (equal, percentage, exact, only the payer, only the other), the running balance, settling up, monthly totals and categories. Each person's own books stay separate: a share goes into someone's expenses only when they add it themselves. New permission `expenses.share` (on for Partner and Household helper, off for Viewer) | Done                                  |
+| Shared meals    | A planned meal is for the owner, the partner or both. Each eater confirms their own portion; its nutrition goes to their own record against their own targets. The planner shows each person their own planned intake only. Undo is per person; meal reminders go to each eater who hasn't eaten                                                                                                                                          | Done                                  |
+| Nutrition       | Label, estimate or "corrected by you" on each logged food; hand corrections (new totals, or new servings that rescale)                                                                                                                                                                                                                                                                                                                    | Done                                  |
+| Wellness        | New module: exercise (activity, minutes, intensity), water, a daily check-in (mood, energy, stress) with an optional private journal, weekly goals, the week's statistics with sleep and water, general insights (never a diagnosis) and a check-in reminder. Personal only: a partner in someone's workspace can't open it                                                                                                               | Done                                  |
+| Notifications   | Shared expense added or removed, payments; wellness check-in reminder. Challenge notices now respect the other person's preferences too (Phase 3 sent them regardless)                                                                                                                                                                                                                                                                    | Done                                  |
+| Together feed   | Shared expenses and payments appear for both                                                                                                                                                                                                                                                                                                                                                                                              | Done                                  |
+| Web             | Wellness page, Shared expenses page, "Who can see it" on transactions, "Who it's for" and per-person "I ate this" in the meal planner, nutrition corrections                                                                                                                                                                                                                                                                              | Done                                  |
+
+### Test results (session 14, MariaDB 10.11)
+
+| Suite                           | Result                                                                |
+| ------------------------------- | --------------------------------------------------------------------- |
+| `npm run typecheck`             | Pass                                                                  |
+| `eslint .`                      | Pass (0 errors; 19 warnings, all from before)                         |
+| `prettier --check .`            | Pass                                                                  |
+| Unit                            | **232 / 232**                                                         |
+| Integration (server + database) | **213 / 213** (31 files; new: `personal-money`, `personal-wellbeing`) |
+| Browser (Playwright, Chrome)    | **33 / 33** (new: `personal`, two people end to end)                  |
+
+### Known limitations
+
+1. Editing a shared expense's amount or split is refused once someone has added their share to their own expenses; delete it and add it again. Deleting it leaves those personal entries in place (they are the person's own records).
+2. Budgets, bills and savings goals are still all-or-nothing for a partner with "Manage finances": per-record visibility covers transactions only. A partner's budget view counts only the transactions they can see.
+3. Wellness insights look at one week at a time and only describe what was logged. They are not medical advice and say so.
+4. The Claude edition (single person) has no wellness page, no shared expenses and no food corrections.
+5. The migration was written by hand and tested on MariaDB 10.11; run `npm run db:check` once on your machine. The Windows app's e2e suite wasn't re-run.
 
 ---
 
@@ -194,14 +229,14 @@ diff`. Run `npm run db:check` once on your machine.
 
 ### V2 roadmap
 
-| Phase | Name                 | Status                                                                                                                       |
-| ----- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Foundation           | **Done, tested**                                                                                                             |
-| 2     | Collaboration        | **Done, tested**: private/shared visibility, roles incl. custom, Together page, shared calendar, unified timeline, feed      |
-| 3     | Core life management | **Done, tested**: agenda, free times, repeating tasks, comments and history, household turns, measured habits, challenges    |
-| 4     | Personal management  | Next: per-person nutrition in shared meal plans, shared expenses and splitting, hydration, exercise, check-ins, mood journal |
-| 5     | Intelligence         | Assistant across both people's authorized data                                                                               |
-| 6     | Production           | Resizable widgets, security and responsive passes, packaging                                                                 |
+| Phase | Name                 | Status                                                                                                                        |
+| ----- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Foundation           | **Done, tested**                                                                                                              |
+| 2     | Collaboration        | **Done, tested**: private/shared visibility, roles incl. custom, Together page, shared calendar, unified timeline, feed       |
+| 3     | Core life management | **Done, tested**: agenda, free times, repeating tasks, comments and history, household turns, measured habits, challenges     |
+| 4     | Personal management  | **Done, tested**: private money, shared expenses and settling up, shared meals with separate nutrition, corrections, wellness |
+| 5     | Intelligence         | Assistant across both people's authorized data                                                                                |
+| 6     | Production           | Resizable widgets, security and responsive passes, packaging                                                                  |
 
 ---
 

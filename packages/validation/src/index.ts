@@ -11,3 +11,4 @@ export * from './health.js';
 export * from './intelligence.js';
 export * from './partner.js';
 export * from './backup.js';
+export * from './personal.js';

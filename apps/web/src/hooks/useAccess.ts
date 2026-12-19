@@ -8,6 +8,7 @@ const OWNER_FALLBACK: WorkspaceAccessDTO = {
   ownerName: '',
   partner: null,
   permissions: [],
+  roleLabel: 'Owner',
 };
 
 /**

@@ -37,6 +37,7 @@ import { errorMessage } from '../../services/api';
 import { groceriesApi } from '../../services/endpoints';
 import { queryKeys } from '../../services/query-client';
 import { peso, useFinanceOptions } from '../finance/finance-ui';
+import { useAccess } from '../../hooks/useAccess';
 
 export function refreshGroceries(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: queryKeys.groceriesAll });
@@ -424,11 +425,13 @@ export function CompleteDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const options = useFinanceOptions();
+  // V2: a partner records the spending only with "Manage finances".
+  const mayRecord = useAccess().can('finance.manage');
+  const options = useFinanceOptions(mayRecord);
   const { errors, validate, fromServer } = useFormErrors();
   const [form, setForm] = useState({
     date: todayLocal(),
-    recordExpense: true,
+    recordExpense: mayRecord,
     amount: list.actualTotal === '0.00' ? '' : list.actualTotal,
     paymentMethodId: '',
     addToInventory: true,
@@ -480,13 +483,19 @@ export function CompleteDialog({
             onChange={(e) => setForm({ ...form, date: e.target.value })}
             error={errors.date}
           />
-          <label className="flex items-center gap-3 text-sm">
-            <Switch
-              checked={form.recordExpense}
-              onCheckedChange={(v) => setForm({ ...form, recordExpense: v })}
-            />
-            Record the spending in Finance
-          </label>
+          {mayRecord ? (
+            <label className="flex items-center gap-3 text-sm">
+              <Switch
+                checked={form.recordExpense}
+                onCheckedChange={(v) => setForm({ ...form, recordExpense: v })}
+              />
+              Record the spending in Finance
+            </label>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Recording the spending in Finance needs the “Manage finances” permission.
+            </p>
+          )}
           {form.recordExpense && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Field

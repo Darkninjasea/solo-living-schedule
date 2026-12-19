@@ -55,11 +55,12 @@ export const dayLabel = (
 
 export const currentMonth = () => todayLocal().slice(0, 7);
 
-export function useFinanceOptions() {
+export function useFinanceOptions(enabled = true) {
   return useQuery({
     queryKey: queryKeys.financeOptions,
     queryFn: financeApi.options,
     staleTime: Infinity,
+    enabled,
   });
 }
 

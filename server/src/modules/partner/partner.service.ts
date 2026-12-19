@@ -7,12 +7,16 @@ import {
   type InvitationPreview,
   type JoinResult,
   type PartnerDTO,
+  PARTNER_PERMISSIONS,
+  ROLE_PRESETS,
+  roleForPermissions,
   type PartnerPermission,
   type WorkspaceResponse,
 } from '@sls/shared';
 import type {
   AcceptInvitationInput,
   InvitationInput,
+  PartnerRoleInput,
   PermissionsPatchInput,
 } from '@sls/validation';
 import type { AppContext } from '../../context.ts';
@@ -160,6 +164,8 @@ export class PartnerService {
       : null;
     return {
       workspaceId: ws.id,
+      partnerRole: ws.partnerRole,
+      partnerRoleName: ws.partnerRoleName,
       type: ws.type,
       name: ws.name,
       emailDelivery: Boolean(this.mailer?.delivers),
@@ -348,7 +354,15 @@ export class PartnerService {
         `Use the email address this invitation was sent to (${row.email}).`,
       );
     }
-    return { id: row.id, workspaceId: row.workspaceId, delivery: row.delivery };
+    const ws = await this.prisma.sharedWorkspace.findUniqueOrThrow({
+      where: { id: row.workspaceId },
+    });
+    return {
+      id: row.id,
+      workspaceId: row.workspaceId,
+      ownerId: ws.ownerId,
+      delivery: row.delivery,
+    };
   }
 
   /**
@@ -413,6 +427,10 @@ export class PartnerService {
         },
       });
     }
+    // V2: a partner's own life starts private. What they planned before joining stays theirs
+    // until they choose to share it (their own records were "shared" with nobody until now).
+    await tx.schedule.updateMany({ where: { userId: user.id }, data: { visibility: 'PRIVATE' } });
+    await tx.task.updateMany({ where: { userId: user.id }, data: { visibility: 'PRIVATE' } });
     // Joining someone means not inviting anyone to your own workspace.
     await tx.partnerInvitation.updateMany({
       where: {
@@ -460,6 +478,7 @@ export class PartnerService {
       const result = await this.prisma.$transaction(async (tx) => {
         const invitation = await tx.partnerInvitation.findUniqueOrThrow({
           where: { tokenHash: sha256Hex(input.token) },
+          include: { workspace: { select: { ownerId: true } } },
         });
         const user = await tx.user.create({
           data: {
@@ -485,6 +504,7 @@ export class PartnerService {
         await this.audit.recordInTransaction(tx, {
           action: AUDIT_ACTIONS.partnerJoined,
           userId: user.id,
+          subjectUserId: invitation.workspace.ownerId,
           req,
           entityType: 'partner_invitation',
           entityId: invitation.id,
@@ -540,6 +560,7 @@ export class PartnerService {
         await this.audit.recordInTransaction(tx, {
           action: AUDIT_ACTIONS.partnerJoined,
           userId: user.id,
+          subjectUserId: invitation.workspace.ownerId,
           req,
           entityType: 'partner_invitation',
           entityId: invitation.id,
@@ -560,7 +581,10 @@ export class PartnerService {
 
   /** The partner leaves the workspace they joined. Their own account and records stay. */
   async leave(userId: string, req: Request, now = new Date()): Promise<void> {
-    const member = await this.prisma.workspaceMember.findUnique({ where: { userId } });
+    const member = await this.prisma.workspaceMember.findUnique({
+      where: { userId },
+      include: { workspace: { select: { ownerId: true } } },
+    });
     if (!member || member.status !== 'ACTIVE') {
       throw AppError.notFound("You aren't a partner in anyone's workspace.");
     }
@@ -572,6 +596,7 @@ export class PartnerService {
       await this.audit.recordInTransaction(tx, {
         action: AUDIT_ACTIONS.partnerLeft,
         userId,
+        subjectUserId: member.workspace.ownerId,
         req,
         entityType: 'shared_workspace',
         entityId: member.workspaceId,
@@ -623,6 +648,73 @@ export class PartnerService {
       entityId: ws.id,
       metadata: Object.fromEntries(changes),
     });
+    await this.syncRole(ws.id);
+    return this.workspace(ownerId);
+  }
+
+  /** After a permission change: the preset it now matches, or Custom (keeping its name). */
+  private async syncRole(workspaceId: string): Promise<void> {
+    const stored = await this.prisma.rolePermission.findMany({
+      where: { workspaceId, role: 'PARTNER' },
+    });
+    const role = roleForPermissions(resolvePermissions(stored));
+    await this.prisma.sharedWorkspace.update({
+      where: { id: workspaceId },
+      data:
+        role === 'CUSTOM'
+          ? { partnerRole: 'CUSTOM' }
+          : { partnerRole: role, partnerRoleName: null },
+    });
+  }
+
+  /** V2: apply a preset role's permissions, or name the current mix as a custom role. */
+  async setRole(
+    ownerId: string,
+    input: PartnerRoleInput,
+    req: Request,
+  ): Promise<WorkspaceResponse> {
+    const ws = await this.workspaceOf(ownerId);
+    if (input.role === 'CUSTOM') {
+      await this.prisma.sharedWorkspace.update({
+        where: { id: ws.id },
+        data: { partnerRole: 'CUSTOM', partnerRoleName: input.name ?? null },
+      });
+    } else {
+      const wanted = new Set<PartnerPermission>(ROLE_PRESETS[input.role].permissions);
+      await this.prisma.$transaction([
+        ...PARTNER_PERMISSIONS.filter((p) => !p.locked).map((p) =>
+          this.prisma.rolePermission.upsert({
+            where: {
+              workspaceId_role_permission: {
+                workspaceId: ws.id,
+                role: 'PARTNER',
+                permission: p.key,
+              },
+            },
+            create: {
+              workspaceId: ws.id,
+              role: 'PARTNER',
+              permission: p.key,
+              allowed: wanted.has(p.key),
+            },
+            update: { allowed: wanted.has(p.key) },
+          }),
+        ),
+        this.prisma.sharedWorkspace.update({
+          where: { id: ws.id },
+          data: { partnerRole: input.role, partnerRoleName: null },
+        }),
+      ]);
+    }
+    await this.audit.record({
+      action: AUDIT_ACTIONS.partnerRoleChanged,
+      userId: ownerId,
+      req,
+      entityType: 'shared_workspace',
+      entityId: ws.id,
+      metadata: { role: input.role, ...(input.name ? { name: input.name } : {}) },
+    });
+    this.live?.publish(ws.id, { topic: 'workspace', actorId: ownerId });
     return this.workspace(ownerId);
   }
 

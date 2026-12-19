@@ -42,6 +42,7 @@ export function createSchedulesRouter(services: Services): Router {
       link: `/schedule?date=${s.startDate}`,
       sourceType: 'schedule',
       sourceId: s.id,
+      visibility: s.visibility,
     };
   };
   const remindersAllowed = (req: Request, minutes: unknown) => {

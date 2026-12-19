@@ -1,9 +1,11 @@
 import { useCallback, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { MeResponse } from '@sls/shared';
 import { resetCsrfToken } from '../../services/api';
 import { queryKeys } from '../../services/query-client';
 import { onSpaceChange, setSpace } from '../../services/space';
+import { useMe } from '../../hooks/useAuth';
 
 /** After sign-up, sign-in or joining: start fresh in the person's own space. */
 export function useApplySignIn() {
@@ -37,4 +39,27 @@ export function SpaceSync() {
   );
 
   return null;
+}
+
+/**
+ * Links from the Together page say which space they open (?space=workspace for the partner's
+ * view of the owner's workspace). Switch to it, then drop the word from the address.
+ */
+export function useSpaceFromLink() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const me = useMe();
+  const partnerOf = Boolean(me.data?.partnerOf);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const wanted = params.get('space');
+    if (wanted !== 'workspace' && wanted !== 'personal') return;
+    params.delete('space');
+    if (wanted === 'personal' || partnerOf) setSpace(wanted);
+    const search = params.toString();
+    void navigate(
+      { pathname: location.pathname, search: search ? `?${search}` : '', hash: location.hash },
+      { replace: true },
+    );
+  }, [location.search, location.pathname, location.hash, navigate, partnerOf]);
 }

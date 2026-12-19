@@ -705,6 +705,80 @@ timezone?, currency? }`.
 - `GET /workspace` adds `type`, `name`, `emailDelivery` and `partnerElsewhere`.
 - `/backup/*` is for the administrator only.
 
+## V2 collaboration (Phase 2)
+
+### Private and shared records
+
+Schedules and tasks have `visibility: "PRIVATE" | "SHARED"` (in every DTO, and accepted by the
+create and update bodies).
+
+- A partner working in the owner's workspace sees, changes, deletes, discusses and is notified
+  about `SHARED` records only. A private record answers `404` by id, and a note linked to one
+  answers `400` ("not in your shared workspace"). The Command Center counts shared records only.
+- What a partner adds in the owner's workspace is always `SHARED`; only the owner of the records
+  can change `visibility` (a partner's change is ignored).
+- New records default to `SHARED` for an owner, and to `PRIVATE` for someone who is a partner in
+  another workspace (in their own space). When someone joins as a partner, every schedule and
+  task they already had becomes `PRIVATE`: their life before joining stays theirs.
+- Private records never notify the other person and never appear on the Together page.
+
+### Roles
+
+`PATCH /workspace/role` (owner) `{ role: "PARTNER" | "VIEWER" | "HOUSEHOLD" | "CUSTOM", name? }`.
+A preset sets every permission at once (`VIEWER`: `schedule.view`, `events.view`,
+`productivity.view`; `HOUSEHOLD`: the Partner defaults plus meals, groceries and household).
+`CUSTOM` keeps the current permissions and names them (`name`, up to 40 characters). Changing a
+permission afterwards turns the role into `CUSTOM`, or back into the preset it now matches.
+`GET /workspace` returns `partnerRole` and `partnerRoleName`; `GET /auth/me` returns
+`access.roleLabel` (e.g. `"Household helper"`, `"Caregiver"`).
+
+### Shared modules
+
+With the right permission a partner works on the owner's records in these areas (everything
+else stays `403`):
+
+| Permission         | Areas                                        |
+| ------------------ | -------------------------------------------- |
+| `meals.manage`     | `/recipes`, `/meal-plans`                    |
+| `groceries.manage` | `/groceries`, `/inventory`                   |
+| `nutrition.manage` | `/nutrition` (not photo analysis)            |
+| `household.manage` | `/household`                                 |
+| `habits.manage`    | `/habits`, `/goals`                          |
+| `sleep.manage`     | `/sleep`                                     |
+| `finance.manage`   | `/finance`, `/budgets`, `/bills`, `/savings` |
+| `analytics.view`   | `/reports` (not the AI summary)              |
+| `ai.access`        | locked: AI features are never shared yet     |
+
+Steps that reach into another module need that module's permission too: completing a grocery
+list with `recordExpense` needs `finance.manage`, marking a meal eaten with `logNutrition` needs
+`nutrition.manage`, and a grocery list from the meal plan needs `meals.manage`. `/health`,
+`/backup`, `/ai`, `/cooking` and the dashboard are never shared. A partner's changes in these
+areas are recorded (`partner.module.changed`) for the activity feed and announced on the live
+channel (`workspace` topic).
+
+### Together (`/together`, signed in)
+
+About the partnership, from the signed-in person's side; the space header is ignored.
+
+- `GET /together` → `{ connected, myRole, roleLabel, since, me, partner, waitingForPartner,
+today: { mine, theirs, together, chores }, openTasks: { mine, theirs, together }, freeTogether }`.
+- `GET /together/timeline?start=YYYY-MM-DD&end=YYYY-MM-DD` (end exclusive, at most 42 days) →
+  `{ items, free }`. Items are the viewer's own schedules and tasks (private ones included), the
+  other person's `SHARED` ones, and the workspace owner's chores; each has `side`: `mine`,
+  `theirs`, `together` (made by or for the other person) or `household`. A partner sees the
+  owner's records only within `schedule.view`, `events.view`, the task permissions and
+  `household.manage`. `link` opens the item (with `?space=workspace` for the partner's view of
+  the owner's workspace), or is `null` when the viewer can't open it.
+- `free`: gaps of at least an hour between 08:00 and 22:00 Manila time (from now, today) when
+  neither person has anything the viewer can see planned. The other person's private plans don't
+  count: they're private.
+- `GET /together/feed?cursor=` → `{ items, nextCursor }`, 25 at a time, newest first, since the
+  partnership began: what either person did in the shared workspace, each person's shared
+  schedules and tasks (while they're still shared), joining, leaving, role and permission
+  changes. Repeated module changes within 30 minutes are one line. Each item has `actor`
+  (`me`/`partner`), `actorName`, `text` (`"added “Workout” to your schedule"`), `kind`, `whose`
+  and `link`.
+
 ## Shared partner workspace
 
 The owner invites one partner, who signs in with her own account and works on the owner's
@@ -728,9 +802,9 @@ every request; nothing relies on what the screen hides.
 
 A partner may call only `/auth`, `/system`, `/invitations`, `/notifications`, `/settings` (her
 own profile, password and preferences), `/schedules`, `/tasks`, `/task-categories`, `/events`,
-`/partner`, `/notes`, `/messages` and `/finance` (transactions, only with `finance.manage`).
-Everything else answers `403 FORBIDDEN`, whatever the URL: dashboard, reports, AI, health, sleep,
-budgets, bills, savings, kitchen, habits, the audit log and `/workspace`. Inside the shared
+`/partner`, `/together`, `/notes`, `/messages` and `/finance` (only with `finance.manage`), plus
+(V2) the shared modules above with their permissions. Everything else answers `403 FORBIDDEN`,
+whatever the URL: dashboard, AI, health, backups, the audit log and changes to `/workspace`. Inside the shared
 areas, each action checks its permission and answers `403` with
 `"<owner> hasn't given your account permission to do this."`
 
@@ -748,7 +822,8 @@ areas, each action checks its permission and answers `403` with
 | `productivity.view`                                    | on      | Consistency figures in the Command Center; reading tasks                       |
 | `routines.suggest`                                     | on      | Posting suggestions                                                            |
 | `events.view`                                          | on      | Seeing days other than today                                                   |
-| `finance.manage`                                       | off     | `/finance` transactions, summary and export (not budgets, bills or savings)    |
+| `finance.manage`                                       | off     | `/finance`, and (V2) budgets, bills and savings                                |
+| V2 module permissions (meals, groceries, …)            | off     | See [Shared modules](#shared-modules)                                          |
 | `security.manage`, `account.delete`, `system.settings` | locked  | Never granted                                                                  |
 
 Permission checks look at what an edit really changes: a form that sends unchanged times or

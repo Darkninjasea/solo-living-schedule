@@ -1,4 +1,9 @@
 import {
+  defaultVisibility,
+  mayChangeVisibility,
+  visibleToCaller,
+} from '../../lib/request-scope.ts';
+import {
   PRIORITY_RANK,
   isTaskOverdue,
   startOfLocalDay,
@@ -55,6 +60,7 @@ export class TaskService {
       createdBy: personRef(row.createdBy),
       updatedBy: personRef(row.updatedBy),
       assignee: personRef(row.assignee),
+      visibility: row.visibility,
       completedBy: personRef(row.completedBy),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -70,7 +76,7 @@ export class TaskService {
 
   private async getRow(userId: string, id: string): Promise<TaskRow> {
     const row = await this.ctx.prisma.task.findFirst({
-      where: { id, userId },
+      where: { id, userId, ...visibleToCaller() },
       include: taskInclude,
     });
     if (!row) throw AppError.notFound('Task not found');
@@ -88,6 +94,7 @@ export class TaskService {
   ): Promise<Paginated<TaskDTO>> {
     const where: Prisma.TaskWhereInput = {
       userId,
+      ...visibleToCaller(),
       ...(query.categoryId ? { categoryId: query.categoryId } : {}),
       ...(query.priority ? { priority: query.priority } : {}),
       ...(query.createdBy === 'partner'
@@ -165,6 +172,7 @@ export class TaskService {
         ...this.dueFields(input.dueDate, input.dueTime),
         remindAt: input.remindAt ? new Date(input.remindAt) : null,
         assigneeId: input.assigneeId ?? null,
+        visibility: defaultVisibility(input.visibility),
         createdById: currentActor(userId),
         updatedById: currentActor(userId),
       },
@@ -189,6 +197,8 @@ export class TaskService {
     if (patch.remindAt !== undefined)
       data.remindAt = patch.remindAt ? new Date(patch.remindAt) : null;
     if (patch.assigneeId !== undefined) data.assigneeId = patch.assigneeId;
+    // Only the owner decides who sees it.
+    if (patch.visibility && mayChangeVisibility()) data.visibility = patch.visibility;
     data.updatedById = currentActor(userId);
 
     if (patch.dueDate !== undefined || patch.dueTime !== undefined) {
@@ -232,7 +242,9 @@ export class TaskService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
-    const { count } = await this.ctx.prisma.task.deleteMany({ where: { id, userId } });
+    const { count } = await this.ctx.prisma.task.deleteMany({
+      where: { id, userId, ...visibleToCaller() },
+    });
     if (count === 0) throw AppError.notFound('Task not found');
   }
 }

@@ -4,7 +4,10 @@ import { Copy, Link2, Lock, UserRoundX } from 'lucide-react';
 import {
   NOTIFICATION_PREFERENCE_TYPES,
   PARTNER_PERMISSIONS,
+  ROLE_PRESETS,
   notificationAllowed,
+  type PartnerRole,
+  type PresetRole,
   type NotificationPreferences,
   type PartnerPermission,
   type WorkspaceResponse,
@@ -23,6 +26,7 @@ import {
   Label,
   Skeleton,
   Switch,
+  cn,
   toast,
 } from '@sls/ui';
 import { useAccess } from '../../hooks/useAccess';
@@ -86,32 +90,192 @@ function PartnerManager() {
         <InviteForm data={ws.data} onChange={set} />
       )}
 
+      <RolePicker data={ws.data} onChange={set} />
+
       <div>
         <h3 className="font-medium">What your partner can do</h3>
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-          Checked by the server on every action. Health records, sleep logs, savings, bills and
-          budgets are never shared.
+          Checked by the server on every action. Your private schedules and tasks, health records
+          and the AI assistant are never shared. Changing a switch makes the role a custom one.
         </p>
-        <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-          {PARTNER_PERMISSIONS.map((p) => (
-            <li key={p.key} className="flex items-start gap-3">
-              <Switch
-                id={`perm-${p.key}`}
-                checked={ws.data.permissions[p.key]}
-                disabled={p.locked || permissions.isPending}
-                onCheckedChange={(v) => permissions.mutate({ [p.key]: v })}
-              />
-              <div>
-                <Label htmlFor={`perm-${p.key}`} className="inline-flex items-center gap-1.5">
-                  {p.locked && <Lock aria-hidden className="size-3.5 text-muted-foreground" />}
-                  {p.label}
-                </Label>
-                <p className="text-sm text-muted-foreground">{p.description}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        {PERMISSION_GROUPS.map((group) => (
+          <section key={group.title} aria-labelledby={`perm-group-${group.id}`} className="mt-5">
+            <h4
+              id={`perm-group-${group.id}`}
+              className="text-xs font-medium tracking-[0.01em] text-muted-foreground/80 uppercase"
+            >
+              {group.title}
+            </h4>
+            <ul className="mt-3 grid gap-4 sm:grid-cols-2">
+              {PARTNER_PERMISSIONS.filter((p) => group.keys.includes(p.key)).map((p) => (
+                <li key={p.key} className="flex items-start gap-3">
+                  <Switch
+                    id={`perm-${p.key}`}
+                    checked={ws.data.permissions[p.key]}
+                    disabled={p.locked || permissions.isPending}
+                    onCheckedChange={(v) => permissions.mutate({ [p.key]: v })}
+                  />
+                  <div>
+                    <Label htmlFor={`perm-${p.key}`} className="inline-flex items-center gap-1.5">
+                      {p.locked && <Lock aria-hidden className="size-3.5 text-muted-foreground" />}
+                      {p.label}
+                    </Label>
+                    <p className="text-sm text-muted-foreground">{p.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </div>
+    </div>
+  );
+}
+
+const PERMISSION_GROUPS: ReadonlyArray<{
+  id: string;
+  title: string;
+  keys: readonly PartnerPermission[];
+}> = [
+  {
+    id: 'days',
+    title: 'Schedule, tasks and notes',
+    keys: [
+      'schedule.view',
+      'events.view',
+      'schedule.create',
+      'schedule.edit',
+      'schedule.reschedule',
+      'schedule.delete',
+      'reminders.manage',
+      'tasks.assign',
+      'tasks.progress',
+      'notes.add',
+      'productivity.view',
+      'routines.suggest',
+    ],
+  },
+  {
+    id: 'modules',
+    title: 'Shared parts of the app',
+    keys: [
+      'meals.manage',
+      'groceries.manage',
+      'household.manage',
+      'nutrition.manage',
+      'habits.manage',
+      'sleep.manage',
+      'finance.manage',
+      'analytics.view',
+    ],
+  },
+  {
+    id: 'never',
+    title: 'Never shared',
+    keys: ['ai.access', 'security.manage', 'account.delete', 'system.settings'],
+  },
+];
+
+const ROLE_ORDER: readonly PresetRole[] = ['PARTNER', 'VIEWER', 'HOUSEHOLD'];
+
+/** Owner: start from a ready-made role, or name the mix of switches below as their own. */
+function RolePicker({
+  data,
+  onChange,
+}: {
+  data: WorkspaceResponse;
+  onChange: (d: WorkspaceResponse) => void;
+}) {
+  const [customName, setCustomName] = useState(data.partnerRoleName ?? '');
+  const [editingCustom, setEditingCustom] = useState(false);
+  const role = useMutation({
+    mutationFn: (v: { role: PartnerRole; name?: string | null }) =>
+      workspaceApi.setRole(v.role, v.name),
+    onSuccess: (d, v) => {
+      onChange(d);
+      setEditingCustom(false);
+      toast.success(
+        v.role === 'CUSTOM'
+          ? `Saved the role “${v.name || 'Custom role'}”`
+          : `Your partner is now a ${ROLE_PRESETS[v.role].label}`,
+      );
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const current = data.partnerRole;
+  const showCustom = current === 'CUSTOM' || editingCustom;
+
+  const card = (value: PartnerRole, title: string, description: string) => {
+    const checked = value === 'CUSTOM' ? showCustom : current === value && !editingCustom;
+    return (
+      <button
+        key={value}
+        type="button"
+        role="radio"
+        aria-checked={checked}
+        disabled={role.isPending}
+        onClick={() => {
+          if (value === 'CUSTOM') setEditingCustom(true);
+          else if (value !== current || editingCustom) {
+            setEditingCustom(false);
+            if (value !== current) role.mutate({ role: value });
+          }
+        }}
+        className={cn(
+          'flex flex-col items-start gap-1 rounded-panel border p-3 text-left transition-colors',
+          checked
+            ? 'border-primary/60 bg-primary/10 shadow-[inset_0_0_0_1px_rgb(101_217_255/0.25)]'
+            : 'border-border hover:border-primary/30 hover:bg-[rgb(243_247_252/0.03)]',
+        )}
+      >
+        <span className="text-sm font-medium">{title}</span>
+        <span className="text-xs text-muted-foreground">{description}</span>
+      </button>
+    );
+  };
+
+  return (
+    <div>
+      <h3 id="partner-role-label" className="font-medium">
+        Role
+      </h3>
+      <p className="mt-1 max-w-prose text-sm text-muted-foreground">
+        A role sets all the switches below at once. You can still change any of them.
+      </p>
+      <div
+        role="radiogroup"
+        aria-labelledby="partner-role-label"
+        className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {ROLE_ORDER.map((r) => card(r, ROLE_PRESETS[r].label, ROLE_PRESETS[r].description))}
+        {card(
+          'CUSTOM',
+          current === 'CUSTOM' && data.partnerRoleName ? data.partnerRoleName : 'Custom role',
+          'Your own mix of permissions, with a name you choose.',
+        )}
+      </div>
+      {showCustom && (
+        <form
+          className="mt-3 flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            role.mutate({ role: 'CUSTOM', name: customName.trim() || null });
+          }}
+        >
+          <Field
+            id="custom-role-name"
+            label="Role name"
+            placeholder="e.g. Caregiver"
+            maxLength={40}
+            value={customName}
+            onChange={(e) => setCustomName(e.target.value)}
+            className="min-w-56"
+          />
+          <Button type="submit" variant="outline" disabled={role.isPending}>
+            Save role
+          </Button>
+        </form>
+      )}
     </div>
   );
 }

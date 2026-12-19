@@ -3,6 +3,7 @@ import {
   PARTNER_PERMISSION_KEYS,
   SPACE_HEADER,
   resolvePermissions,
+  roleLabel,
   type Space,
   type PartnerPermission,
   type WorkspaceAccessDTO,
@@ -13,6 +14,7 @@ import type { PrismaClient } from '../../generated/prisma/client.ts';
 import type { SessionService } from '../../services/session.service.ts';
 import { clearSessionCookie } from '../../utils/cookies.ts';
 import { AppError } from '../../utils/errors.ts';
+import { runWithScope } from '../../lib/request-scope.ts';
 
 /**
  * Who the signed-in person is in the shared workspace, resolved on the server for every
@@ -31,6 +33,8 @@ export interface AccessContext {
   workspaceId: string;
   partner: { id: string; displayName: string } | null;
   permissions: Record<PartnerPermission, boolean>;
+  /** The partner's role in this workspace ("Household helper", a custom name…). */
+  roleLabel: string;
   /** Set when the signed-in person is an active partner in someone else's workspace. */
   partnerOf: { ownerId: string; ownerName: string; workspaceId: string } | null;
 }
@@ -87,6 +91,7 @@ export async function resolveAccess(
       workspaceId: ws.id,
       partner: { id: user.id, displayName: user.displayName },
       permissions: resolvePermissions(ws.permissions),
+      roleLabel: roleLabel(ws.partnerRole, ws.partnerRoleName),
       partnerOf,
     };
   }
@@ -113,6 +118,7 @@ export async function resolveAccess(
     workspaceId: workspace.id,
     partner: partner ? { id: partner.id, displayName: partner.displayName } : null,
     permissions: ALL_ALLOWED,
+    roleLabel: 'Owner',
     partnerOf,
   };
 }
@@ -135,6 +141,7 @@ export function toAccessDTO(access: AccessContext): WorkspaceAccessDTO {
     ownerName: access.ownerName,
     partner: access.partner,
     permissions: PARTNER_PERMISSION_KEYS.filter((k) => access.permissions[k]),
+    roleLabel: access.roleLabel,
   };
 }
 
@@ -159,15 +166,32 @@ export function accessLoader(ctx: AppContext, sessions: SessionService): Request
       return next();
     }
     req.access = access;
-    next();
+    runWithScope(
+      {
+        role: access.role,
+        actorId: access.actorId,
+        ownerId: access.ownerId,
+        isPartnerElsewhere: Boolean(access.partnerOf),
+      },
+      next,
+    );
   };
 }
 
 /** Refuses requests made for a partner workspace the person can't use (see accessLoader). */
+const inArea = (path: string, area: string) => path === area || path.startsWith(`${area}/`);
+
 export const workspaceGate: RequestHandler = (req, _res, next) => {
   if (!req.workspaceUnavailable) return next();
   const path = req.path;
-  if (path.startsWith('/auth') || path.startsWith('/system') || path === '/events') return next();
+  if (
+    path.startsWith('/auth') ||
+    path.startsWith('/system') ||
+    path === '/events' ||
+    inArea(path, '/together')
+  ) {
+    return next();
+  }
   throw new AppError(
     403,
     'WORKSPACE_UNAVAILABLE',
@@ -214,18 +238,54 @@ const PARTNER_AREAS = [
   '/tasks',
   '/task-categories',
   '/events',
+  '/together',
   '/notes',
   '/messages',
   // Transactions only, and only with "Manage financial transactions" (checked in the router).
   '/finance',
 ] as const;
 
+/**
+ * V2: whole modules a partner can work in when the owner allows it. Inside them every request
+ * works on the owner's records (the routers use the access context's owner), so the permission
+ * is the whole check. Anything that sends records to an AI model stays the owner's.
+ */
+const PARTNER_MODULE_AREAS: ReadonlyArray<readonly [string, PartnerPermission]> = [
+  ['/recipes', 'meals.manage'],
+  ['/meal-plans', 'meals.manage'],
+  ['/groceries', 'groceries.manage'],
+  ['/inventory', 'groceries.manage'],
+  ['/nutrition', 'nutrition.manage'],
+  ['/sleep', 'sleep.manage'],
+  ['/habits', 'habits.manage'],
+  ['/goals', 'habits.manage'],
+  ['/household', 'household.manage'],
+  ['/reports', 'analytics.view'],
+  ['/budgets', 'finance.manage'],
+  ['/bills', 'finance.manage'],
+  ['/savings', 'finance.manage'],
+];
+const AI_PATHS = [/\/analyze-photo$/, /\/photo-analyses\//, /^\/reports\/summary$/];
+
+/** The shared module a path belongs to (for the activity feed), if any. */
+export function partnerModuleArea(path: string): string | null {
+  const found = PARTNER_MODULE_AREAS.find(([area]) => inArea(path, area));
+  return found ? found[0].slice(1) : null;
+}
+
 /** Default-deny for partners: anything not listed above is owner-only. */
 export const partnerGate: RequestHandler = (req, _res, next) => {
   if (!req.access || req.access.role === 'OWNER') return next();
   const path = req.path;
-  if (!PARTNER_AREAS.some((area) => path === area || path.startsWith(`${area}/`))) {
+  if (PARTNER_AREAS.some((area) => inArea(path, area))) return next();
+  const module = PARTNER_MODULE_AREAS.find(([area]) => inArea(path, area));
+  if (!module || AI_PATHS.some((re) => re.test(path))) {
     throw AppError.forbidden('Your partner account cannot open this part of the app.');
+  }
+  if (!req.access.permissions[module[1]]) {
+    throw AppError.forbidden(
+      `${req.access.ownerName} hasn't given your account permission to do this.`,
+    );
   }
   next();
 };

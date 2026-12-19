@@ -170,6 +170,7 @@ export class AccountService {
           await this.audit.recordInTransaction(tx, {
             action: AUDIT_ACTIONS.partnerJoined,
             userId: user.id,
+            subjectUserId: invitation.ownerId,
             req,
             entityType: 'partner_invitation',
             entityId: invitation.id,

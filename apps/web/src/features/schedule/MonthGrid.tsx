@@ -11,6 +11,7 @@ import {
 import { TriangleAlert } from 'lucide-react';
 import { parseLocalDate, toLocalDate, type OccurrenceDTO } from '@sls/shared';
 import { cn } from '@sls/ui';
+import { PrivateBadge } from '../partner/sharing';
 import { daysBetween, eventColorStyle, formatDateLabel, moveTarget } from './calendar-utils';
 import type { CalendarHandlers } from './TimeGrid';
 
@@ -67,6 +68,7 @@ function Chip({
         <TriangleAlert aria-hidden className="size-3 shrink-0 text-warning" />
       )}
       {time && <span className="shrink-0 text-muted-foreground tabular">{time}</span>}
+      <PrivateBadge visibility={occ.visibility} compact />
       <span className="truncate">{occ.title}</span>
     </button>
   );

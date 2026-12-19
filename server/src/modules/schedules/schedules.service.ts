@@ -1,4 +1,9 @@
 import {
+  defaultVisibility,
+  mayChangeVisibility,
+  visibleToCaller,
+} from '../../lib/request-scope.ts';
+import {
   addDays,
   expandOccurrences,
   findConflictsBetween,
@@ -61,6 +66,8 @@ export interface ExpandedItem {
 interface ExcludeOptions {
   scheduleId?: string;
   occurrence?: { scheduleId: string; originalStartMs: number };
+  /** V2: only what the person shares with their partner (for the partner's views). */
+  sharedOnly?: boolean;
 }
 
 const duplicateError = (title: string, duplicateOf?: string) =>
@@ -87,7 +94,7 @@ export class ScheduleService {
 
   private async getRow(userId: string, id: string): Promise<ScheduleRow> {
     const row = await this.ctx.prisma.schedule.findFirst({
-      where: { id, userId },
+      where: { id, userId, ...visibleToCaller() },
       include: scheduleInclude,
     });
     if (!row) throw AppError.notFound('Schedule not found');
@@ -103,6 +110,7 @@ export class ScheduleService {
     userId: string,
     rangeStart: Date,
     rangeEnd: Date,
+    sharedOnly = false,
   ): Promise<ScheduleRow[]> {
     const slack = MAX_MOVE_DAYS * DAY_MS;
     const earliestUntil = localDateToDb(
@@ -111,6 +119,7 @@ export class ScheduleService {
     return this.ctx.prisma.schedule.findMany({
       where: {
         userId,
+        ...(sharedOnly ? { visibility: 'SHARED' as const } : visibleToCaller()),
         OR: [
           { recurrenceFrequency: null, startAt: { lt: rangeEnd }, endAt: { gte: rangeStart } },
           {
@@ -131,7 +140,7 @@ export class ScheduleService {
     rangeEnd: Date,
     exclude: ExcludeOptions = {},
   ): Promise<ExpandedItem[]> {
-    const rows = await this.loadSeriesForRange(userId, rangeStart, rangeEnd);
+    const rows = await this.loadSeriesForRange(userId, rangeStart, rangeEnd, exclude.sharedOnly);
     const items: ExpandedItem[] = [];
     for (const row of rows) {
       if (row.id === exclude.scheduleId) continue;
@@ -234,6 +243,7 @@ export class ScheduleService {
       createdBy: personRef(row.createdBy),
       updatedBy: personRef(row.updatedBy),
       assignee: personRef(row.assignee),
+      visibility: row.visibility,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -372,6 +382,7 @@ export class ScheduleService {
     const candidates = await this.ctx.prisma.schedule.findMany({
       where: {
         userId,
+        ...visibleToCaller(),
         recurrenceSignature: signature,
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
@@ -430,6 +441,7 @@ export class ScheduleService {
           reminderMinutes: input.reminderMinutes ?? null,
           priority: input.priority,
           assigneeId: input.assigneeId ?? null,
+          visibility: defaultVisibility(input.visibility),
           createdById: currentActor(userId),
           updatedById: currentActor(userId),
           ...(isRoutine && input.steps?.length
@@ -557,6 +569,10 @@ export class ScheduleService {
             reminderMinutes: merged.reminderMinutes ?? null,
             priority: merged.priority,
             assigneeId: merged.assigneeId ?? null,
+            // Only the owner decides who sees it; a partner's edit keeps it as it was.
+            ...(mayChangeVisibility() && merged.visibility
+              ? { visibility: merged.visibility }
+              : {}),
             updatedById: currentActor(userId),
           },
         });
@@ -570,7 +586,9 @@ export class ScheduleService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
-    const { count } = await this.ctx.prisma.schedule.deleteMany({ where: { id, userId } });
+    const { count } = await this.ctx.prisma.schedule.deleteMany({
+      where: { id, userId, ...visibleToCaller() },
+    });
     if (count === 0) throw AppError.notFound('Schedule not found');
   }
 

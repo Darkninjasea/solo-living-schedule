@@ -12,13 +12,30 @@ type Topic =
 
 /** Which cached screens to refresh for each kind of change. */
 const AFFECTS: Record<Topic, string[]> = {
-  schedules: ['occurrences', 'schedules', 'dashboard', 'reports', 'command-center'],
-  tasks: ['tasks', 'dashboard', 'reports', 'command-center'],
-  notes: ['notes', 'command-center'],
+  schedules: ['occurrences', 'schedules', 'dashboard', 'reports', 'command-center', 'together'],
+  tasks: ['tasks', 'dashboard', 'reports', 'command-center', 'together'],
+  notes: ['notes', 'command-center', 'together'],
   messages: ['messages', 'command-center'],
   notifications: ['notifications'],
-  workspace: ['workspace', 'auth'],
-  finance: ['finance', 'dashboard', 'reports'],
+  // Membership, permissions, and (V2) a partner's change in a shared module.
+  workspace: [
+    'workspace',
+    'auth',
+    'together',
+    'recipes',
+    'meal-plans',
+    'groceries',
+    'inventory',
+    'nutrition',
+    'household',
+    'habits',
+    'goals',
+    'sleep',
+    'budgets',
+    'bills',
+    'savings',
+  ],
+  finance: ['finance', 'dashboard', 'reports', 'together'],
 };
 
 function refresh(qc: QueryClient, topic: Topic) {

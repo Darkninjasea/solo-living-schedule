@@ -1,3 +1,6 @@
+import { AppError } from '../../utils/errors.ts';
+import { can, getAccess } from '../partner/access.ts';
+import type { PartnerPermission } from '@sls/shared';
 import { Router } from 'express';
 import {
   foodInputSchema,
@@ -32,7 +35,16 @@ import type { Services } from '../../services/index.ts';
 import { parseWith } from '../../utils/http.ts';
 
 type Req = Parameters<typeof getAuth>[0];
-const userId = (req: Req) => getAuth(req).user.id;
+// V2: the owner whose records this request works on (themselves, or the owner a partner helps).
+const userId = (req: Req) => getAccess(req).ownerId;
+/** V2: a step that reaches into another module needs that module's permission too. */
+const alsoNeeds = (req: Req, permission: PartnerPermission, what: string) => {
+  if (!can(req, permission)) {
+    throw AppError.forbidden(
+      `${getAccess(req).ownerName} hasn't given your account permission to ${what}.`,
+    );
+  }
+};
 
 /** /recipes: the recipe library. */
 export function createRecipesRouter(services: Services): Router {
@@ -163,7 +175,9 @@ export function createMealPlansRouter(services: Services): Router {
   });
   router.post('/:id/eaten', async (req, res) => {
     const { id } = parseWith(idParamSchema, req.params);
-    res.json(await plans.markEaten(userId(req), id, parseWith(mealEatenSchema, req.body)));
+    const input = parseWith(mealEatenSchema, req.body);
+    if (input.logNutrition) alsoNeeds(req, 'nutrition.manage', 'log nutrition');
+    res.json(await plans.markEaten(userId(req), id, input));
   });
   router.post('/:id/skip', async (req, res) => {
     const { id } = parseWith(idParamSchema, req.params);
@@ -189,6 +203,7 @@ export function createGroceriesRouter(services: Services): Router {
       .json(await g.createList(userId(req), parseWith(shoppingListInputSchema, req.body)));
   });
   router.post('/lists/from-plan', async (req, res) => {
+    alsoNeeds(req, 'meals.manage', 'read the meal plan');
     res
       .status(201)
       .json(await g.listFromPlan(userId(req), parseWith(listFromPlanSchema, req.body)));
@@ -214,7 +229,9 @@ export function createGroceriesRouter(services: Services): Router {
   });
   router.post('/lists/:id/complete', async (req, res) => {
     const { id } = parseWith(idParamSchema, req.params);
-    res.json(await g.complete(userId(req), id, parseWith(completeListSchema, req.body)));
+    const input = parseWith(completeListSchema, req.body);
+    if (input.recordExpense) alsoNeeds(req, 'finance.manage', 'record expenses');
+    res.json(await g.complete(userId(req), id, input));
   });
   router.patch('/items/:id', async (req, res) => {
     const { id } = parseWith(idParamSchema, req.params);

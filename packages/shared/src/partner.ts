@@ -32,6 +32,14 @@ export const PARTNER_PERMISSION_KEYS = [
   'routines.suggest',
   'events.view',
   'finance.manage',
+  'meals.manage',
+  'groceries.manage',
+  'nutrition.manage',
+  'sleep.manage',
+  'habits.manage',
+  'household.manage',
+  'analytics.view',
+  'ai.access',
   'security.manage',
   'account.delete',
   'system.settings',
@@ -113,9 +121,59 @@ export const PARTNER_PERMISSIONS: readonly PermissionDefinition[] = [
   },
   {
     key: 'finance.manage',
-    label: 'Manage financial transactions',
-    description: 'View and record income and expenses.',
+    label: 'Manage finances',
+    description: 'Income and expenses, bills, budgets and savings goals.',
     defaultAllowed: false,
+  },
+  {
+    key: 'meals.manage',
+    label: 'Manage meals',
+    description: 'Plan meals and keep the recipe library.',
+    defaultAllowed: false,
+  },
+  {
+    key: 'groceries.manage',
+    label: 'Manage groceries',
+    description: 'Shopping lists and what’s in the pantry.',
+    defaultAllowed: false,
+  },
+  {
+    key: 'nutrition.manage',
+    label: 'Manage nutrition records',
+    description: 'Food and water logs and daily targets.',
+    defaultAllowed: false,
+  },
+  {
+    key: 'sleep.manage',
+    label: 'Manage sleep records',
+    description: 'Sleep logs, the sleep goal and bedtime reminders.',
+    defaultAllowed: false,
+  },
+  {
+    key: 'habits.manage',
+    label: 'Manage habits and goals',
+    description: 'Track habits and goals with you.',
+    defaultAllowed: false,
+  },
+  {
+    key: 'household.manage',
+    label: 'Manage household chores',
+    description: 'The chore list and who did what.',
+    defaultAllowed: false,
+  },
+  {
+    key: 'analytics.view',
+    label: 'View reports',
+    description: 'Weekly and monthly reports built from your records.',
+    defaultAllowed: false,
+  },
+  {
+    key: 'ai.access',
+    label: 'Use the AI assistant',
+    description:
+      'Coming in a later update: the assistant will answer only from what your partner may see.',
+    defaultAllowed: false,
+    locked: true,
   },
   {
     key: 'security.manage',
@@ -139,6 +197,48 @@ export const PARTNER_PERMISSIONS: readonly PermissionDefinition[] = [
     locked: true,
   },
 ];
+
+/** V2 partner roles: presets of permissions, or Custom (the owner's own choice). */
+export const PARTNER_ROLES = ['PARTNER', 'VIEWER', 'HOUSEHOLD', 'CUSTOM'] as const;
+export type PartnerRole = (typeof PARTNER_ROLES)[number];
+export type PresetRole = Exclude<PartnerRole, 'CUSTOM'>;
+
+const DEFAULT_KEYS = (): PartnerPermission[] =>
+  PARTNER_PERMISSIONS.filter((p) => p.defaultAllowed && !p.locked).map((p) => p.key);
+
+export const ROLE_PRESETS: Record<
+  PresetRole,
+  { label: string; description: string; permissions: readonly PartnerPermission[] }
+> = {
+  PARTNER: {
+    label: 'Partner',
+    description: 'Plans the days with you: schedule, tasks, reminders and notes.',
+    permissions: DEFAULT_KEYS(),
+  },
+  VIEWER: {
+    label: 'Viewer',
+    description: 'Sees your shared schedule and tasks, and changes nothing.',
+    permissions: ['schedule.view', 'events.view', 'productivity.view'],
+  },
+  HOUSEHOLD: {
+    label: 'Household helper',
+    description: 'Everything a Partner can do, plus meals, groceries and chores.',
+    permissions: [...DEFAULT_KEYS(), 'meals.manage', 'groceries.manage', 'household.manage'],
+  },
+};
+
+/** The preset these permissions match exactly, or CUSTOM. */
+export function roleForPermissions(allowed: Record<PartnerPermission, boolean>): PartnerRole {
+  for (const role of ['PARTNER', 'VIEWER', 'HOUSEHOLD'] as const) {
+    const wanted = new Set(ROLE_PRESETS[role].permissions);
+    if (PARTNER_PERMISSION_KEYS.every((k) => Boolean(allowed[k]) === wanted.has(k))) return role;
+  }
+  return 'CUSTOM';
+}
+
+export function roleLabel(role: PartnerRole, customName?: string | null): string {
+  return role === 'CUSTOM' ? customName?.trim() || 'Custom role' : ROLE_PRESETS[role].label;
+}
 
 export const isPartnerPermission = (v: unknown): v is PartnerPermission =>
   typeof v === 'string' && (PARTNER_PERMISSION_KEYS as readonly string[]).includes(v);
@@ -171,6 +271,8 @@ export interface WorkspaceAccessDTO {
   partner: { id: string; displayName: string } | null;
   /** For a partner: what she may do. For the owner: everything. */
   permissions: PartnerPermission[];
+  /** "Owner", or the partner's role ("Partner", "Household helper", a custom name). */
+  roleLabel: string;
 }
 
 export interface PartnerDTO {
@@ -202,6 +304,9 @@ export type InvitationDelivery = (typeof INVITATION_DELIVERIES)[number];
 
 export interface WorkspaceResponse {
   workspaceId: string;
+  /** The partner's role and, for CUSTOM, its name. */
+  partnerRole: PartnerRole;
+  partnerRoleName: string | null;
   /** SOLO: private. PARTNER: shared with a partner, or waiting for one. */
   type: WorkspaceType;
   name: string | null;

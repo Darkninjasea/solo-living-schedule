@@ -27,6 +27,7 @@ import { LiveHub } from '../modules/partner/live.ts';
 import { BackupService } from '../modules/backup/backup.service.ts';
 import { CommunicationService } from '../modules/partner/communication.service.ts';
 import { CommandCenterService } from '../modules/partner/command-center.service.ts';
+import { TogetherService } from '../modules/partner/together.service.ts';
 import { createAiProvider, type AiProvider } from '../modules/intelligence/ai-provider.ts';
 import { AssistantService } from '../modules/intelligence/assistant.service.ts';
 import { CookingService } from '../modules/intelligence/cooking.service.ts';
@@ -76,6 +77,7 @@ export interface Services {
   collab: CollaborationService;
   communication: CommunicationService;
   commandCenter: CommandCenterService;
+  together: TogetherService;
   intelligence: {
     core: IntelligenceCore;
     reports: ReportService;
@@ -153,6 +155,7 @@ export function createServices(
     account: new AccountService(ctx, sessions, audit, mailer, partner),
     communication: new CommunicationService(ctx),
     commandCenter: new CommandCenterService(ctx, schedules, tasks),
+    together: new TogetherService(ctx, schedules, household),
     dashboard: new DashboardService(
       ctx,
       sessions,

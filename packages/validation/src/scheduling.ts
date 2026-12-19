@@ -88,6 +88,8 @@ const scheduleFieldRules = {
   priority: z.enum(TASK_PRIORITIES),
   /** Who it is for: the owner (null) or the partner. Checked against the workspace. */
   assigneeId: z.uuid().nullable().optional(),
+  /** V2: PRIVATE hides it from the partner. Missing: the default for the person's role. */
+  visibility: z.enum(['PRIVATE', 'SHARED']).nullable().optional(),
 };
 
 const scheduleFields = {
@@ -200,6 +202,7 @@ export const schedulePatchSchema = z
     steps: scheduleFieldRules.steps,
     priority: scheduleFieldRules.priority.optional(),
     assigneeId: scheduleFieldRules.assigneeId,
+    visibility: scheduleFieldRules.visibility,
     confirmConflicts: z.boolean().optional(),
   })
   .strict();
@@ -269,6 +272,8 @@ const taskFields = {
     .optional(),
   /** Who should do it: the owner (null) or the partner. Checked against the workspace. */
   assigneeId: z.uuid().nullable().optional(),
+  /** V2: PRIVATE hides it from the partner. Missing: the default for the person's role. */
+  visibility: z.enum(['PRIVATE', 'SHARED']).nullable().optional(),
 };
 
 const dueTimeNeedsDate = (t: { dueDate?: string | null; dueTime?: string | null }) =>
@@ -291,6 +296,7 @@ export const taskPatchSchema = z
     dueTime: taskFields.dueTime,
     remindAt: taskFields.remindAt,
     assigneeId: taskFields.assigneeId,
+    visibility: taskFields.visibility,
   })
   .strict()
   .refine((t) => Object.keys(t).length > 0, 'Nothing to update');

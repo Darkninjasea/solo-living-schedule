@@ -4,6 +4,7 @@ import { useMe, useSetupStatus } from '../hooks/useAuth';
 import { errorMessage } from '../services/api';
 import { postLoginPath } from '../services/navigation';
 import { FullScreenLoader, ServerUnavailable } from './FullScreenStatus';
+import { PARTNER_PAGE_PERMISSION } from './partner-nav';
 
 function useGateState() {
   const setup = useSetupStatus();
@@ -59,6 +60,21 @@ export function RequireSignedIn() {
 export function OwnerOnly() {
   const me = useMe();
   if (me.data?.access.role === 'PARTNER') return <Navigate to="/" replace />;
+  return <Outlet />;
+}
+
+/**
+ * V2: the owner's module pages. A partner reaches one only with the permission it needs
+ * (PARTNER_PAGE_PERMISSION); pages without one (health, backups, the AI) stay the owner's.
+ */
+export function OwnerOrShared() {
+  const me = useMe();
+  const { pathname } = useLocation();
+  const access = me.data?.access;
+  if (access?.role === 'PARTNER') {
+    const needed = PARTNER_PAGE_PERMISSION[pathname];
+    if (!needed || !access.permissions.includes(needed)) return <Navigate to="/" replace />;
+  }
   return <Outlet />;
 }
 

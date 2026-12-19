@@ -33,6 +33,8 @@ import {
 } from '@sls/ui';
 import { useFormErrors } from '../../hooks/useFormErrors';
 import { useAccess } from '../../hooks/useAccess';
+import { VisibilityField } from '../partner/sharing';
+import { useSharing } from '../partner/useSharing';
 import { useWorkspacePeople } from '../partner/usePeople';
 import { ApiError, errorMessage } from '../../services/api';
 import { schedulesApi } from '../../services/endpoints';
@@ -72,6 +74,8 @@ interface FormState {
   priority: TaskPriority;
   /** '' = the owner */
   assigneeId: string;
+  /** '' = the server's default */
+  visibility: '' | 'PRIVATE' | 'SHARED';
 }
 
 export interface EventDialogDefaults {
@@ -79,6 +83,10 @@ export interface EventDialogDefaults {
   routinePeriod?: 'MORNING' | 'EVENING';
   date: string;
   time?: string;
+  /** V2: e.g. "Plan something" in a free-together slot starts shared */
+  visibility?: 'PRIVATE' | 'SHARED';
+  /** Length in minutes (default one hour) */
+  durationMinutes?: number;
 }
 
 const WEEKDAY_OPTIONS = [1, 2, 3, 4, 5, 6, 0].map((d) => ({
@@ -112,7 +120,7 @@ function defaultsToForm(d: EventDialogDefaults): FormState {
   const period = d.routinePeriod ?? 'MORNING';
   const start =
     d.time ?? (kind === 'ROUTINE' ? (period === 'MORNING' ? '06:00' : '21:00') : '09:00');
-  const end = addMinutes(start, kind === 'ROUTINE' ? 30 : 60);
+  const end = addMinutes(start, kind === 'ROUTINE' ? 30 : (d.durationMinutes ?? 60));
   return {
     kind,
     routinePeriod: period,
@@ -132,6 +140,7 @@ function defaultsToForm(d: EventDialogDefaults): FormState {
     reminder: kind === 'ROUTINE' ? '0' : '',
     priority: 'MEDIUM',
     assigneeId: '',
+    visibility: d.visibility ?? '',
     location: '',
     description: '',
     steps: kind === 'ROUTINE' ? [{ key: newKey(), title: '', durationMinutes: '' }] : [],
@@ -169,6 +178,7 @@ function scheduleToForm(s: ScheduleDTO): FormState {
     reminder: s.reminderMinutes === null ? '' : String(s.reminderMinutes),
     priority: s.priority,
     assigneeId: s.assignee?.id ?? '',
+    visibility: s.visibility,
     location: s.location ?? '',
     description: s.description ?? '',
     steps: s.steps.map((step) => ({
@@ -209,6 +219,7 @@ function toPayload(f: FormState) {
     reminderMinutes: f.reminder === '' ? null : Number(f.reminder),
     priority: f.priority,
     assigneeId: f.assigneeId || null,
+    ...(f.visibility ? { visibility: f.visibility } : {}),
     ...(isRoutine
       ? {
           steps: f.steps
@@ -251,6 +262,7 @@ function EventDialogBody({ state, onClose }: { state: EventDialogState; onClose:
   const refresh = useRefreshSchedule();
   const { can } = useAccess();
   const people = useWorkspacePeople();
+  const sharing = useSharing();
   const { guard, conflictDialog } = useConflictGuard();
   const { errors, validate, fromServer } = useFormErrors();
   const [form, setForm] = useState<FormState>(() =>
@@ -718,6 +730,12 @@ function EventDialogBody({ state, onClose }: { state: EventDialogState; onClose:
                 </div>
               )}
             </div>
+
+            <VisibilityField
+              id="event-visibility"
+              value={form.visibility || sharing.defaultVisibility}
+              onChange={(v) => set('visibility', v)}
+            />
 
             {!isRoutine && (
               <Field

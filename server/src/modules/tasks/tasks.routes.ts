@@ -36,6 +36,7 @@ export function createTasksRouter(services: Services): Router {
     link: '/tasks',
     sourceType: 'task',
     sourceId: t.id,
+    visibility: t.visibility,
   });
   const remindersAllowed = (req: Request, remindAt: unknown) => {
     if (remindAt !== undefined && remindAt !== null && !can(req, 'reminders.manage')) {

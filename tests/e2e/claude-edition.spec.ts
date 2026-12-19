@@ -59,6 +59,16 @@ test('opens straight to the dashboard: no sign-in, no password, nothing invented
   await expect(page.getByRole('region', { name: "Today's schedule" })).toBeVisible();
 });
 
+test('Together explains that this edition has no partner', async ({ page }) => {
+  await page.goto('/#together');
+  await expect(page.getByRole('heading', { name: 'Together', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Share your days with someone' })).toBeVisible();
+  // No sharing choice in the forms: there is nobody to share with.
+  await page.goto('/#tasks');
+  await page.getByRole('button', { name: 'New task' }).click();
+  await expect(page.getByRole('dialog').getByText('Who can see it')).toHaveCount(0);
+});
+
 test('pages keep a plain #name, so a link or reload reopens the same page', async ({ page }) => {
   await page.goto('/');
   await nav(page)

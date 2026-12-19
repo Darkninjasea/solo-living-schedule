@@ -12,6 +12,7 @@ import {
 import { TriangleAlert } from 'lucide-react';
 import { layoutLanes, minutesIntoLocalDay, type OccurrenceDTO } from '@sls/shared';
 import { cn } from '@sls/ui';
+import { PrivateBadge } from '../partner/sharing';
 import {
   daysBetween,
   eventColorStyle,
@@ -94,6 +95,7 @@ function EventBlock({
     >
       <span className="flex items-center gap-1 font-medium">
         {conflict && <TriangleAlert aria-hidden className="size-3 shrink-0 text-warning" />}
+        <PrivateBadge visibility={occ.visibility} compact />
         <span className="truncate">{occ.title}</span>
       </span>
       {height >= 34 && (

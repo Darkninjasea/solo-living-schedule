@@ -55,6 +55,7 @@ model User {
   passwordResets      PasswordReset[]
   sessions            Session[]
   auditLogs           AuditLog[]
+  auditSubjectLogs    AuditLog[]                @relation("auditSubject")
   taskCategories      TaskCategory[]
   schedules           Schedule[]
   tasks               Task[]
@@ -217,21 +218,26 @@ model Session {
 // ── Security ─────────────────────────────────────────────────────────────────
 
 model AuditLog {
-  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  id            BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
   /// NULL for events without an authenticated owner (e.g. a failed login for an unknown email).
-  userId     String?  @map("user_id") @db.Char(36)
-  action     String   @db.VarChar(64)
-  entityType String?  @map("entity_type") @db.VarChar(64)
-  entityId   String?  @map("entity_id") @db.VarChar(64)
-  ipAddress  String?  @map("ip_address") @db.VarChar(45)
-  userAgent  String?  @map("user_agent") @db.VarChar(255)
+  /// Who did it.
+  userId        String?  @map("user_id") @db.Char(36)
+  /// Whose records it changed: the workspace owner when a partner acted there.
+  subjectUserId String?  @map("subject_user_id") @db.Char(36)
+  action        String   @db.VarChar(64)
+  entityType    String?  @map("entity_type") @db.VarChar(64)
+  entityId      String?  @map("entity_id") @db.VarChar(64)
+  ipAddress     String?  @map("ip_address") @db.VarChar(45)
+  userAgent     String?  @map("user_agent") @db.VarChar(255)
   /// Small, non-sensitive context. Never store passwords, tokens or health details here.
-  metadata   Json?
-  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  metadata      Json?
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user    User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  subject User? @relation("auditSubject", fields: [subjectUserId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
+  @@index([subjectUserId, createdAt])
   @@index([action, createdAt])
   @@map("audit_logs")
 }
@@ -339,6 +345,8 @@ model Schedule {
   reminderMinutes     Int?                 @map("reminder_minutes") @db.UnsignedSmallInt
   /// Progress of a one-time event; recurring series keep it per occurrence.
   status              ActivityStatus       @default(PENDING)
+  /// PRIVATE hides it from the partner; SHARED shows it in their view of this workspace.
+  visibility          Visibility           @default(SHARED)
   priority            TaskPriority         @default(MEDIUM)
   /// Who added it and who changed it last (the owner or the partner).
   createdById         String?              @map("created_by_id") @db.Char(36)
@@ -368,6 +376,7 @@ model Schedule {
   @@index([userId, startAt])
   @@index([userId, kind])
   @@index([categoryId])
+  @@index([userId, visibility])
   @@map("schedules")
 }
 
@@ -434,6 +443,8 @@ model Task {
   dueHasTime    Boolean      @default(false) @map("due_has_time")
   remindAt      DateTime?    @map("remind_at") @db.DateTime(3)
   completedAt   DateTime?    @map("completed_at") @db.DateTime(3)
+  /// PRIVATE hides it from the partner; SHARED shows it in their view of this workspace.
+  visibility    Visibility   @default(SHARED)
   createdById   String?      @map("created_by_id") @db.Char(36)
   updatedById   String?      @map("updated_by_id") @db.Char(36)
   /// Who should do it; NULL means the owner.
@@ -451,6 +462,7 @@ model Task {
   assistantNotes AssistantNote[]
 
   @@index([userId, completedAt, dueAt])
+  @@index([userId, visibility])
   @@index([createdById])
   @@index([updatedById])
   @@index([assigneeId])
@@ -1625,12 +1637,15 @@ enum WorkspaceType {
 }
 
 model SharedWorkspace {
-  id        String        @id @default(uuid(7)) @db.Char(36)
-  ownerId   String        @unique @map("owner_id") @db.Char(36)
+  id              String        @id @default(uuid(7)) @db.Char(36)
+  ownerId         String        @unique @map("owner_id") @db.Char(36)
   /// SOLO: private to the owner. PARTNER: shared with one partner (or waiting for one).
-  type      WorkspaceType @default(SOLO)
-  name      String?       @db.VarChar(80)
-  createdAt DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  type            WorkspaceType @default(SOLO)
+  name            String?       @db.VarChar(80)
+  /// The partner's role; CUSTOM once the owner changes permissions away from a preset.
+  partnerRole     PartnerRole   @default(PARTNER) @map("partner_role")
+  partnerRoleName String?       @map("partner_role_name") @db.VarChar(40)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.DateTime(3)
 
   owner          User                @relation("workspaceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   members        WorkspaceMember[]
@@ -1681,6 +1696,20 @@ model PartnerInvitation {
 
   @@index([workspaceId, createdAt])
   @@map("partner_invitations")
+}
+
+/// Who can see a schedule or task: just its owner, or also their connected partner.
+enum Visibility {
+  PRIVATE
+  SHARED
+}
+
+/// The partner's role: a preset set of permissions, or CUSTOM (the owner's own choice).
+enum PartnerRole {
+  PARTNER
+  VIEWER
+  HOUSEHOLD
+  CUSTOM
 }
 
 enum InvitationDelivery {

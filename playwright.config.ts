@@ -97,6 +97,13 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
+      // V2 Phase 2: private and shared records, roles and the Together page (Cara and Dan).
+      name: 'together',
+      testMatch: 'together.spec.ts',
+      dependencies: ['accounts'],
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
       // The Claude edition: same screens, no server, data in the page (localStorage here).
       name: 'claude-edition',
       testMatch: 'claude-edition.spec.ts',

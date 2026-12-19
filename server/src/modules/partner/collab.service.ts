@@ -16,6 +16,8 @@ import { getAccess, type AccessContext } from './access.ts';
 import type { LiveHub, LiveTopic } from './live.ts';
 
 export interface CollabNotice {
+  /** V2: a private record never notifies the other person. */
+  visibility?: 'PRIVATE' | 'SHARED';
   type: NotificationType;
   title: string;
   body?: string | null;
@@ -116,7 +118,12 @@ export class CollaborationService {
       req,
       entityType: action.entityType,
       entityId: action.entityId,
-      metadata: { role: access.role, ...(action.metadata ?? {}) },
+      metadata: {
+        role: access.role,
+        // The activity feed shows someone's own records only while they're shared.
+        ...(action.notice?.visibility ? { visibility: action.notice.visibility } : {}),
+        ...(action.metadata ?? {}),
+      },
     });
     if (action.notice) await this.notify(access, action.notice);
     this.live.publish(access.workspaceId, { topic: action.topic, actorId: access.actorId });
@@ -124,7 +131,7 @@ export class CollaborationService {
 
   async notify(access: AccessContext, notice: CollabNotice) {
     const to = this.otherPerson(access);
-    if (!to) return;
+    if (!to || notice.visibility === 'PRIVATE') return;
     try {
       if (!notificationAllowed(await this.preferences(to), notice.type)) return;
       await this.notifications.createMany([

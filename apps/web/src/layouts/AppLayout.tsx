@@ -13,12 +13,14 @@ import {
   useNotificationWatcher,
 } from '../features/notifications/useNotifications';
 import { useLiveUpdates } from '../features/partner/useLiveUpdates';
+import { useSpaceFromLink } from '../features/account/session';
 import { OfflineStatus, useOutboxSync } from '../features/offline/useOffline';
 
 export function AppLayout() {
   useNotificationWatcher();
   useDesktopNavigation();
   useLiveUpdates();
+  useSpaceFromLink();
   useOutboxSync();
   useSpotlight();
   const navOpen = useUiStore((s) => s.navOpen);

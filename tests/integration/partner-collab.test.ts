@@ -360,7 +360,7 @@ describe('Partner notes, messages and Command Center', () => {
     expect((await partner.patch(`/tasks/${task.id}`, { assigneeId: partnerId })).status).toBe(403);
   });
 
-  it('shares transactions only with "Manage financial transactions"; bills, budgets and savings never', async () => {
+  it('shares money only with "Manage finances", which covers bills, budgets and savings', async () => {
     const lunch = {
       type: 'EXPENSE',
       amount: '150.00',
@@ -385,9 +385,16 @@ describe('Partner notes, messages and Command Center', () => {
     expect((await partner.delete(`/finance/transactions/${id}`)).status).toBe(409);
     expect((await partner.delete(`/finance/transactions/${id}?confirm=true`)).status).toBe(204);
 
-    for (const path of ['/budgets/' + today.slice(0, 7), '/bills', '/savings/goals']) {
+    // V2: "Manage finances" also covers bills, budgets and savings goals (the owner's).
+    for (const path of ['/bills', '/savings/goals']) {
+      expect((await partner.get(path)).status, path).toBe(200);
+    }
+    // Without it, none of them.
+    await owner.patch('/workspace/permissions', { permissions: { 'finance.manage': false } });
+    for (const path of ['/finance/transactions', '/bills', '/savings/goals']) {
       expect((await partner.get(path)).status, path).toBe(403);
     }
+    await owner.patch('/workspace/permissions', { permissions: { 'finance.manage': true } });
     const log = (await owner.get('/audit-logs?actor=partner')).body.items as Array<{
       action: string;
     }>;

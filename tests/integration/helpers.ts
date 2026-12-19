@@ -109,7 +109,14 @@ type Method = 'post' | 'put' | 'patch' | 'delete';
  */
 export class ApiClient {
   readonly agent: ReturnType<typeof request.agent>;
-  csrfToken: string | null = null;
+  /** Shared by every view of the same signed-in browser (see inSpace). */
+  private tokenBox: { value: string | null } = { value: null };
+  get csrfToken(): string | null {
+    return this.tokenBox.value;
+  }
+  set csrfToken(value: string | null) {
+    this.tokenBox.value = value;
+  }
 
   /**
    * V2: 'workspace' makes every request in the partner's view of the owner's workspace
@@ -120,6 +127,17 @@ export class ApiClient {
     public space: 'workspace' | null = null,
   ) {
     this.agent = request.agent(app);
+  }
+
+  /** The same signed-in person (same cookies), looking at another space. */
+  inSpace(space: 'workspace' | 'personal'): ApiClient {
+    const view = Object.create(ApiClient.prototype) as ApiClient;
+    Object.assign(view, {
+      agent: this.agent,
+      tokenBox: this.tokenBox,
+      space: space === 'personal' ? null : space,
+    });
+    return view;
   }
 
   async refreshCsrf(): Promise<string> {

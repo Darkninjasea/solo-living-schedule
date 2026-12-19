@@ -62,6 +62,8 @@ import {
 import { createCategoriesRouter, createTasksRouter } from './modules/tasks/tasks.routes.ts';
 import { createMessagesRouter, createNotesRouter } from './modules/partner/communication.routes.ts';
 import { createPartnerRouter } from './modules/partner/command-center.routes.ts';
+import { moduleActivity } from './modules/partner/module-activity.ts';
+import { createTogetherRouter } from './modules/partner/together.routes.ts';
 import { AppError } from './utils/errors.ts';
 import { idempotency } from './middleware/idempotency.ts';
 import { createBackupRouter } from './modules/backup/backup.routes.ts';
@@ -207,6 +209,7 @@ export function createApp(
   api.use(csrfProtection(ctx, services.csrf));
   api.use(workspaceGate);
   api.use(partnerGate);
+  api.use(moduleActivity(services));
   api.use(idempotency(ctx));
 
   api.use('/system', createSystemRouter(ctx));
@@ -228,6 +231,7 @@ export function createApp(
   api.use('/users', requireAuth, createUsersRouter(services));
   api.use('/events', requireAuth, services.live.router());
   api.use('/partner', requireAuth, createPartnerRouter(services));
+  api.use('/together', requireAuth, createTogetherRouter(services));
   api.use('/notes', requireAuth, createNotesRouter(services));
   api.use(
     '/backup',

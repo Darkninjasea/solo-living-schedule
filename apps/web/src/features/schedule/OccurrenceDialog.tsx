@@ -30,6 +30,7 @@ import {
 } from '@sls/ui';
 import { useAccess } from '../../hooks/useAccess';
 import { PeopleLine } from '../partner/people';
+import { PrivateBadge } from '../partner/sharing';
 import { errorMessage } from '../../services/api';
 import { schedulesApi } from '../../services/endpoints';
 import { formatDateLabel, formatTimeRange } from './calendar-utils';
@@ -197,6 +198,7 @@ function Body({
             {occ.reminderMinutes !== null && (
               <Badge variant="muted">{describeReminder(occ.reminderMinutes)}</Badge>
             )}
+            <PrivateBadge visibility={occ.visibility} />
           </div>
 
           {can('schedule.edit') ? (

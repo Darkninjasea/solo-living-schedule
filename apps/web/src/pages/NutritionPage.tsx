@@ -60,6 +60,7 @@ import { useFormErrors } from '../hooks/useFormErrors';
 import { errorMessage } from '../services/api';
 import { nutritionApi, recipesApi } from '../services/endpoints';
 import { queryKeys } from '../services/query-client';
+import { useAccess } from '../hooks/useAccess';
 
 type DialogState =
   | { kind: 'log'; meal: MealSlot }
@@ -544,6 +545,7 @@ function LogFoodDialog({
     nutritionSource: 'ESTIMATE' as NutritionSource,
   });
   const [saving, setSaving] = useState(false);
+  const mayReadRecipes = useAccess().can('meals.manage');
 
   const foods = useQuery({
     queryKey: queryKeys.foods(search.trim()),
@@ -553,7 +555,7 @@ function LogFoodDialog({
   const recipes = useQuery({
     queryKey: queryKeys.recipes({}),
     queryFn: () => recipesApi.list({}),
-    enabled: source === 'RECIPE',
+    enabled: source === 'RECIPE' && mayReadRecipes,
   });
 
   const picked: { per: NutritionDTO; source: NutritionSource } | null = (() => {
@@ -631,9 +633,9 @@ function LogFoodDialog({
             value={source}
             onValueChange={setSource}
             options={[
-              { value: 'FOOD', label: 'My foods' },
-              { value: 'RECIPE', label: 'Recipes' },
-              { value: 'MANUAL', label: 'Enter manually' },
+              { value: 'FOOD' as const, label: 'My foods' },
+              ...(mayReadRecipes ? [{ value: 'RECIPE' as const, label: 'Recipes' }] : []),
+              { value: 'MANUAL' as const, label: 'Enter manually' },
             ]}
           />
           <div className="grid gap-3 sm:grid-cols-2">

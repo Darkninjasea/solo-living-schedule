@@ -56,6 +56,7 @@ import {
 import { errorMessage } from '../services/api';
 import { tasksApi } from '../services/endpoints';
 import { queryKeys } from '../services/query-client';
+import { PrivateBadge } from '../features/partner/sharing';
 
 function useRefreshTasks() {
   const qc = useQueryClient();
@@ -150,6 +151,7 @@ function TaskRow({
             </span>
           )}
           {shared && task.assignee && <Badge variant="outline">For {name(task.assignee)}</Badge>}
+          <PrivateBadge visibility={task.visibility} />
           {shared && done && task.completedBy && task.completedBy.id !== userId && (
             <span>Done by {task.completedBy.displayName}</span>
           )}

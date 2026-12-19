@@ -6,6 +6,10 @@ import type {
   InvitationPreview,
   NotificationPreferences,
   PartnerPermission,
+  PartnerRole,
+  TogetherOverview,
+  TimelineResponse,
+  FeedResponse,
   WorkspaceResponse,
   AiStatusDTO,
   AssistantConversationDTO,
@@ -666,6 +670,11 @@ export const workspaceApi = {
   cancelInvitation: (id: string) => api<void>(`/workspace/invitations/${id}`, { method: 'DELETE' }),
   setPermissions: (permissions: Partial<Record<PartnerPermission, boolean>>) =>
     api<WorkspaceResponse>('/workspace/permissions', { method: 'PATCH', body: { permissions } }),
+  setRole: (role: PartnerRole, name?: string | null) =>
+    api<WorkspaceResponse>('/workspace/role', {
+      method: 'PATCH',
+      body: role === 'CUSTOM' ? { role, name: name || null } : { role },
+    }),
   revokePartner: () => api<WorkspaceResponse>('/workspace/partner/revoke', { method: 'POST' }),
   /** Accept an invitation with the account you're signed in with. */
   join: (token: string) =>
@@ -686,6 +695,14 @@ export const notificationPrefsApi = {
       method: 'PATCH',
       body: patch,
     }),
+};
+
+export const togetherApi = {
+  overview: () => api<TogetherOverview>('/together'),
+  timeline: (start: string, end: string) =>
+    api<TimelineResponse>(`/together/timeline?start=${start}&end=${end}`),
+  feed: (cursor?: string | null) =>
+    api<FeedResponse>(`/together/feed${cursor ? `?cursor=${cursor}` : ''}`),
 };
 
 export const commandCenterApi = {

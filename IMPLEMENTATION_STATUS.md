@@ -1,6 +1,6 @@
 # Implementation status
 
-_Last updated: 19 December 2026 (session 11: V2 Phase 1)_
+_Last updated: 19 December 2026 (session 12: V2 Phase 2)_
 
 | Phase | Name               | Status                                                             |
 | ----- | ------------------ | ------------------------------------------------------------------ |
@@ -28,6 +28,64 @@ The app also runs inside Claude as a private artifact (the **Claude edition**, s
 and offline use need the self-hosted edition.
 
 To host it for free, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+---
+
+## V2 Phase 2: Collaboration
+
+_Session 12, 19 December 2026._ Phase 2 of the V2 roadmap: roles and permissions, the shared
+workspace, the partner dashboard, a shared calendar and activity history.
+
+| V2 spec               | Item                                                                                                                                                                                | Status |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Part 3 roles          | Presets (Partner, Viewer, Household helper) and a **custom role** with its own name; any switch change makes the role custom; the partner's role shows on both sides                | Done   |
+| Part 3 permissions    | New module permissions: meals, groceries, nutrition, household, habits and goals, sleep, analytics; finance now covers budgets, bills and savings; AI access locked                 | Done   |
+| Parts 4, 10 privacy   | **Private or shared** schedules and tasks, enforced on the server for reading, changing, deleting, linking, notifying, the Command Center and the Together page                     | Done   |
+| Part 11 workspace     | Partner works in the owner's meals, recipes, groceries, pantry, nutrition, chores, habits, goals, sleep, budgets, bills, savings and reports with permission; menu shows only those | Done   |
+| Part 11 center        | **Together** page: connection card with role, today's and open-task counts, **free together** times with "Plan", **shared calendar** week, filters, distinct indicators             | Done   |
+| Part 11 timeline      | Unified timeline of personal, partner, shared and household items, with links into the right space                                                                                  | Done   |
+| Part 11 activity feed | "Bea added “Dinner” to your schedule", "finished the grocery shopping", role and permission changes, joining and leaving; private records never appear                              | Done   |
+| Part 11 disconnect    | Leaving or removing access keeps everyone's records (Phase 1), now also tested with private records                                                                                 | Done   |
+
+**How it works.** Every schedule and task has a visibility. A partner in the owner's workspace
+only ever reaches `SHARED` records (a filter in every query, so a private record answers "not
+found" by id); what she adds there is always shared. In her own life, a partner's records start
+private, and everything she had before joining becomes private when she joins. The Together page
+looks at the partnership from the signed-in person's side: their own records, the other
+person's shared ones, and the owner's chores, within the partner's permissions. Free time
+counts only what the viewer can see, so the other person's private plans stay private. The
+activity feed is built from the audit log, which now records whose records an action touched.
+
+### Test results (session 12, MariaDB 10.11)
+
+| Suite                                                                                                                            | Result                                           |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Typecheck (all workspaces and tests), lint (no errors), Prettier                                                                 | Pass                                             |
+| Unit                                                                                                                             | **217 / 217 passed**                             |
+| Integration, including the new `collaboration-v2.test.ts` (5 tests) and `together.test.ts` (6 tests)                             | **191 / 191 passed**                             |
+| End-to-end (Chrome): every server suite, offline, partner, accounts, the new `together` suite (two browsers), the Claude edition | **50 / 50 passed** (desktop/Electron not re-run) |
+
+Bugs found and fixed while testing: someone who joined as a partner had their older plans shown
+to the other person (records made before joining now become private); a partner allowed into
+groceries or meals could reach Finance or Nutrition through "record the spending", "log
+nutrition" or "grocery list from the meal plan" (each now needs that module's permission too);
+joining and leaving were filed under the partner's history instead of the workspace's.
+
+### Known limitations
+
+1. **Visibility is on schedules and tasks.** Kitchen, household, habits, sleep and money records
+   have no per-record setting yet: the module permission decides (all of the owner's records in
+   that module, or none). Per-record visibility there comes with shared expenses in Phase 4.
+2. **Free together** looks at timed schedule items only (tasks and all-day items don't block
+   time), between 08:00 and 22:00 Manila time.
+3. Each person's own changes in their **own** space reach the other's open Together page on the
+   next refresh (every minute, or when the page is focused); changes in the shared workspace are
+   live as before.
+4. Activity from before this update isn't in the feed (older audit entries don't say whose
+   records they touched); the Activity history in Settings still lists it.
+5. The migration `20261219080000_v2_collaboration` was written by hand and tested on MariaDB
+   10.11; run `npm run db:check` once on your machine. The Windows (Electron) e2e suite wasn't
+   re-run.
 
 ---
 
@@ -73,9 +131,8 @@ bounce back to the personal space.
    the app's calculations are Manila-based throughout, and other zones need a later phase.
 2. **Email needs SMTP.** Without `SMTP_URL`, links go to the server log and the app says so;
    invitations can always be shared as links.
-3. **Shared vs private records** (a visibility setting on every record, a combined timeline,
-   shared expenses) are V2 Phase 2 and later. Today, what a partner adds in the owner's workspace
-   belongs to the owner; each person's own space stays private.
+3. **Shared vs private records**: done in V2 Phase 2 for schedules and tasks (see above); shared
+   expenses come in Phase 4.
 4. The migration `20261219010000_v2_accounts` was written by hand (the Prisma engine can't be
    downloaded here); it was applied and tested on MariaDB 10.11, not checked with `prisma migrate
 diff`. Run `npm run db:check` once on your machine.
@@ -86,8 +143,8 @@ diff`. Run `npm run db:check` once on your machine.
 | Phase | Name                 | Status                                                                                                                         |
 | ----- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | 1     | Foundation           | **Done, tested**                                                                                                               |
-| 2     | Collaboration        | Next: private/shared visibility, roles incl. custom, partner dashboard, shared calendar, unified timeline, activity feed       |
-| 3     | Core life management | Task comments and history, recurring tasks, shared household checklist, shared challenges                                      |
+| 2     | Collaboration        | **Done, tested**: private/shared visibility, roles incl. custom, Together page, shared calendar, unified timeline, feed        |
+| 3     | Core life management | Next: task comments and history, recurring tasks, shared household checklist, shared challenges                                |
 | 4     | Personal management  | Per-person nutrition targets in shared meal plans, shared expenses and splitting, hydration, exercise, check-ins, mood journal |
 | 5     | Intelligence         | Assistant across both people's authorized data                                                                                 |
 | 6     | Production           | Resizable widgets, security and responsive passes, packaging                                                                   |

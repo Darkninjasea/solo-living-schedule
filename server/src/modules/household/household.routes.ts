@@ -1,3 +1,4 @@
+import { getAccess } from '../partner/access.ts';
 import { Router } from 'express';
 import {
   choreAgendaQuerySchema,
@@ -7,12 +8,13 @@ import {
   chorePatchSchema,
   idParamSchema,
 } from '@sls/validation';
-import { getAuth } from '../../middleware/auth.ts';
+import { type getAuth } from '../../middleware/auth.ts';
 import type { Services } from '../../services/index.ts';
 import { parseWith } from '../../utils/http.ts';
 
 type Req = Parameters<typeof getAuth>[0];
-const userId = (req: Req) => getAuth(req).user.id;
+// V2: the owner whose records this request works on (themselves, or the owner a partner helps).
+const userId = (req: Req) => getAccess(req).ownerId;
 
 /** /household: chores on daily, weekly and monthly schedules. */
 export function createHouseholdRouter(services: Services): Router {

@@ -1,3 +1,4 @@
+import { visibleToCaller } from '../../lib/request-scope.ts';
 import {
   addDays,
   startOfLocalDay,
@@ -106,13 +107,13 @@ export class CommandCenterService {
     const dayStart = startOfLocalDay(today, this.ctx.config.timezone);
     const [open, doneToday] = await Promise.all([
       prisma.task.findMany({
-        where: { userId: ownerId, completedAt: null },
+        where: { userId: ownerId, completedAt: null, ...visibleToCaller() },
         include: taskInclude,
         orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }],
         take: 500,
       }),
       prisma.task.findMany({
-        where: { userId: ownerId, completedAt: { gte: dayStart } },
+        where: { userId: ownerId, completedAt: { gte: dayStart }, ...visibleToCaller() },
         include: taskInclude,
         orderBy: { completedAt: 'desc' },
         take: 50,
@@ -166,6 +167,7 @@ export class CommandCenterService {
       const rows = await this.ctx.prisma.task.findMany({
         where: {
           userId: ownerId,
+          ...visibleToCaller(),
           completedAt: null,
           remindAt: { gte: now, lte: new Date(horizon) },
         },
@@ -213,6 +215,7 @@ export class CommandCenterService {
     const tasksCompleted = await this.ctx.prisma.task.count({
       where: {
         userId: ownerId,
+        ...visibleToCaller(),
         completedAt: { gte: startOfLocalDay(from, this.ctx.config.timezone), lte: now },
       },
     });

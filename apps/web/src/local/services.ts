@@ -315,6 +315,7 @@ function toScheduleDTO(row: ScheduleRow): ScheduleDTO {
     createdBy: null,
     updatedBy: null,
     assignee: null,
+    visibility: 'PRIVATE',
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -451,6 +452,7 @@ export class ScheduleService {
       createdBy: null,
       updatedBy: null,
       assignee: null,
+      visibility: 'PRIVATE',
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -886,6 +888,7 @@ export class TaskService {
       createdBy: null,
       updatedBy: null,
       assignee: null,
+      visibility: 'PRIVATE',
       completedBy: null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -1304,6 +1307,7 @@ export class SettingsService {
         ownerName: this.displayName(),
         partner: null,
         permissions: [...PARTNER_PERMISSION_KEYS],
+        roleLabel: 'Owner',
       },
       space: 'personal',
       partnerOf: null,

@@ -4,6 +4,7 @@ import {
   NOTE_KINDS,
   NOTE_STATUSES,
   PARTNER_PERMISSION_KEYS,
+  PARTNER_ROLES,
   REACTIONS,
   THREAD_TYPES,
   type PartnerPermission,
@@ -59,6 +60,15 @@ export const permissionsPatchSchema = z
   })
   .strict();
 export type PermissionsPatchInput = z.infer<typeof permissionsPatchSchema>;
+
+/** V2: pick a preset role (its permissions are applied) or name a custom one. */
+export const partnerRoleSchema = z
+  .object({
+    role: z.enum(PARTNER_ROLES, { message: 'Choose a role' }),
+    name: z.string().trim().min(1, 'Give the role a name').max(40).nullable().optional(),
+  })
+  .strict();
+export type PartnerRoleInput = z.infer<typeof partnerRoleSchema>;
 
 export const notificationPreferencesSchema = z
   .object({

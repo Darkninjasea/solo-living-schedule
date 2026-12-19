@@ -157,6 +157,7 @@ export function inputFromRow(row: ScheduleRow): ScheduleInput {
     steps: row.steps.map((s) => ({ id: s.id, title: s.title, durationMinutes: s.durationMinutes })),
     priority: row.priority,
     assigneeId: row.assigneeId,
+    visibility: row.visibility,
   };
 }
 
@@ -191,6 +192,7 @@ export function toScheduleDTO(row: ScheduleRow): ScheduleDTO {
     createdBy: personRef(row.createdBy),
     updatedBy: personRef(row.updatedBy),
     assignee: personRef(row.assignee),
+    visibility: row.visibility,
     steps: row.steps.map((s) => ({
       id: s.id,
       title: s.title,

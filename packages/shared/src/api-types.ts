@@ -374,6 +374,8 @@ export interface ScheduleDTO {
   createdBy: PersonRef | null;
   updatedBy: PersonRef | null;
   assignee: PersonRef | null;
+  /** V2: PRIVATE is hidden from the partner; SHARED shows in their view of this workspace. */
+  visibility: 'PRIVATE' | 'SHARED';
   createdAt: string;
   updatedAt: string;
 }
@@ -417,6 +419,8 @@ export interface OccurrenceDTO {
   createdBy: PersonRef | null;
   updatedBy: PersonRef | null;
   assignee: PersonRef | null;
+  /** V2: PRIVATE is hidden from the partner; SHARED shows in their view of this workspace. */
+  visibility: 'PRIVATE' | 'SHARED';
   createdAt: string;
   updatedAt: string;
 }
@@ -461,6 +465,8 @@ export interface TaskDTO {
   createdBy: PersonRef | null;
   updatedBy: PersonRef | null;
   assignee: PersonRef | null;
+  /** V2: PRIVATE is hidden from the partner; SHARED shows in their view of this workspace. */
+  visibility: 'PRIVATE' | 'SHARED';
   completedBy: PersonRef | null;
   createdAt: string;
   updatedAt: string;

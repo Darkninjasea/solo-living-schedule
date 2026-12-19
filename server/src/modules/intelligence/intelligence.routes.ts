@@ -1,3 +1,4 @@
+import { getAccess } from '../partner/access.ts';
 import { Router, type RequestHandler } from 'express';
 import type { QuickQuestionId } from '@sls/shared';
 import {
@@ -14,12 +15,13 @@ import {
   reportSummaryRequestSchema,
 } from '@sls/validation';
 import { z } from 'zod';
-import { getAuth } from '../../middleware/auth.ts';
+import { type getAuth } from '../../middleware/auth.ts';
 import type { Services } from '../../services/index.ts';
 import { parseWith } from '../../utils/http.ts';
 
 type Req = Parameters<typeof getAuth>[0];
-const userId = (req: Req) => getAuth(req).user.id;
+// V2: the owner whose records this request works on (themselves, or the owner a partner helps).
+const userId = (req: Req) => getAccess(req).ownerId;
 
 /** Assistant text, reports and estimates can hold personal details: never cache them. */
 const noStore: RequestHandler = (_req, res, next) => {

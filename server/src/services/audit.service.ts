@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import type { AuditLogEntry, Paginated } from '@sls/shared';
 import type { AppContext } from '../context.ts';
+import { currentScope } from '../lib/request-scope.ts';
 import type { Prisma } from '../lib/prisma.ts';
 import { getClientIp, getUserAgent } from '../utils/http.ts';
 
@@ -55,6 +56,8 @@ export const AUDIT_ACTIONS = {
   avatarChanged: 'settings.profile.avatar_changed',
   partnerLeft: 'partner.access.left',
   partnerInvitationEmailed: 'partner.invitation.emailed',
+  partnerRoleChanged: 'partner.role.changed',
+  partnerModuleChanged: 'partner.module.changed',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
@@ -67,6 +70,8 @@ export interface AuditEntryInput {
   entityId?: string;
   /** Small, non-sensitive context only. Never passwords, tokens or health details. */
   metadata?: Prisma.InputJsonObject;
+  /** Whose records this touched, when it isn't the request's (e.g. joining someone's workspace). */
+  subjectUserId?: string | null;
 }
 
 type Db = AppContext['prisma'] | Prisma.TransactionClient;
@@ -75,9 +80,17 @@ export class AuditService {
   constructor(private readonly ctx: AppContext) {}
 
   private toData(entry: AuditEntryInput): Prisma.AuditLogUncheckedCreateInput {
+    // V2: in a signed-in request the actor is the signed-in person, and the subject is whose
+    // records the request works on (the workspace owner when a partner acts there). Without a
+    // request (jobs, sign-in), the given user is both.
+    const scope = entry.req?.access ?? currentScope();
+    const userId =
+      scope?.role === 'PARTNER' ? scope.actorId : (entry.userId ?? scope?.actorId ?? null);
+    const subjectUserId = entry.subjectUserId ?? scope?.ownerId ?? entry.userId ?? null;
     return {
       action: entry.action,
-      userId: entry.userId ?? null,
+      userId,
+      subjectUserId,
       entityType: entry.entityType ?? null,
       entityId: entry.entityId ?? null,
       ipAddress: entry.req ? getClientIp(entry.req) : null,
@@ -117,12 +130,18 @@ export class AuditService {
     options: { memberIds?: string[]; actor?: 'owner' | 'partner'; area?: string } = {},
   ): Promise<Paginated<AuditLogEntry>> {
     const partners = (options.memberIds ?? []).filter((id) => id !== userId);
-    const people =
+    // A partner's entries count when they touched this person's records. Entries written
+    // before V2 have no subject: those keep the old rule (anything by the partner).
+    const byPartner: Prisma.AuditLogWhereInput = {
+      userId: { in: partners.length ? partners : ['-'] },
+      OR: [{ subjectUserId: userId }, { subjectUserId: null }],
+    };
+    const people: Prisma.AuditLogWhereInput =
       options.actor === 'partner'
-        ? { userId: { in: partners.length ? partners : ['-'] } }
+        ? byPartner
         : options.actor === 'owner'
           ? { userId }
-          : { OR: [{ userId }, { userId: { in: partners } }, { userId: null }] };
+          : { OR: [{ userId }, byPartner, { userId: null }] };
     const where: Prisma.AuditLogWhereInput = {
       ...people,
       ...(options.area ? { action: { startsWith: `${options.area}.` } } : {}),

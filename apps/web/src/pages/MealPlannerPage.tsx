@@ -46,6 +46,7 @@ import { useFormErrors } from '../hooks/useFormErrors';
 import { errorMessage } from '../services/api';
 import { groceriesApi, mealPlansApi, recipesApi } from '../services/endpoints';
 import { queryKeys } from '../services/query-client';
+import { useAccess } from '../hooks/useAccess';
 
 type View = 'week' | 'month';
 type DialogState =
@@ -816,8 +817,10 @@ function EatenDialog({
   onDone: () => void;
 }) {
   const { errors, validate, fromServer } = useFormErrors();
+  const mayLogNutrition = useAccess().can('nutrition.manage');
   const [servings, setServings] = useState(plan.servings);
-  const canLog = plan.nutrition !== null;
+  // V2: a partner logs nutrition only with that permission.
+  const canLog = plan.nutrition !== null && mayLogNutrition;
   const [logNutrition, setLogNutrition] = useState(canLog);
   const [saving, setSaving] = useState(false);
   const perServing =
@@ -901,6 +904,7 @@ function GroceriesDialog({
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [making, setMaking] = useState(false);
+  const mayMakeList = useAccess().can('groceries.manage');
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
   const valid = from <= to;
@@ -994,7 +998,7 @@ function GroceriesDialog({
         <Button variant="ghost" onClick={onClose}>
           Done
         </Button>
-        {g && g.items.length > 0 && (
+        {g && g.items.length > 0 && mayMakeList && (
           <Button
             disabled={making}
             onClick={async () => {

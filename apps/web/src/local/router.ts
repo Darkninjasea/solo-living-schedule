@@ -158,6 +158,26 @@ async function route(req: Request): Promise<unknown> {
       if (is('GET', 1)) return { items: CATEGORIES };
       throw notAvailable();
 
+    // V2 Together: this edition is one person's, so there is never a partner to show.
+    case 'together': {
+      if (!is('GET', 1)) throw notAvailable();
+      const me = (await rt.settings.me(rt.startedAt)) as {
+        user: { id: string; displayName: string };
+      };
+      return {
+        connected: false,
+        myRole: null,
+        roleLabel: null,
+        since: null,
+        me: { id: me.user.id, displayName: me.user.displayName, username: null, avatarUrl: null },
+        partner: null,
+        waitingForPartner: false,
+        today: { mine: 0, theirs: 0, together: 0, chores: 0 },
+        openTasks: { mine: 0, theirs: 0, together: 0 },
+        freeTogether: [],
+      };
+    }
+
     case 'dashboard':
       if (is('GET', 1)) return rt.dashboard.getWithSuggestions();
       throw notAvailable();

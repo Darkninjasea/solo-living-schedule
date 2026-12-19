@@ -13,8 +13,8 @@ import { Skeleton, Toaster } from '@sls/ui';
 import { FullScreenLoader } from './components/FullScreenStatus';
 import { SpaceSync } from './features/account/session';
 import {
-  OwnerOnly,
   OwnerOr,
+  OwnerOrShared,
   PublicOnly,
   RequireOwner,
   RequireSignedIn,
@@ -111,6 +111,9 @@ const BackupPage = lazy(() =>
   import('./pages/BackupPage').then((m) => ({ default: m.BackupPage })),
 );
 const NotesPage = lazy(() => import('./pages/NotesPage').then((m) => ({ default: m.NotesPage })));
+const TogetherPage = lazy(() =>
+  import('./pages/TogetherPage').then((m) => ({ default: m.TogetherPage })),
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 );
@@ -309,7 +312,15 @@ export function App({ Router = BrowserRouter, Gate = Passthrough }: AppProps) {
                     }
                   />
                 </Route>
-                <Route element={<OwnerOnly />}>
+                <Route
+                  path="/together"
+                  element={
+                    <Page>
+                      <TogetherPage />
+                    </Page>
+                  }
+                />
+                <Route element={<OwnerOrShared />}>
                   <Route
                     path="/backup"
                     element={

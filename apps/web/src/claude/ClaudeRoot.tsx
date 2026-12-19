@@ -22,6 +22,7 @@ const ROUTE_NAMES: Record<string, string> = {
   '/': 'dashboard',
   '/notifications': 'notifications',
   '/settings': 'preferences',
+  '/together': 'together',
 };
 const PATHS_BY_NAME = new Map(Object.entries(ROUTE_NAMES).map(([path, name]) => [name, path]));
 

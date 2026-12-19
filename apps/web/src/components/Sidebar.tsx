@@ -16,7 +16,14 @@ import { SpaceSwitcher } from '../features/account/SpaceSwitcher';
 import { MODULE_ICONS } from './module-icons';
 import { useUnreadCount } from '../features/notifications/useNotifications';
 import { useAccess } from '../hooks/useAccess';
-import { OWNER_SHARED_NAV, PARTNER_FINANCE_NAV, PARTNER_NAV, type NavEntry } from './partner-nav';
+import {
+  OWNER_SHARED_NAV,
+  PARTNER_FINANCE_NAV,
+  PARTNER_MODULE_NAV,
+  PARTNER_NAV,
+  TOGETHER_NAV,
+  type NavEntry,
+} from './partner-nav';
 
 function UnreadBadge() {
   const unread = useUnreadCount();
@@ -134,19 +141,29 @@ function EntryItem({ entry, onNavigate }: { entry: NavEntry; onNavigate?: () => 
 
 function PartnerModules({ onNavigate }: { onNavigate?: () => void }) {
   const { ownerName, can } = useAccess();
-  const entries = can('finance.manage')
-    ? [...PARTNER_NAV.slice(0, 4), PARTNER_FINANCE_NAV, ...PARTNER_NAV.slice(4)]
-    : PARTNER_NAV;
-  return (
-    <div>
+  const main = PARTNER_NAV.slice(0, 5);
+  const tail = PARTNER_NAV.slice(5);
+  const shared = [
+    ...(can('finance.manage') ? [PARTNER_FINANCE_NAV] : []),
+    ...PARTNER_MODULE_NAV.filter((e) => can(e.permission)),
+  ];
+  const group = (title: string, entries: readonly NavEntry[], first = false) => (
+    <div className={first ? undefined : 'mt-4'}>
       <p className="px-3 pb-1.5 text-xs font-medium tracking-[0.01em] text-muted-foreground/60">
-        Helping {ownerName}
+        {title}
       </p>
       <ul className="flex flex-col gap-0.5">
         {entries.map((entry) => (
           <EntryItem key={entry.id} entry={entry} onNavigate={onNavigate} />
         ))}
       </ul>
+    </div>
+  );
+  return (
+    <div>
+      {group(`Helping ${ownerName}`, main, true)}
+      {shared.length > 0 && group('Shared with you', shared)}
+      {group('You', tail)}
     </div>
   );
 }
@@ -194,6 +211,9 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     {items.map((module) => (
                       <NavItem key={module.id} module={module} onNavigate={onNavigate} />
                     ))}
+                    {group === 'overview' && (access.partner || me.data?.partnerOf) && (
+                      <EntryItem entry={TOGETHER_NAV} onNavigate={onNavigate} />
+                    )}
                     {group === 'daily' && access.partner && (
                       <EntryItem entry={OWNER_SHARED_NAV} onNavigate={onNavigate} />
                     )}

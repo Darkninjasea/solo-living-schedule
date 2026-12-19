@@ -2,13 +2,16 @@
 
 **Your day. Your money. Your life.**
 
-> **V2 in progress: Solo and Partner mode with two real accounts.** Phase 1 of the V2 roadmap
-> (accounts, sign-up, Solo and Partner mode, invitations) is built and tested. Anyone can create
-> an account, choose **Solo mode** or **Partner mode** in a short setup wizard, and connect with
-> one partner who has their own independent account. Each person keeps a private life; a partner
-> switches to the other person's workspace to help, within permissions the server enforces.
-> See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#v2-phase-1-foundation-accounts-solo-and-partner-mode)
-> and, for XAMPP on Windows, [docs/XAMPP.md](docs/XAMPP.md).
+> **V2 in progress: Solo and Partner mode with two real accounts.** Phases 1 and 2 of the V2
+> roadmap are built and tested. Anyone can create an account, choose **Solo mode** or **Partner
+> mode** in a short setup wizard, and connect with one partner who has their own independent
+> account. Each person keeps a private life; a partner switches to the other person's workspace
+> to help, within permissions the server enforces. Phase 2 adds **private or shared** schedules
+> and tasks, **roles** (Partner, Viewer, Household helper or a custom one), partner access to
+> meals, groceries, chores, habits, sleep and money when the owner allows it, and the
+> **Together** page: both lives on one shared calendar, time you're both free, and an activity
+> feed. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#v2-phase-2-collaboration) and,
+> for XAMPP on Windows, [docs/XAMPP.md](docs/XAMPP.md).
 
 A personal life-management operating system for one owner: schedule, tasks, money, meals, sleep,
 health information, household and habits in one private app. The owner can invite one partner
@@ -104,8 +107,9 @@ Windows desktop application, and inside Claude.
   rule-based planner ("Move the workout to 6 PM", "Find a free hour tomorrow afternoon") that
   proposes and waits for confirmation, notes and suggestions, discussions per schedule or task
   with reactions, and live updates on both screens. Every permission is enforced by the server;
-  health, sleep, budgets, bills and savings are never shared; the owner sees who did what and can
-  remove access instantly. See [docs/API.md](docs/API.md#shared-partner-workspace).
+  health records and the AI are never shared, and private schedules and tasks stay private; the
+  owner sees who did what and can remove access instantly. V2 adds roles, shared modules and the
+  **Together** page. See [docs/API.md](docs/API.md#v2-collaboration-phase-2).
 - **Backup & Restore**: encrypted backups you download with your own passphrase, automatic daily
   and weekly backups on the server (checked after writing, oldest removed), health and sleep
   records only with your consent, a restore that shows what will change first and replaces

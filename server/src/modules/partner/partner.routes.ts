@@ -4,6 +4,7 @@ import {
   invitationInputSchema,
   invitationTokenSchema,
   joinWorkspaceSchema,
+  partnerRoleSchema,
   permissionsPatchSchema,
 } from '@sls/validation';
 import { getAuth } from '../../middleware/auth.ts';
@@ -25,6 +26,11 @@ export function createWorkspaceRouter(services: Services): Router {
     const { token } = parseWith(joinWorkspaceSchema, req.body);
     const user = getAuth(req).user;
     res.status(201).json(await partner.joinWithAccount(user, token, req));
+  });
+  /** V2: the partner's role: a preset (applies its permissions) or a named custom role. */
+  router.patch('/role', async (req, res) => {
+    const input = parseWith(partnerRoleSchema, req.body);
+    res.json(await partner.setRole(getAuth(req).user.id, input, req));
   });
   /** Leave the workspace you joined as a partner. Your own records stay. */
   router.post('/leave', async (req, res) => {

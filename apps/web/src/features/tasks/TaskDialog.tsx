@@ -31,6 +31,8 @@ import { useAccess } from '../../hooks/useAccess';
 import { PeopleLine } from '../partner/people';
 import { reportQueued } from '../offline/useOffline';
 import { useWorkspacePeople } from '../partner/usePeople';
+import { VisibilityField } from '../partner/sharing';
+import { useSharing } from '../partner/useSharing';
 import { errorMessage } from '../../services/api';
 import { tasksApi } from '../../services/endpoints';
 import { useCategories } from '../schedule/useSchedule';
@@ -48,6 +50,8 @@ interface FormState {
   customReminder: string;
   /** '' = the owner */
   assigneeId: string;
+  /** '' = the server's default */
+  visibility: '' | 'PRIVATE' | 'SHARED';
 }
 
 function fromTask(task: TaskDTO | null): FormState {
@@ -62,6 +66,7 @@ function fromTask(task: TaskDTO | null): FormState {
       reminder: 'none',
       customReminder: '',
       assigneeId: '',
+      visibility: '',
     };
   }
   const remind = task.remindAt ? new Date(task.remindAt) : null;
@@ -75,6 +80,7 @@ function fromTask(task: TaskDTO | null): FormState {
     reminder: remind ? 'custom' : 'none',
     customReminder: remind ? `${toLocalDate(remind)}T${toLocalTime(remind)}` : '',
     assigneeId: task.assignee?.id ?? '',
+    visibility: task.visibility,
   };
 }
 
@@ -128,6 +134,7 @@ function Body({
   const categories = useCategories();
   const { can, isPartner, userId, shared } = useAccess();
   const people = useWorkspacePeople();
+  const sharing = useSharing();
   const mayDelete = can('tasks.assign') && (!isPartner || task?.createdBy?.id === userId);
   const { errors, validate, fromServer } = useFormErrors();
   const [form, setForm] = useState<FormState>(() => fromTask(task));
@@ -149,6 +156,7 @@ function Body({
       dueTime: form.dueDate && form.dueTime ? form.dueTime : null,
       remindAt: remindAtFor(form),
       assigneeId: form.assigneeId || null,
+      ...(form.visibility ? { visibility: form.visibility } : {}),
     };
     const parsed = validate(taskInputSchema, payload);
     if (!parsed) return;
@@ -312,6 +320,11 @@ function Body({
               </Select>
             </div>
           )}
+          <VisibilityField
+            id="task-visibility"
+            value={form.visibility || sharing.defaultVisibility}
+            onChange={(v) => set('visibility', v)}
+          />
           {task && shared && <PeopleLine item={task} />}
           <div className="flex flex-col gap-2">
             <Label htmlFor="task-notes">Notes</Label>

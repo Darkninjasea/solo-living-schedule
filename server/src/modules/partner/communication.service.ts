@@ -1,3 +1,4 @@
+import { visibleToCaller } from '../../lib/request-scope.ts';
 import type { MessageDTO, NoteDTO, NoteKind, ThreadSummaryDTO, ThreadType } from '@sls/shared';
 import type { MessageInput, NoteInput, NotePatchInput } from '@sls/validation';
 import type { Prisma } from '../../generated/prisma/client.ts';
@@ -162,7 +163,7 @@ export class CommunicationService {
     if (threadType === 'SCHEDULE') {
       if (!canSee.schedules) throw denied();
       const s = await this.prisma.schedule.findFirst({
-        where: { id: threadId!, userId: access.ownerId },
+        where: { id: threadId!, userId: access.ownerId, ...visibleToCaller() },
         select: { title: true },
       });
       if (!s) throw AppError.notFound('That schedule no longer exists.');
@@ -171,7 +172,7 @@ export class CommunicationService {
     if (threadType === 'TASK') {
       if (!canSee.tasks) throw denied();
       const t = await this.prisma.task.findFirst({
-        where: { id: threadId!, userId: access.ownerId },
+        where: { id: threadId!, userId: access.ownerId, ...visibleToCaller() },
         select: { title: true },
       });
       if (!t) throw AppError.notFound('That task no longer exists.');
@@ -278,11 +279,11 @@ export class CommunicationService {
       visible.filter((g) => g.threadType === type).map((g) => g.threadId!);
     const [schedules, tasks, notes] = await Promise.all([
       this.prisma.schedule.findMany({
-        where: { id: { in: ids('SCHEDULE') }, userId: access.ownerId },
+        where: { id: { in: ids('SCHEDULE') }, userId: access.ownerId, ...visibleToCaller() },
         select: { id: true, title: true },
       }),
       this.prisma.task.findMany({
-        where: { id: { in: ids('TASK') }, userId: access.ownerId },
+        where: { id: { in: ids('TASK') }, userId: access.ownerId, ...visibleToCaller() },
         select: { id: true, title: true },
       }),
       this.prisma.assistantNote.findMany({
@@ -344,13 +345,15 @@ export class CommunicationService {
   ) {
     if (scheduleId) {
       const ok = await this.prisma.schedule.count({
-        where: { id: scheduleId, userId: access.ownerId },
+        where: { id: scheduleId, userId: access.ownerId, ...visibleToCaller() },
       });
       if (!ok)
         throw AppError.invalidField('scheduleId', 'That schedule is not in your shared workspace.');
     }
     if (taskId) {
-      const ok = await this.prisma.task.count({ where: { id: taskId, userId: access.ownerId } });
+      const ok = await this.prisma.task.count({
+        where: { id: taskId, userId: access.ownerId, ...visibleToCaller() },
+      });
       if (!ok) throw AppError.invalidField('taskId', 'That task is not in your shared workspace.');
     }
   }

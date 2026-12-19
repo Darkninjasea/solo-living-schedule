@@ -104,27 +104,29 @@ export function SleepBars({
           </div>
         )}
       </div>
-      <table className="sr-only">
-        <caption>Sleep over the last 30 days</caption>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Estimated sleep</th>
-            <th>Time in bed</th>
-            <th>Quality</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((d) => (
-            <tr key={d.date}>
-              <td>{d.date}</td>
-              <td>{d.sleepMinutes === null ? 'Not recorded' : hm(d.sleepMinutes)}</td>
-              <td>{d.inBedMinutes === null ? 'Not recorded' : hm(d.inBedMinutes)}</td>
-              <td>{d.quality ?? 'Not recorded'}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Sleep over the last 30 days</caption>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Estimated sleep</th>
+              <th>Time in bed</th>
+              <th>Quality</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {days.map((d) => (
+              <tr key={d.date}>
+                <td>{d.date}</td>
+                <td>{d.sleepMinutes === null ? 'Not recorded' : hm(d.sleepMinutes)}</td>
+                <td>{d.inBedMinutes === null ? 'Not recorded' : hm(d.inBedMinutes)}</td>
+                <td>{d.quality ?? 'Not recorded'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

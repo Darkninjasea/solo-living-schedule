@@ -33,7 +33,8 @@
     "db:status": "npm run db:status -w @sls/server",
     "db:studio": "npm run db:studio -w @sls/server",
     "owner:reset-password": "npm run owner:reset-password -w @sls/server",
-    "db:check": "npm run db:check -w @sls/server"
+    "db:check": "npm run db:check -w @sls/server",
+    "preflight": "npm run preflight -w @sls/server"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

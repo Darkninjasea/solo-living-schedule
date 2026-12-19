@@ -1,5 +1,47 @@
 # Performance
 
+## V2 Phase 6 (19 December 2026, session 16)
+
+Measured with `npx tsx tests/perf/measure.ts` on 2 × Intel Xeon at 2.10 GHz, Node 22.23.5,
+MariaDB 10.11 on the same machine. The script now adds V2 data for the same owner: a partner,
+120 shared expenses, 60 planned meals, 200 exercise logs and 300 wellness check-ins, and measures
+the V2 endpoints too. Median and 95th percentile in milliseconds, 40 calls after a warm-up. The
+machine is shared and noisy: differences under about 20 ms aren't meaningful.
+
+| Endpoint                              | Before p50 | After p50 | After p95 |
+| ------------------------------------- | ---------: | --------: | --------: |
+| Dashboard (with the four new widgets) |      299.4 |     221.9 |     268.4 |
+| Weekly report                         |      119.4 |      70.8 |      96.7 |
+| Monthly report                        |      144.8 |      99.6 |     119.0 |
+| Better day (optimiser)                |       45.8 |      29.9 |      36.1 |
+| Together feed                         |       11.3 |      13.5 |      20.3 |
+| Together overview                     |       24.7 |      27.6 |      34.5 |
+| Shared expenses                       |       12.3 |      13.2 |      19.3 |
+| Wellness week                         |        9.4 |      10.8 |      16.8 |
+| Meal plan (month)                     |       13.1 |      15.3 |      20.9 |
+| Meal suggestions                      |       11.6 |      14.2 |      19.5 |
+
+What changed:
+
+1. **All tasks in one read.** Suggestions, reports and the optimiser read every task through the
+   paged list, which sorts in memory and so loaded every task again for each page of 200. They
+   now use `TaskService.everything()`, one query. This was most of the gain.
+2. **Once per request.** `oncePerRequest()` (in `lib/request-scope.ts`) shares a read between the
+   parts of one request: the dashboard's day sentence and its suggestions use the same day plan,
+   and the suggestions, reports and assistant share one read of all tasks. Nothing is kept
+   between requests, so there is no stale data.
+3. **Counted, not listed.** The day sentence counts today's completed tasks instead of listing
+   them, and the suggestions read only the shared balance, not the month's shared expenses.
+4. **Indexes.** Every V2 query was checked against the indexes: the new tables have them for
+   their lookups (`shared_expenses` by pair and date, `exercise_logs` and `wellness_checkins` by
+   person and date, `meal_portions` by person, `transactions` by person, visibility and date).
+
+`tests/perf/profile-dashboard.ts` times each dashboard data source on its own and the dashboard
+with and without the V2 widgets (on data kept with `KEEP_DATA=1`). On this data the V2 widgets
+add about 25 ms; most of the remaining time is the suggestions, which look at a year of records.
+
+## V1 (session 10)
+
 Measured on 16 December 2026 (session 10) in the development sandbox: 2 × Intel Xeon at
 2.30 GHz, Node 22.23.5, MySQL 8 on the same machine. These are numbers from one machine with
 generated test data, not from real use; a real server will differ.

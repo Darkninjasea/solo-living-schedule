@@ -257,6 +257,31 @@ proxy in front of it.
 
 `COOKIE_SECURE=false` is refused in production. See `.env.example` for every setting.
 
+### V2 settings
+
+| Setting                 | Needed               | Notes                                                                                                                                      |
+| ----------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `APP_URL`               | yes, for email links | The site's address, `https://…`. Invitation and password-reset links are built from it.                                                    |
+| `SMTP_URL`, `MAIL_FROM` | recommended          | `smtps://user:pass@host:465`. Without them invitations show a link to copy, and a forgotten password needs `npm run owner:reset-password`. |
+| `REGISTRATION`          | recommended          | `invite-only` once both of you have accounts; `open` lets anyone who reaches the site sign up.                                             |
+
+## Before going live: `npm run preflight`
+
+Run it on the server, in the project folder, with the production `.env`:
+
+```bash
+npm run preflight
+```
+
+It checks the settings (production mode, secure cookies, `HEALTH_DATA_KEY`, `BACKUP_KEY`,
+`APP_URL` over HTTPS, email, sign-up, the built web app) and the database (reachable, every
+migration applied, the owner account), prints OK, WARN or FAIL for each, and exits with 1 if
+anything failed. It changes nothing. Fix each FAIL; each WARN says what you'd be without.
+
+Updating an existing server to V2: take a backup, then `npm ci`, `npm run build`,
+`npm run db:deploy` (it applies the four V2 migrations in order), `npm run preflight`, and
+restart. Each V2 migration has a rollback script in `database/rollback/`.
+
 ## Checklist after deploying
 
 - `https://<site>/api/v1/system/health` answers `"status":"ok"` with `"database":"up"`.

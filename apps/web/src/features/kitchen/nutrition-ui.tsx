@@ -191,27 +191,29 @@ export function WeekBars({
           </div>
         )}
       </div>
-      <table className="sr-only">
-        <caption>Calories, protein and water per day</caption>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Calories</th>
-            <th>Protein</th>
-            <th>Water</th>
-          </tr>
-        </thead>
-        <tbody>
-          {week.days.map((d) => (
-            <tr key={d.date}>
-              <td>{d.date}</td>
-              <td>{d.logged ? kcal(d.totals.kcal) : 'Nothing logged'}</td>
-              <td>{grams(d.totals.protein)}</td>
-              <td>{ml(d.waterMl)}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Calories, protein and water per day</caption>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Calories</th>
+              <th>Protein</th>
+              <th>Water</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {week.days.map((d) => (
+              <tr key={d.date}>
+                <td>{d.date}</td>
+                <td>{d.logged ? kcal(d.totals.kcal) : 'Nothing logged'}</td>
+                <td>{grams(d.totals.protein)}</td>
+                <td>{ml(d.waterMl)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

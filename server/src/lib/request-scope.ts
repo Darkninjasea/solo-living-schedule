@@ -13,6 +13,29 @@ export interface RequestScope {
 }
 
 const storage = new AsyncLocalStorage<RequestScope>();
+/** Results computed once per request (the dashboard asks for the same day plan twice). */
+const memos = new WeakMap<RequestScope, Map<string, Promise<unknown>>>();
+
+/**
+ * Runs `fn` once per request for the same key and shares the result; outside a request it just
+ * runs. Only for reads whose answer can't change during the request.
+ */
+export function oncePerRequest<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const scope = storage.getStore();
+  if (!scope) return fn();
+  let memo = memos.get(scope);
+  if (!memo) {
+    memo = new Map();
+    memos.set(scope, memo);
+  }
+  const hit = memo.get(key);
+  if (hit) return hit as Promise<T>;
+  const p = fn();
+  memo.set(key, p);
+  // A failure isn't remembered.
+  p.catch(() => memo.delete(key));
+  return p;
+}
 
 export function runWithScope<T>(scope: RequestScope, fn: () => T): T {
   return storage.run(scope, fn);

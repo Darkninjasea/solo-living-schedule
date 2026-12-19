@@ -1,6 +1,6 @@
 # Implementation status
 
-_Last updated: 19 December 2026 (session 15: V2 Phase 5)_
+_Last updated: 19 December 2026 (session 16: V2 Phase 6, V2 complete)_
 
 | Phase | Name               | Status                                                             |
 | ----- | ------------------ | ------------------------------------------------------------------ |
@@ -28,6 +28,38 @@ The app also runs inside Claude as a private artifact (the **Claude edition**, s
 and offline use need the self-hosted edition.
 
 To host it for free, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+---
+
+## V2 Phase 6: Production
+
+| Area                   | Item                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Status                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| Security testing       | `security-v2.test.ts`: another account probing every V2 record type by id (tasks, events, transactions, exercise, shared expenses, meals, challenges) gets 404 or 409 and changes nothing; forcing the workspace header without a partnership shows only your own; a partner can't see private records by list or id, can't open wellness, health, audit, backups or AI, can't raise their own permissions, and loses access when the partnership ends; every change needs the CSRF token and every read a session; script and SQL text is stored and returned as plain data; headers (CSP, nosniff, no-store) and HttpOnly, SameSite session cookies; journals sealed at rest | Done                                         |
+| Database optimisation  | Every V2 query checked against the indexes. Suggestions, reports and the optimiser now read all tasks in one query (the paged list read them all again for each page), reads are shared within a request (`oncePerRequest`), and the day sentence counts instead of listing. Dashboard p50 299 → 222 ms, weekly report 119 → 71 ms, monthly 145 → 100 ms on a year of data (docs/PERFORMANCE.md). `tests/perf/profile-dashboard.ts` shows where dashboard time goes                                                                                                                                                                                                            | Done                                         |
+| Responsive testing     | `responsive.spec.ts`: 18 owner pages and 6 partner pages at 390 px (phone) and 820 px (tablet), signed in, checking that nothing scrolls sideways and the phone menu opens. Found and fixed: the dashboard clock's glow made phones scroll 30 px sideways                                                                                                                                                                                                                                                                                                                                                                                                                      | Done                                         |
+| Windows application    | Portable zip rebuilt with this version (fuses applied); the desktop e2e suite ran again (Electron under `xvfb-run`) and was updated for V2's welcome page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Done (NSIS installer still built by CI only) |
+| Error handling         | Web: a failing page shows a message with Try again, keeping the menus, instead of a blank app; a whole-app fallback; one automatic reload when a deploy replaced the code files. Server: foreign-key and transaction-conflict errors answer 409 and 503 with plain messages                                                                                                                                                                                                                                                                                                                                                                                                    | Done                                         |
+| Deployment preparation | `npm run preflight`: checks settings (production mode, secure cookies, keys, HTTPS `APP_URL`, email, sign-up, the built web app) and the database (reachable, every migration applied, the owner) and exits non-zero on a failure. V2 settings and the upgrade steps in docs/DEPLOYMENT.md                                                                                                                                                                                                                                                                                                                                                                                     | Done                                         |
+| Documentation          | SECURITY (V2 section), DEPLOYMENT, PERFORMANCE, DATABASE (V2 tables), DESKTOP, API and this file                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Done                                         |
+
+### Test results (session 16, MariaDB 10.11)
+
+| Suite                           | Result                                                                                                                                          |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`             | Pass                                                                                                                                            |
+| `eslint .`                      | Pass (0 errors; 19 warnings, all from before V2)                                                                                                |
+| `prettier --check .`            | Pass                                                                                                                                            |
+| Unit                            | **245 / 245** (new: `error-handler`)                                                                                                            |
+| Integration (server + database) | **226 / 226** (34 files; new: `security-v2`, `preflight`)                                                                                       |
+| Browser (Playwright, Chrome)    | **60 / 60**: every suite, including the Windows app (Electron under `xvfb-run`), the Claude edition and the new `responsive` (phone and tablet) |
+
+### Known limitations
+
+1. The Windows installer (NSIS) is still built by CI only; the portable zip was built here.
+2. Responsive checks cover sideways overflow and the menu; they don't compare screenshots.
+3. The preflight script reads the `_prisma_migrations` table that `npm run db:deploy` writes;
+   a database built another way reports its migrations as missing.
 
 ---
 
@@ -261,14 +293,14 @@ diff`. Run `npm run db:check` once on your machine.
 
 ### V2 roadmap
 
-| Phase | Name                 | Status                                                                                                                        |
-| ----- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Foundation           | **Done, tested**                                                                                                              |
-| 2     | Collaboration        | **Done, tested**: private/shared visibility, roles incl. custom, Together page, shared calendar, unified timeline, feed       |
-| 3     | Core life management | **Done, tested**: agenda, free times, repeating tasks, comments and history, household turns, measured habits, challenges     |
-| 4     | Personal management  | **Done, tested**: private money, shared expenses and settling up, shared meals with separate nutrition, corrections, wellness |
-| 5     | Intelligence         | Assistant across both people's authorized data                                                                                |
-| 6     | Production           | Resizable widgets, security and responsive passes, packaging                                                                  |
+| Phase | Name                 | Status                                                                                                                            |
+| ----- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Foundation           | **Done, tested**                                                                                                                  |
+| 2     | Collaboration        | **Done, tested**: private/shared visibility, roles incl. custom, Together page, shared calendar, unified timeline, feed           |
+| 3     | Core life management | **Done, tested**: agenda, free times, repeating tasks, comments and history, household turns, measured habits, challenges         |
+| 4     | Personal management  | **Done, tested**: private money, shared expenses and settling up, shared meals with separate nutrition, corrections, wellness     |
+| 5     | Intelligence         | **Done, tested**: schedule optimiser, meal suggestions, daily summary, new recommendations and assistant tools, resizable widgets |
+| 6     | Production           | **Done, tested**: security suite, faster queries, responsive checks, Windows rebuild, error handling, preflight, docs             |
 
 ---
 

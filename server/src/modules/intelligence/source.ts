@@ -1,4 +1,5 @@
-import { addDays, type IntelligenceSource, type TaskDTO, type TransactionDTO } from '@sls/shared';
+import { oncePerRequest } from '../../lib/request-scope.ts';
+import { addDays, type IntelligenceSource, type TransactionDTO } from '@sls/shared';
 import type { AppContext } from '../../context.ts';
 import type { Services } from '../../services/index.ts';
 
@@ -85,15 +86,8 @@ export function serverSource(
       }
       return items;
     },
-    async tasks() {
-      const items: TaskDTO[] = [];
-      for (let page = 1; page <= 20; page++) {
-        const r = await s.tasks.list(userId, { status: 'all', page, pageSize: 200 });
-        items.push(...r.items);
-        if (page >= r.totalPages) break;
-      }
-      return items;
-    },
+    // Every task, read once per request (suggestions, reports and the assistant all ask).
+    tasks: () => oncePerRequest(`source-tasks:${userId}`, () => s.tasks.everything(userId, 'all')),
     occurrences: async (from, to) =>
       (await s.schedules.listOccurrences(userId, from, addDays(to, 1))).occurrences,
     habits: () => s.habits.habits(userId),
@@ -103,10 +97,7 @@ export function serverSource(
     recipes: () => s.recipes.list(userId, { favorite: undefined }),
     dayPlan: (date) => s.planning.optimize(userId, date),
     wellnessWeek: (date) => s.wellness.week(userId, date),
-    async sharedBalance() {
-      const r = await s.sharedExpenses.list(userId, undefined);
-      return r.connected ? { balance: r.balance, balanceText: r.balanceText } : null;
-    },
+    sharedBalance: () => s.sharedExpenses.balanceOf(userId),
     mealSuggestions: (date, people) =>
       s.planning.suggestMeals(userId, date, { people, includeStock: true }),
     async sharedSummary() {

@@ -296,25 +296,27 @@ export function DailyBars({
           </div>
         )}
       </div>
-      <table className="sr-only">
-        <caption>Spending per day</caption>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Spent</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days
-            .filter((d) => d.date <= today)
-            .map((d) => (
-              <tr key={d.date}>
-                <td>{d.date}</td>
-                <td>{peso(d.expenses)}</td>
-              </tr>
-            ))}
-        </tbody>
-      </table>
+      <div className="sr-only">
+        <table>
+          <caption>Spending per day</caption>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Spent</th>
+            </tr>
+          </thead>
+          <tbody>
+            {days
+              .filter((d) => d.date <= today)
+              .map((d) => (
+                <tr key={d.date}>
+                  <td>{d.date}</td>
+                  <td>{peso(d.expenses)}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

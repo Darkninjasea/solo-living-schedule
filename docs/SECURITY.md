@@ -167,6 +167,31 @@ The service worker caches only the app's own files, never `/api/`. Data kept on 
 offline use is cleared on sign-out and when the session expires. Changes made offline carry an
 `Idempotency-Key`, stored per user for 7 days, so a repeated send is applied once.
 
+## V2: two accounts, shared spaces (Phases 1–6)
+
+- **Workspace isolation.** Each person owns their records; a partner reaches the owner's only
+  with the `x-sls-space: workspace` header _and_ an active partnership, and then only within the
+  permissions the server loads for every request. An account with no partnership asking for a
+  workspace gets its own records. `tests/integration/security-v2.test.ts` probes every V2 record
+  type with another account's ids (404 or 409, never data) and checks that private schedules,
+  tasks and transactions stay invisible to the partner by list, by id and in totals and exports.
+- **Private by default where it matters.** Transactions start private; schedules and tasks can
+  be private; wellness (exercise, check-ins, journals) is never reachable from someone else's
+  workspace. Journals are sealed with `HEALTH_DATA_KEY` like health records, and wellness tables
+  are left out of backups unless health records are included.
+- **Pair ledgers.** Shared expenses and challenges belong to the pair, not a space: both people
+  see them, a partner writes only with "Shared expenses" or "Shared challenges", and a share goes
+  into someone's own books only when they add it themselves.
+- **Notifications respect each person's choices**, including challenge notices (which didn't
+  before Phase 4), and a private record never notifies the other person.
+- **The AI assistant reads only its owner's records.** In the owner's workspace the partner has
+  the rule-based command box instead. Every assistant change, including the new moves and meal
+  plans, is a proposal confirmed in the app; health and wellness data reach the AI only with the
+  separate consent.
+- **Errors.** Database conflicts answer 409 or 503 with a plain message; nothing internal is sent.
+  The web app shows a message on the failing page instead of a blank screen, and reloads once
+  when a deploy replaced its code files.
+
 ## Review and remaining work
 
 The Phase 8 review, its fixes and the remaining risks are in

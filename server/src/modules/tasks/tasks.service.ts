@@ -183,6 +183,18 @@ export class TaskService {
     );
   }
 
+  /**
+   * Every task (or every open one) in one read, for the server's own features (suggestions,
+   * reports, the optimiser). The paged list reads them all for each page anyway.
+   */
+  async everything(
+    userId: string,
+    status: 'open' | 'all',
+    now: Date = new Date(),
+  ): Promise<TaskDTO[]> {
+    return (await this.list(userId, { status, page: 1, pageSize: MAX_OPEN_TASKS }, now)).items;
+  }
+
   private page(items: TaskDTO[], query: TaskListQuery, total: number): Paginated<TaskDTO> {
     return {
       items,

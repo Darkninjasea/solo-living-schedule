@@ -105,6 +105,11 @@ npm run build
 npx electron-builder --win zip --x64
 ```
 
+V2 Phase 6 (session 16): the portable zip was rebuilt with the current version (153 MB,
+fuses applied) and the desktop e2e suite ran again under `xvfb-run` against the V2 server. The
+app is a window onto your server, so V2 screens arrive with the server; nothing in the app
+itself changed for V2.
+
 The NSIS installer needs Wine on Linux and was not built in the development sandbox (Wine
 crashed there); the zip was built and inspected there (fuses applied, product name set).
 

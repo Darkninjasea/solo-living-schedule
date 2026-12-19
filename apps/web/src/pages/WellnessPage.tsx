@@ -613,31 +613,33 @@ function WeekBody({ data }: { data: WellnessWeekResponse }) {
             </div>
           ))}
         </div>
-        <table className="sr-only">
-          <caption>Exercise minutes and mood each day</caption>
-          <thead>
-            <tr>
-              <th>Day</th>
-              <th>Exercise minutes</th>
-              <th>Active minutes</th>
-              <th>Mood</th>
-              <th>Sleep</th>
-              <th>Water</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.days.map((d) => (
-              <tr key={d.date}>
-                <td>{dayLabel(d.date, { weekday: 'long', month: 'short', day: 'numeric' })}</td>
-                <td>{d.exerciseMinutes}</td>
-                <td>{d.activeMinutes}</td>
-                <td>{d.mood ?? 'none'}</td>
-                <td>{hours(d.sleepMinutes)}</td>
-                <td>{d.waterMl} ml</td>
+        <div className="sr-only">
+          <table>
+            <caption>Exercise minutes and mood each day</caption>
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Exercise minutes</th>
+                <th>Active minutes</th>
+                <th>Mood</th>
+                <th>Sleep</th>
+                <th>Water</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.days.map((d) => (
+                <tr key={d.date}>
+                  <td>{dayLabel(d.date, { weekday: 'long', month: 'short', day: 'numeric' })}</td>
+                  <td>{d.exerciseMinutes}</td>
+                  <td>{d.activeMinutes}</td>
+                  <td>{d.mood ?? 'none'}</td>
+                  <td>{hours(d.sleepMinutes)}</td>
+                  <td>{d.waterMl} ml</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <Insights items={data.insights} disclaimer={data.disclaimer} />

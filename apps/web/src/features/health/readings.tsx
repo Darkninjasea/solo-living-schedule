@@ -165,23 +165,25 @@ export function ReadingChart({ type, items }: { type: ReadingType; items: Readin
           </div>
         )}
       </div>
-      <table className="sr-only">
-        <caption>{READING_LABELS[type].name} readings</caption>
-        <thead>
-          <tr>
-            <th>When</th>
-            <th>Reading</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((p) => (
-            <tr key={p.id}>
-              <td>{formatDateTime(new Date(p.data.takenAt))}</td>
-              <td>{formatReading(p.data)}</td>
+      <div className="sr-only">
+        <table>
+          <caption>{READING_LABELS[type].name} readings</caption>
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>Reading</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.id}>
+                <td>{formatDateTime(new Date(p.data.takenAt))}</td>
+                <td>{formatReading(p.data)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

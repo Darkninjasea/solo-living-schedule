@@ -306,7 +306,7 @@ export function DayHero({
     : null;
 
   return (
-    <section aria-labelledby="greeting" className="pb-4">
+    <section aria-labelledby="greeting" className="overflow-x-clip pb-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h1
           id="greeting"

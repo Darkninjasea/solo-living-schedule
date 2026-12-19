@@ -13,7 +13,7 @@ interface BodyParserError extends Error {
   status?: number;
 }
 
-function toAppError(error: unknown): AppError | null {
+export function toAppError(error: unknown): AppError | null {
   if (error instanceof AppError) return error;
 
   const bodyError = error as BodyParserError;
@@ -30,6 +30,19 @@ function toAppError(error: unknown): AppError | null {
     if (error.code === 'P2002')
       return AppError.conflict('A record with these details already exists');
     if (error.code === 'P2025') return AppError.notFound('Record not found');
+    // V2 Phase 6: two more that a busy shared workspace can hit.
+    if (error.code === 'P2003') {
+      return AppError.conflict('Something this refers to was just removed. Refresh and try again.');
+    }
+    if (error.code === 'P2034') {
+      return new AppError(
+        503,
+        'SERVICE_UNAVAILABLE',
+        'Two changes collided. Please try again.',
+        undefined,
+        { 'Retry-After': '1' },
+      );
+    }
   }
   if (error instanceof Prisma.PrismaClientInitializationError) {
     return new AppError(

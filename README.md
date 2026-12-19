@@ -19,7 +19,10 @@
 > Phase 5 suggests a better day (overlaps moved, tasks given a time), meals from your recipes
 > against your own targets, a daily summary on a dashboard whose widgets you can resize, and
 > new assistant tools; every change still waits for your confirmation.
-> See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#v2-phase-5-intelligence) and,
+> Phase 6 readies it for real use: a security test suite, faster dashboard and reports, phone
+> and tablet checks, the Windows app rebuilt, friendlier errors, and `npm run preflight` to
+> check a server before it goes live. All six V2 phases are done.
+> See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#v2-phase-6-production) and,
 > for XAMPP on Windows, [docs/XAMPP.md](docs/XAMPP.md).
 
 A personal life-management operating system for one owner: schedule, tasks, money, meals, sleep,

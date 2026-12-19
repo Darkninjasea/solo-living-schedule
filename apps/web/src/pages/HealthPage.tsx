@@ -57,19 +57,22 @@ export function HealthPage() {
         subtitle="Optional health records and a symptom checker with strict safety rules. It is not a doctor and not an emergency service."
       />
       {status.data && <EmergencyNote guidance={status.data.emergency} />}
-      <SegmentedControl
-        label="Section"
-        value={tab}
-        onValueChange={setTab}
-        className="self-start"
-        options={[
-          { value: 'checker', label: 'Checker' },
-          { value: 'records', label: 'Records' },
-          { value: 'readings', label: 'Readings' },
-          { value: 'appointments', label: 'Appointments' },
-          { value: 'reports', label: 'Reports & privacy' },
-        ]}
-      />
+      {/* Five sections don't fit a phone: they scroll sideways in their own strip. */}
+      <div className="-mx-1 max-w-full self-start overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+        <SegmentedControl
+          label="Section"
+          value={tab}
+          onValueChange={setTab}
+          className="w-max"
+          options={[
+            { value: 'checker', label: 'Checker' },
+            { value: 'records', label: 'Records' },
+            { value: 'readings', label: 'Readings' },
+            { value: 'appointments', label: 'Appointments' },
+            { value: 'reports', label: 'Reports & privacy' },
+          ]}
+        />
+      </div>
       {tab === 'checker' && (
         <>
           {status.isPending && <Skeleton className="h-60" />}

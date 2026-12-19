@@ -69,6 +69,9 @@ const record = (app: ElectronApplication) =>
       ).__sls,
   );
 
+// Since V2 a signed-out visitor lands on the welcome page (sign in or create an account).
+const SIGNED_OUT = new RegExp(`^${SERVER.replace(/[.]/g, '\\.')}/(welcome|login)$`);
+
 test('first run asks for the server, checks it, and opens the app', async () => {
   const { app, page, userData } = await launch({});
   try {
@@ -90,7 +93,7 @@ test('first run asks for the server, checks it, and opens the app', async () => 
 
     await address.fill(SERVER);
     await page.getByRole('button', { name: 'Connect' }).click();
-    await expect(page).toHaveURL(`${SERVER}/login`, { timeout: 15_000 });
+    await expect(page).toHaveURL(SIGNED_OUT, { timeout: 15_000 });
     const saved = JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8'));
     expect(saved.serverUrl).toBe(SERVER);
   } finally {
@@ -102,7 +105,7 @@ test('first run asks for the server, checks it, and opens the app', async () => 
 test('the window is locked down: no Node.js, only its own server, only notifications', async () => {
   const { app, page, userData } = await launch({ SLS_SERVER_URL: SERVER });
   try {
-    await expect(page).toHaveURL(`${SERVER}/login`);
+    await expect(page).toHaveURL(SIGNED_OUT);
     const prefs = await app.evaluate(({ BrowserWindow }) => {
       const p = BrowserWindow.getAllWindows()[0]!.webContents.getLastWebPreferences()!;
       return {
@@ -138,7 +141,15 @@ test('the window is locked down: no Node.js, only its own server, only notificat
       serverUrl: SERVER,
     });
 
-    // Sign in, then a notification through the bridge (links must be paths inside the app).
+    // Sign in (from V2's welcome page), then a notification through the bridge (links must be
+    // paths inside the app).
+    if (page.url().endsWith('/welcome')) {
+      await page
+        .getByRole('link', { name: 'Sign in' })
+        .or(page.getByRole('button', { name: 'Sign in' }))
+        .first()
+        .click();
+    }
     await page.getByLabel('Email or username').fill(OWNER.email);
     await page.getByLabel('Password', { exact: true }).fill(FINAL_PASSWORD);
     await page.getByRole('button', { name: 'Sign in' }).click();

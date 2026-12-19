@@ -139,6 +139,14 @@ export class SharedExpenseService {
     return { ownerId: pair.ownerId, partnerId: pair.partnerId };
   }
 
+  /** Just the balance and its sentence (the dashboard and suggestions), or null without a partner. */
+  async balanceOf(userId: string): Promise<{ balance: string; balanceText: string } | null> {
+    const pair = await this.pairOf(userId);
+    if (!pair.other || !pair.ownerId || !pair.partnerId) return null;
+    const b = await this.balance(pair as Ready);
+    return { balance: money(b), balanceText: this.balanceText(pair as Ready, b) };
+  }
+
   /** Balance over the pair's whole history; positive when the other person owes the viewer. */
   async balance(pair: Ready): Promise<Centavos> {
     const [expenses, settlements] = await Promise.all([

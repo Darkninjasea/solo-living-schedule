@@ -266,29 +266,31 @@ export function WeeklyProductivityContent({
         )}
       </div>
 
-      <table className="sr-only">
-        <caption>Completed per day this week</caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            <th scope="col">Tasks done</th>
-            <th scope="col">Routine steps done</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.days.map((d) => (
-            <tr key={d.date}>
-              <th scope="row">
-                {formatDateLabel(d.date, { weekday: 'long', month: 'short', day: 'numeric' })}
-              </th>
-              <td>{d.tasksCompleted}</td>
-              <td>
-                {d.routineStepsCompleted} of {d.routineStepsPlanned}
-              </td>
+      <div className="sr-only">
+        <table>
+          <caption>Completed per day this week</caption>
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Tasks done</th>
+              <th scope="col">Routine steps done</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.days.map((d) => (
+              <tr key={d.date}>
+                <th scope="row">
+                  {formatDateLabel(d.date, { weekday: 'long', month: 'short', day: 'numeric' })}
+                </th>
+                <td>{d.tasksCompleted}</td>
+                <td>
+                  {d.routineStepsCompleted} of {d.routineStepsPlanned}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

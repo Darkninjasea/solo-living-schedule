@@ -85,6 +85,53 @@ await h.prisma.sleepLog.createMany({
   })),
 });
 
+// V2: a year of wellness, a partner and shared expenses, meals for two.
+await h.prisma.exerciseLog.createMany({
+  data: Array.from({ length: 200 }, (_, i) => ({
+    id: randomUUID(),
+    userId,
+    date: new Date(`${addDays(today, -(i % 180))}T00:00:00.000Z`),
+    activity: 'walking',
+    minutes: 30,
+    intensity: 'MODERATE' as const,
+  })),
+});
+await h.prisma.wellnessCheckin.createMany({
+  data: Array.from({ length: 300 }, (_, i) => ({
+    id: randomUUID(),
+    userId,
+    date: new Date(`${addDays(today, -i)}T00:00:00.000Z`),
+    mood: 3 + (i % 3),
+    energy: 3,
+    stress: 2,
+  })),
+});
+const inv = await owner.post('/workspace/invitations', { email: 'perf-partner@example.com' });
+const partner = new ApiClient(h.app, 'workspace');
+await partner.post('/auth/accept-invitation', {
+  token: (inv.body.link as string).slice((inv.body.link as string).indexOf('#') + 1),
+  displayName: 'Partner',
+  password: 'a partner passphrase 2026',
+});
+for (let i = 0; i < 120; i++) {
+  await (i % 2 ? partner : owner).post('/shared-expenses', {
+    date: addDays(today, -(i % 300)),
+    description: `Shared ${i}`,
+    category: EXPENSES[i % EXPENSES.length],
+    amount: `${100 + i}.00`,
+    paidBy: 'ME',
+    split: 'EQUAL',
+  });
+}
+for (let i = 0; i < 60; i++) {
+  await owner.post('/meal-plans', {
+    date: addDays(today, (i % 30) - 15),
+    meal: (['BREAKFAST', 'LUNCH', 'DINNER'] as const)[i % 3],
+    title: `Meal ${i}`,
+    servings: '2',
+  });
+}
+
 // ── Measure ─────────────────────────────────────────────────────────────────
 const month = today.slice(0, 7);
 const endpoints: Array<[string, string]> = [
@@ -97,6 +144,14 @@ const endpoints: Array<[string, string]> = [
   ['Monthly report', `/reports/monthly?month=${month}`],
   ['Notifications', '/notifications'],
   ['Command Center', '/partner/command-center'],
+  // V2
+  ['Better day (optimiser)', `/schedules/optimize?date=${today}`],
+  ['Together feed', '/together/feed'],
+  ['Together overview', '/together'],
+  ['Shared expenses', '/shared-expenses'],
+  ['Wellness week', '/wellness/week'],
+  ['Meal plan (month)', `/meal-plans?from=${month}-01&to=${addDays(`${month}-01`, 27)}`],
+  ['Meal suggestions', `/meal-plans/suggest?date=${addDays(today, 1)}&people=2`],
 ];
 
 const rows: string[] = [];

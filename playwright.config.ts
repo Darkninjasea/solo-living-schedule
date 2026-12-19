@@ -126,6 +126,13 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
+      // V2 Phase 6: every main page at phone and tablet sizes, for the owner and the partner.
+      name: 'responsive',
+      testMatch: 'responsive.spec.ts',
+      dependencies: ['intelligence-v2'],
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
       // The Claude edition: same screens, no server, data in the page (localStorage here).
       name: 'claude-edition',
       testMatch: 'claude-edition.spec.ts',

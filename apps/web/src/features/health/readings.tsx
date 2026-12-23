@@ -132,7 +132,7 @@ export function ReadingChart({ type, items }: { type: ReadingType; items: Readin
                   cy={y(v)}
                   r={hover === i ? 5 : 4}
                   fill={SERIES[si]}
-                  className="stroke-[var(--color-surface,#182A40)]"
+                  className="stroke-[var(--color-surface,#12263F)]"
                   strokeWidth={2}
                 />
               ))}

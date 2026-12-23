@@ -53,9 +53,10 @@ export function useCountUp(id: string, value: number, format: (n: number) => str
     const from = shown.get(id) ?? 0;
     shown.set(id, value);
     if (!node || from === value || prefersReducedMotion() || document.hidden) return;
-    const start = performance.now();
+    let start = 0;
     let frame = 0;
     const tick = (now: number) => {
+      start ||= now;
       const t = Math.min(1, (now - start) / DURATION.slow);
       const eased = 1 - (1 - t) ** 4;
       node.textContent = formatRef.current(
@@ -63,8 +64,21 @@ export function useCountUp(id: string, value: number, format: (n: number) => str
       );
       if (t < 1) frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
+    const begin = () => {
+      frame = requestAnimationFrame(tick);
+    };
+    // A number further down the page counts when you reach it.
+    let seen: IntersectionObserver | undefined;
+    if ('IntersectionObserver' in window) {
+      seen = new IntersectionObserver((entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        seen?.disconnect();
+        begin();
+      });
+      seen.observe(node);
+    } else begin();
     return () => {
+      seen?.disconnect();
       cancelAnimationFrame(frame);
       node.textContent = formatRef.current(value);
     };

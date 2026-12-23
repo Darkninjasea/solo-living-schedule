@@ -8,6 +8,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router';
 import {
@@ -18,6 +19,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  cn,
 } from '@sls/ui';
 import { Avatar } from '../features/account/Avatar';
 import { useUnreadCount } from '../features/notifications/useNotifications';
@@ -26,10 +28,12 @@ import { useSignOut } from '../hooks/useSignOut';
 import { IS_CLAUDE } from '../services/platform';
 import { useUiStore } from '../stores/ui';
 import { BrandMark } from './BrandMark';
+import { useNavEntries } from './useNavEntries';
 import { QuickCreate } from './QuickCreate';
 
 // Neither is needed until it is opened.
 const CommandPalette = lazy(() => import('./CommandPalette'));
+const AssistantPanel = lazy(() => import('./AssistantPanel'));
 const NotificationPanel = lazy(() => import('../features/notifications/NotificationPanel'));
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -108,11 +112,16 @@ function ProfileMenu() {
 }
 
 /** Search, create, alerts and account, on every page and every screen size. */
-export function TopBar() {
+export function TopBar({ opening = false }: { opening?: boolean }) {
   const { searchOpen, setSearchOpen, alertsOpen, setAlertsOpen, setNavOpen } = useUiStore();
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const { pathname } = useLocation();
+  const assistantOpen = useUiStore((s) => s.assistantOpen);
+  const setAssistantOpen = useUiStore((s) => s.setAssistantOpen);
+  const hasAssistant = useNavEntries().some((e) => e.to === '/assistant');
+  const [assistantUsed, setAssistantUsed] = useState(false);
+  if (assistantOpen && !assistantUsed) setAssistantUsed(true);
   // Loaded on first use and kept, so closing has its own motion.
   const [searchUsed, setSearchUsed] = useState(false);
   const [alertsUsed, setAlertsUsed] = useState(false);
@@ -131,10 +140,20 @@ export function TopBar() {
   }, [setSearchOpen]);
   useEffect(() => {
     setAlertsOpen(false);
-  }, [pathname, setAlertsOpen]);
+    setAssistantOpen(false);
+  }, [pathname, setAlertsOpen, setAssistantOpen]);
 
   return (
-    <header className="bezel sticky top-0 z-30 flex h-16 items-center gap-1 border-b border-border px-4 sm:gap-2 sm:px-6 lg:px-8">
+    <header
+      className={cn(
+        'bezel sticky top-0 z-30 flex h-16 items-center gap-1 border-b border-border px-4 sm:gap-2 sm:px-6 lg:px-8',
+        opening && 'animate-fade-down',
+      )}
+    >
+      <span
+        aria-hidden
+        className="scroll-progress absolute inset-x-0 -bottom-px h-0.5 bg-[linear-gradient(90deg,var(--color-neon),var(--color-primary),var(--color-ice))]"
+      />
       <div className="mr-auto lg:hidden">
         <BrandMark />
       </div>
@@ -173,6 +192,18 @@ export function TopBar() {
       </Button>
 
       <div className="flex items-center gap-1 sm:gap-2 lg:ml-auto">
+        {hasAssistant && pathname !== '/assistant' && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Open SOLO AI"
+            aria-haspopup="dialog"
+            onClick={() => setAssistantOpen(true)}
+            className="text-ai hover:text-ai"
+          >
+            <Sparkles aria-hidden className="size-[1.125rem]!" />
+          </Button>
+        )}
         <AlertsButton />
         <div className="max-lg:hidden">
           <QuickCreate />
@@ -194,6 +225,7 @@ export function TopBar() {
 
       <Suspense fallback={null}>
         {searchUsed && <CommandPalette />}
+        {assistantUsed && <AssistantPanel />}
         {alertsUsed && <NotificationPanel />}
       </Suspense>
     </header>

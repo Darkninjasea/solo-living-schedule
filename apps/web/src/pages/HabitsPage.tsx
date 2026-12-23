@@ -1,4 +1,6 @@
 import { EmptyState } from '../components/EmptyState';
+import { HabitHeat, HabitsToday } from '../features/habits/habit-visuals';
+import { ProgressRing } from '../components/ProgressRing';
 import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -135,6 +137,7 @@ export function HabitsPage() {
           </Button>
         }
       />
+      {active.length > 0 && <HabitsToday habits={active} />}
       {habits.isPending && <Skeleton className="h-48" />}
       {habits.isError && <p className="text-sm text-destructive">{errorMessage(habits.error)}</p>}
       {habits.data && active.length === 0 && (
@@ -148,7 +151,10 @@ export function HabitsPage() {
           {active.map((h) => (
             <li
               key={h.id}
-              className="glass flex flex-col gap-3 rounded-panel p-5"
+              className={cn(
+                'glass-spot tilt flex flex-col gap-3 rounded-panel p-5',
+                h.today === 'DONE' && 'border-success/35',
+              )}
               aria-label={h.name}
             >
               <div className="flex items-start gap-2">
@@ -176,12 +182,30 @@ export function HabitsPage() {
                   <Pencil aria-hidden />
                 </Button>
               </div>
+              <div className="flex items-center gap-4">
+                <ProgressRing
+                  percent={h.week.target ? Math.round((h.week.done / h.week.target) * 100) : 0}
+                  label={`${h.name} this week: ${h.week.done} of ${h.week.target}`}
+                  tone={h.week.done >= h.week.target ? 'success' : 'primary'}
+                  className="w-20 shrink-0"
+                >
+                  <span className="font-display text-base font-semibold tabular">
+                    {h.week.done}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      /{h.week.target}
+                    </span>
+                  </span>
+                </ProgressRing>
+                <HabitHeat habitId={h.id} month={today.slice(0, 7)} />
+              </div>
               <p className="flex items-center gap-1.5 text-sm">
                 <Flame
                   aria-hidden
                   className={cn(
                     'size-4',
-                    h.streak.current > 0 ? 'text-warning' : 'text-muted-foreground',
+                    h.streak.current > 0
+                      ? 'text-warning drop-shadow-[0_0_8px_rgb(255_184_77/0.7)]'
+                      : 'text-muted-foreground',
                   )}
                 />
                 <span className="tabular">{streakText(h)}</span>
@@ -225,26 +249,6 @@ export function HabitsPage() {
                   </form>
                 </div>
               )}
-              <div>
-                <div
-                  role="progressbar"
-                  aria-label={`${h.name} this week: ${h.week.done} of ${h.week.target}`}
-                  aria-valuemin={0}
-                  aria-valuemax={h.week.target}
-                  aria-valuenow={Math.min(h.week.done, h.week.target)}
-                  className="h-2 rounded-full bg-surface"
-                >
-                  <div
-                    className="h-full origin-left animate-grow-x rounded-full bg-success"
-                    style={{
-                      width: `${h.week.target ? Math.min(100, (h.week.done / h.week.target) * 100) : 0}%`,
-                    }}
-                  />
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground tabular">
-                  {h.week.done} of {h.week.target} this week
-                </p>
-              </div>
               <div className="mt-auto flex flex-wrap gap-2">
                 {h.today === 'DONE' ? (
                   <Button
@@ -340,7 +344,7 @@ function Trackers() {
       </h2>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {items.map((t) => (
-          <li key={`${t.area}-${t.unit}`} className="glass rounded-panel p-4">
+          <li key={`${t.area}-${t.unit}`} className="glass-spot tilt rounded-panel p-4">
             <p className="text-sm text-muted-foreground">
               {t.areaName}
               {t.habits > 1 && ` · ${t.habits} habits`}

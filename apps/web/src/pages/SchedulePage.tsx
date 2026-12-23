@@ -1,3 +1,5 @@
+import { WeekStrip } from '../features/schedule/WeekStrip';
+import { useSwipe } from '../hooks/useSwipe';
 import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState } from 'react';
 import { PageTitle } from '../components/PageTitle';
@@ -111,6 +113,7 @@ export function SchedulePage() {
     for (const [k, v] of Object.entries(next)) p.set(k, v);
     setParams(p, { replace: true });
   };
+  const swipe = useSwipe((direction) => update({ date: shiftDate(view, date, direction) }));
   // V2: "?optimize=1" (from the dashboard or a suggestion) opens the better-day panel.
   const optimizing = !IS_CLAUDE && params.get('optimize') === '1';
   const closeOptimize = () => {
@@ -249,7 +252,7 @@ export function SchedulePage() {
         />
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="glass-float sticky top-[4.5rem] z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-panel p-2 max-sm:static">
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm" onClick={() => update({ date: today })}>
                 Today
@@ -346,7 +349,16 @@ export function SchedulePage() {
             )}
           </div>
 
-          <div key={place} className={shown.motion}>
+          {view === 'day' && weekReady && (
+            <WeekStrip
+              days={viewRange('week', date, weekStartsOn).days}
+              selected={date}
+              today={today}
+              onSelect={(day) => update({ date: day })}
+            />
+          )}
+
+          <div key={place} className={shown.motion} {...(view === 'week' ? {} : swipe)}>
             {!weekReady ? (
               <div
                 role="status"

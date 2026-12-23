@@ -188,7 +188,7 @@ function ModeCard({
       <span
         aria-hidden
         className={cn(
-          'pointer-events-none absolute inset-0 bg-[radial-gradient(22rem_14rem_at_12%_0%,rgb(101_217_255/0.2),transparent_70%)] transition-[opacity,transform] duration-(--duration-panel) ease-out-soft',
+          'pointer-events-none absolute inset-0 bg-[radial-gradient(22rem_14rem_at_12%_0%,rgb(0_229_255/0.2),transparent_70%)] transition-[opacity,transform] duration-(--duration-panel) ease-out-soft',
           selected ? 'opacity-100' : '-translate-x-8 opacity-0',
         )}
       />

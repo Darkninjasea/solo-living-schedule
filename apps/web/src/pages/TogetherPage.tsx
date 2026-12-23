@@ -93,7 +93,7 @@ const SIDES: Record<
   together: {
     Icon: Users,
     dot: 'bg-[linear-gradient(135deg,var(--color-primary),var(--color-azure))]',
-    chip: 'border-l-[#65D9FF] bg-[linear-gradient(90deg,rgb(101_217_255/0.13),rgb(57_123_255/0.13))]',
+    chip: 'border-l-[#00E5FF] bg-[linear-gradient(90deg,rgb(0_229_255/0.13),rgb(57_123_255/0.13))]',
     text: 'text-[#9FE6FF]',
     sr: () => 'Together',
   },

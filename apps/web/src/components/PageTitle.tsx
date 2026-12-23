@@ -21,7 +21,7 @@ export function PageTitle({ children, icon }: { children: ReactNode; icon?: Luci
           <Icon className="size-[22px]" strokeWidth={1.75} />
         </span>
       )}
-      <h1 className="bg-[linear-gradient(180deg,var(--color-foreground)_40%,#8FB4E6_130%)] bg-clip-text font-display text-[clamp(1.875rem,3vw,2.5rem)] leading-tight font-semibold tracking-[-0.035em] text-transparent">
+      <h1 className="bg-[linear-gradient(180deg,var(--color-foreground)_40%,#7CC4FF_130%)] bg-clip-text font-display text-[clamp(1.875rem,3vw,2.5rem)] leading-tight font-semibold tracking-[-0.035em] text-transparent">
         {children}
       </h1>
     </div>

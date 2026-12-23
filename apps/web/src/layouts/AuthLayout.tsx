@@ -58,11 +58,11 @@ export function AuthLayout({
       </section>
 
       {/* On a computer the form has a full-height panel of its own, not a box in empty space. */}
-      <section className="relative flex flex-col items-center px-4 py-6 sm:justify-center sm:px-8 lg:overflow-hidden lg:border-l lg:border-[rgb(148_184_236/0.2)] lg:bg-[rgb(14_25_45/0.72)] lg:px-16 lg:shadow-[inset_1px_0_0_rgb(214_232_255/0.06)] lg:backdrop-blur-xl">
+      <section className="relative flex flex-col items-center px-4 py-6 sm:justify-center sm:px-8 lg:overflow-hidden lg:border-l lg:border-[rgb(150_200_255/0.2)] lg:bg-[rgb(8_20_38/0.72)] lg:px-16 lg:shadow-[inset_1px_0_0_rgb(214_232_255/0.06)] lg:backdrop-blur-xl">
         {/* A fine lit line down the panel's edge, brightest beside the form. */}
         <span
           aria-hidden
-          className="absolute inset-y-0 left-0 hidden w-px bg-[linear-gradient(180deg,transparent,rgb(101_217_255/0.7)_45%,transparent)] lg:block"
+          className="absolute inset-y-0 left-0 hidden w-px bg-[linear-gradient(180deg,transparent,rgb(0_229_255/0.7)_45%,transparent)] lg:block"
         />
         <div className="mb-6 flex w-full max-w-[26rem] items-center gap-4 sm:mb-8 lg:hidden">
           <DayDial

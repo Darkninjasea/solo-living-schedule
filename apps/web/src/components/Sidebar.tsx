@@ -190,7 +190,7 @@ export function SidebarContent({
           {box && (
             <span
               aria-hidden
-              className="absolute inset-x-0 top-0 rounded-control bg-[linear-gradient(90deg,rgb(101_217_255/0.17),rgb(126_162_255/0.05))] shadow-[inset_0_0_0_1px_rgb(101_217_255/0.2)] transition-transform duration-(--duration-panel) ease-out-soft before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary"
+              className="absolute inset-x-0 top-0 rounded-control bg-[linear-gradient(90deg,rgb(0_229_255/0.17),rgb(49_139_255/0.05))] shadow-[inset_0_0_0_1px_rgb(0_229_255/0.2)] transition-transform duration-(--duration-panel) ease-out-soft before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary"
               style={{ height: box.height, transform: `translateY(${box.top}px)` }}
             />
           )}

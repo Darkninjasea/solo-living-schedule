@@ -193,7 +193,7 @@ function DayColumn({
       {isToday && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-[linear-gradient(90deg,var(--color-primary),rgb(101_217_255/0.35))] transition-[top] duration-(--duration-slow) motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-[linear-gradient(90deg,var(--color-primary),rgb(0_229_255/0.35))] transition-[top] duration-(--duration-slow) motion-reduce:transition-none"
           style={{ top: minutesIntoLocalDay(now) * PX_PER_MIN }}
         >
           <span className="absolute -top-[5px] -left-[5px] size-3 animate-now rounded-full bg-primary" />

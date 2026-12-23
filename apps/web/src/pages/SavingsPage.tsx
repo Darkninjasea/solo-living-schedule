@@ -1,3 +1,4 @@
+import { ProgressRing } from '../components/ProgressRing';
 import { EmptyState } from '../components/EmptyState';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -38,9 +39,10 @@ import {
   Skeleton,
   Spinner,
   Switch,
+  cn,
   toast,
 } from '@sls/ui';
-import { Meter, PageHeader, dayLabel, peso, refreshFinance } from '../features/finance/finance-ui';
+import { PageHeader, dayLabel, peso, refreshFinance } from '../features/finance/finance-ui';
 import { useFormErrors } from '../hooks/useFormErrors';
 import { errorMessage } from '../services/api';
 import { savingsApi } from '../services/endpoints';
@@ -80,7 +82,7 @@ export function SavingsPage() {
   };
 
   const card = (g: SavingsGoalDTO) => (
-    <li key={g.id} className="glass-spot flex flex-col gap-3 rounded-panel p-5">
+    <li key={g.id} className="glass-spot tilt flex flex-col gap-3 rounded-panel p-5">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h3 className="font-display text-base font-semibold">{g.name}</h3>
@@ -125,21 +127,40 @@ export function SavingsPage() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <p>
-        <span className="font-display text-2xl font-semibold tabular">{peso(g.balance)}</span>
+      <div className="flex items-center gap-5">
         {g.targetAmount && (
-          <span className="text-sm text-muted-foreground"> of {peso(g.targetAmount)}</span>
+          <ProgressRing
+            percent={g.percent ?? 0}
+            label={`${g.name}: share of the target saved`}
+            className="w-24 shrink-0"
+          >
+            <span className="font-display text-lg font-semibold tabular">{g.percent ?? 0}%</span>
+          </ProgressRing>
         )}
-      </p>
+        <p className="min-w-0">
+          <span className="block font-display text-2xl font-semibold tracking-[-0.03em] tabular">
+            {peso(g.balance)}
+          </span>
+          {g.targetAmount && (
+            <span className="text-sm text-muted-foreground"> of {peso(g.targetAmount)}</span>
+          )}
+        </p>
+      </div>
       {g.targetAmount && (
         <>
-          <Meter
-            tone="gain"
-            percent={g.percent}
-            label={`${g.name}: share of the target saved`}
-            marks={[...SAVINGS_MILESTONES.slice(0, 3)]}
-            reachedMarks={g.milestones.filter((m) => m.reachedOn).map((m) => m.percent)}
-          />
+          <ol className="grid grid-cols-4 gap-1.5" aria-hidden>
+            {SAVINGS_MILESTONES.map((m) => (
+              <li
+                key={m}
+                className={cn(
+                  'h-1 rounded-full',
+                  (g.percent ?? 0) >= m
+                    ? 'bg-success shadow-[0_0_10px_rgb(52_217_160/0.5)]'
+                    : 'bg-surface',
+                )}
+              />
+            ))}
+          </ol>
           <p className="text-xs text-muted-foreground">
             {g.percent ?? 0}% saved
             {g.milestones.some((m) => m.reachedOn) &&

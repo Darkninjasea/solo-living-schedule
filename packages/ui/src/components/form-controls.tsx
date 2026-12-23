@@ -48,7 +48,7 @@ export const Checkbox = React.forwardRef<
     ref={ref}
     className={cn(
       'peer grid size-5 shrink-0 place-items-center rounded-[6px] border border-input bg-background/60 transition-[background-color,border-color,box-shadow,transform] duration-(--duration-micro) active:scale-90',
-      'hover:border-primary/70 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
+      'hover:border-primary/70 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=checked]:shadow-[0_0_16px_-2px_rgb(0_229_255/0.6)]',
       'disabled:cursor-not-allowed disabled:opacity-50',
       className,
     )}
@@ -95,7 +95,7 @@ export function SegmentedControl<T extends string>({
           aria-label={o.ariaLabel}
           className={cn(
             'cursor-pointer rounded-[8px] font-medium text-muted-foreground transition-[color,background-color,box-shadow] duration-200 hover:text-foreground',
-            'data-[state=on]:bg-surface data-[state=on]:bg-[linear-gradient(180deg,rgb(101_217_255/0.2),rgb(126_162_255/0.08))] data-[state=on]:text-foreground data-[state=on]:shadow-[inset_0_0_0_1px_rgb(101_217_255/0.32),inset_0_1px_0_rgb(243_247_252/0.08)]',
+            'data-[state=on]:bg-surface data-[state=on]:bg-[linear-gradient(180deg,rgb(0_229_255/0.2),rgb(49_139_255/0.08))] data-[state=on]:text-foreground data-[state=on]:shadow-[inset_0_0_0_1px_rgb(0_229_255/0.32),inset_0_1px_0_rgb(243_247_252/0.08)]',
             size === 'sm'
               ? 'h-7 px-2.5 text-xs pointer-coarse:h-10'
               : 'h-8 px-3 text-sm pointer-coarse:h-10',
@@ -133,7 +133,7 @@ export function ToggleChips<T extends string>({
           key={o.value}
           value={o.value}
           aria-label={o.ariaLabel ?? o.label}
-          className="h-8 min-w-9 pointer-coarse:h-11 pointer-coarse:min-w-11 cursor-pointer rounded-full border border-input bg-background/30 px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-200 hover:border-primary/50 hover:text-foreground data-[state=on]:border-primary/70 data-[state=on]:bg-primary/15 data-[state=on]:text-primary data-[state=on]:shadow-[0_0_16px_-6px_rgb(101_217_255/0.6)]"
+          className="h-8 min-w-9 pointer-coarse:h-11 pointer-coarse:min-w-11 cursor-pointer rounded-full border border-input bg-background/30 px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-200 hover:border-primary/50 hover:text-foreground data-[state=on]:border-primary/70 data-[state=on]:bg-primary/15 data-[state=on]:text-primary data-[state=on]:shadow-[0_0_16px_-6px_rgb(0_229_255/0.6)]"
         >
           {o.label}
         </ToggleGroupPrimitive.Item>

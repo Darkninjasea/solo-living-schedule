@@ -1,6 +1,6 @@
 import { createContext, Suspense, useContext, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { TriangleAlert } from 'lucide-react';
+import { ChevronDown, TriangleAlert } from 'lucide-react';
 import {
   formatDateTime,
   formatRelative,
@@ -12,10 +12,11 @@ import {
   type DashboardWidgetSize,
 } from '@sls/shared';
 import { DailySummaryContent } from './v2-widgets';
-import { Skeleton, cn } from '@sls/ui';
+import { Button, Skeleton, cn } from '@sls/ui';
 import { SectionBoundary } from '../../components/SectionBoundary';
 import { useNear } from '../../hooks/useNear';
 import { lazyPart } from '../../lib/lazy-part';
+import { useUiStore } from '../../stores/ui';
 import type { WidgetSpan } from './arrange';
 import { WIDGET_ICONS } from './widget-icons';
 import {
@@ -126,30 +127,54 @@ function LiveWidgetFrame({
 }) {
   const def = getWidgetDefinition(id);
   const Icon = WIDGET_ICONS[id];
-  const { size, span, eager } = useContext(SizeContext);
+  const { size, span } = useContext(SizeContext);
+  const folded = useUiStore((s) => s.folded.includes(id));
+  const toggle = useUiStore((s) => s.toggleFolded);
   return (
     <section
       aria-labelledby={`widget-${id}`}
       className={cn(
         '@container flex min-w-0 flex-col',
-        plain ? 'px-1 py-2 sm:px-2' : ['glass-spot rounded-panel p-4 sm:p-6', !eager && 'reveal'],
+        plain ? 'px-1 py-2 sm:px-2' : 'glass-spot tilt rounded-panel p-4 sm:p-6',
+        // A folded card keeps its place in the row but not the row's height.
+        folded && 'self-start',
         span && [TWO_COLUMNS[span.two], FOUR_COLUMNS[span.four]],
       )}
       data-size={size ?? def.size}
     >
       <header className="flex min-h-6 items-center gap-2.5">
-        <Icon aria-hidden className="size-[1.125rem] shrink-0 text-muted-foreground" />
+        <Icon aria-hidden className="size-[1.125rem] shrink-0 text-primary/85" />
         <h2
           id={`widget-${id}`}
           className="min-w-0 truncate font-display text-base font-semibold tracking-[-0.015em]"
         >
           {def.title}
         </h2>
-        {action && <div className="ml-auto shrink-0">{action}</div>}
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {action}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-expanded={!folded}
+            aria-label={`${folded ? 'Unfold' : 'Fold'} ${def.title}`}
+            onClick={() => toggle(id)}
+            className="-my-2 -mr-2"
+          >
+            <ChevronDown
+              aria-hidden
+              className={cn(
+                'transition-transform duration-(--duration-base) ease-out-soft',
+                !folded && 'rotate-180',
+              )}
+            />
+          </Button>
+        </div>
       </header>
-      <div className={cn('flex-1', plain ? 'mt-2' : 'mt-4')}>
-        <Contents>{children}</Contents>
-      </div>
+      {!folded && (
+        <div className={cn('flex-1', plain ? 'mt-2' : 'mt-4')}>
+          <Contents>{children}</Contents>
+        </div>
+      )}
     </section>
   );
 }

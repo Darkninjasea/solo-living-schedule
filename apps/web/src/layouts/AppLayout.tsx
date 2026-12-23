@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { Sheet, SheetContent, cn } from '@sls/ui';
 import { BottomNav } from '../components/BottomNav';
@@ -14,8 +14,11 @@ import {
 } from '../features/notifications/useNotifications';
 import { OfflineStatus, useOutboxSync } from '../features/offline/useOffline';
 import { useLiveUpdates } from '../features/partner/useLiveUpdates';
+import { useNavEntries } from '../components/useNavEntries';
+import { useScrollMemory } from '../hooks/useScrollMemory';
 import { useSpotlight } from '../hooks/useSpotlight';
 import { DURATION, EASE_OUT, prefersReducedMotion } from '../lib/motion';
+import { startScrollEngine } from '../lib/scroll-engine';
 import { useUiStore } from '../stores/ui';
 
 /** The opening light crosses the screen once per visit, over content that is already usable. */
@@ -28,6 +31,7 @@ export function AppLayout() {
   useSpaceFromLink();
   useOutboxSync();
   useSpotlight();
+  useScrollMemory();
   const navOpen = useUiStore((s) => s.navOpen);
   const setNavOpen = useUiStore((s) => s.setNavOpen);
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
@@ -47,6 +51,21 @@ export function AppLayout() {
     );
   }, [collapsed]);
 
+  // Pages come in from the side of the menu they are on.
+  const order = useNavEntries().findIndex(
+    (e) => e.to === pathname || (e.to !== '/' && pathname.startsWith(`${e.to}/`)),
+  );
+  const [visit, setVisit] = useState({ pathname, order, from: 0 });
+  if (visit.pathname !== pathname) {
+    const known = visit.order >= 0 && order >= 0;
+    setVisit({ pathname, order, from: known ? Math.sign(order - visit.order) : 0 });
+  }
+
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => (main.current ? startScrollEngine(main.current) : undefined), []);
+
+  // The frame slides into place the first time only.
+  const [opening] = useState(() => !entrancePlayed);
   const sweep = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (entrancePlayed) sweep.current?.remove();
@@ -64,6 +83,7 @@ export function AppLayout() {
 
       <aside
         className={cn(
+          opening && 'animate-nav-in',
           'bezel fixed inset-y-0 left-0 z-40 hidden overflow-hidden border-r border-border transition-[width] duration-(--duration-panel) ease-out-soft lg:block',
           collapsed ? 'w-[4.75rem]' : 'w-[17rem]',
         )}
@@ -78,18 +98,23 @@ export function AppLayout() {
       </Sheet>
 
       <div className={collapsed ? 'lg:pl-[4.75rem]' : 'lg:pl-[17rem]'}>
-        <TopBar />
+        <TopBar opening={opening} />
         <main
+          ref={main}
           id="main"
           tabIndex={-1}
-          className="min-w-0 px-4 pt-6 pb-[calc(11rem+env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-8 lg:py-8"
+          className="min-w-0 overflow-x-clip px-4 pt-6 pb-[calc(11rem+env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-8 lg:py-8"
         >
           <div ref={content} className="mx-auto w-full max-w-[84rem]">
             <SpaceSwitcher compact className="mb-5 lg:hidden" />
             <VerifyEmailBanner />
             <OfflineStatus />
             {/* Each page's sections arrive in order when it opens. */}
-            <div key={pathname} className="page-enter">
+            <div
+              key={pathname}
+              className="page-enter"
+              style={{ '--from': visit.from } as CSSProperties}
+            >
               <Outlet />
             </div>
           </div>
@@ -103,7 +128,7 @@ export function AppLayout() {
         aria-hidden
         className="pointer-events-none fixed inset-0 z-40 overflow-hidden motion-reduce:hidden"
       >
-        <div className="absolute inset-y-0 left-0 w-1/2 animate-light-sweep bg-[linear-gradient(90deg,transparent,rgb(101_217_255/0.09),transparent)]" />
+        <div className="absolute inset-y-0 left-0 w-1/2 animate-light-sweep bg-[linear-gradient(90deg,transparent,rgb(0_229_255/0.09),transparent)]" />
       </div>
     </div>
   );

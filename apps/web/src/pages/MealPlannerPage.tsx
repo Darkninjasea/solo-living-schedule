@@ -1,7 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus, ShoppingBasket, Sparkles } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Coffee,
+  Cookie,
+  Plus,
+  ShoppingBasket,
+  Sparkles,
+  Sun,
+  UtensilsCrossed,
+} from 'lucide-react';
 import {
   MEAL_SLOTS,
   MEAL_SLOT_LABELS,
@@ -44,6 +54,7 @@ import { PageHeader, dayLabel, peso } from '../features/finance/finance-ui';
 import { kcal } from '../features/kitchen/nutrition-ui';
 import { shiftDate, viewRange, viewTitle } from '../features/schedule/calendar-utils';
 import { useWeekStart } from '../features/schedule/useSchedule';
+import { prefersReducedMotion } from '../lib/motion';
 import { useFormErrors } from '../hooks/useFormErrors';
 import { errorMessage } from '../services/api';
 import { groceriesApi, mealPlansApi, recipesApi } from '../services/endpoints';
@@ -254,13 +265,21 @@ export function MealPlannerPage() {
 
 // ── Week and month ───────────────────────────────────────────────────────────
 
+const SLOT_ICONS = {
+  BREAKFAST: Coffee,
+  LUNCH: Sun,
+  DINNER: UtensilsCrossed,
+  SNACK: Cookie,
+} as const;
+
 function MealChip({ plan, onOpen }: { plan: MealPlanDTO; onOpen: () => void }) {
   return (
     <button
       type="button"
       onClick={onOpen}
       className={cn(
-        'flex w-full flex-col items-start rounded-control border border-border bg-background/40 px-2.5 py-1.5 text-left text-sm hover:border-primary/50',
+        'flex w-full flex-col items-start rounded-control border border-border bg-surface/45 px-2.5 py-1.5 text-left text-sm transition-[border-color,transform,box-shadow] duration-(--duration-base) hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-[0_10px_24px_-14px_rgb(0_229_255/0.7)]',
+        plan.status === 'EATEN' && 'border-success/40',
         plan.status === 'SKIPPED' && 'opacity-60',
       )}
     >
@@ -294,54 +313,97 @@ function WeekView({
   onOpen: (plan: MealPlanDTO) => void;
 }) {
   return (
-    <div className="grid gap-3 lg:grid-cols-7">
-      {data.days.map((day) => {
-        const items = data.items.filter((p) => p.date === day.date);
-        return (
-          <section
-            key={day.date}
-            aria-label={dayLabel(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}
-            className={cn(
-              'glass flex min-w-0 flex-col gap-3 rounded-panel p-3',
-              day.date === today && 'ring-1 ring-primary/50',
-            )}
-          >
-            <header>
-              <p className="font-display text-sm font-semibold">
-                {dayLabel(day.date, { weekday: 'short' })} {Number(day.date.slice(8))}
-                {day.date === today && <span className="ml-1.5 text-xs text-primary">Today</span>}
-              </p>
-              {day.meals > 0 && (
-                <p className="text-xs text-muted-foreground tabular">
-                  {day.nutrition.kcal > 0 && `${kcal(day.nutrition.kcal)}, `}
-                  about {peso(day.estimatedCost)}
-                </p>
+    <div className="flex flex-col gap-3">
+      <div className="sticky top-[4.5rem] z-20 lg:hidden">
+        <div
+          role="group"
+          aria-label="Go to a day"
+          className="glass-float grid grid-cols-7 rounded-panel p-1.5"
+        >
+          {data.days.map((day) => (
+            <button
+              key={day.date}
+              type="button"
+              aria-label={`Go to ${dayLabel(day.date, { weekday: 'long' })}`}
+              onClick={() =>
+                document.getElementById(`meals-${day.date}`)?.scrollIntoView({
+                  behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                  block: 'start',
+                })
+              }
+              className={cn(
+                'flex min-h-13 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[11px] text-xs text-muted-foreground',
+                day.date === today &&
+                  'bg-primary/16 text-foreground shadow-[inset_0_0_0_1px_rgb(0_229_255/0.35)]',
               )}
-            </header>
-            {MEAL_SLOTS.map((meal) => {
-              const inSlot = items.filter((p) => p.meal === meal);
-              return (
-                <div key={meal} className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">{MEAL_SLOT_LABELS[meal]}</span>
-                    <button
-                      type="button"
-                      className="inline-flex size-6 items-center justify-center rounded-control text-muted-foreground hover:bg-surface hover:text-foreground"
-                      aria-label={`Plan ${MEAL_SLOT_LABELS[meal].toLowerCase()} for ${dayLabel(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}`}
-                      onClick={() => onAdd(day.date, meal)}
-                    >
-                      <Plus aria-hidden className="size-3.5" />
-                    </button>
+            >
+              {dayLabel(day.date, { weekday: 'short' })}
+              <span className="font-display text-base font-semibold text-foreground tabular">
+                {Number(day.date.slice(8))}
+              </span>
+              <span
+                aria-hidden
+                className={cn('size-1 rounded-full', day.meals > 0 && 'bg-primary')}
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-3 lg:grid-cols-7">
+        {data.days.map((day) => {
+          const items = data.items.filter((p) => p.date === day.date);
+          return (
+            <section
+              key={day.date}
+              id={`meals-${day.date}`}
+              aria-label={dayLabel(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}
+              className={cn(
+                'glass-spot flex min-w-0 scroll-mt-40 flex-col gap-3 rounded-panel p-3',
+                day.date === today &&
+                  'border-primary/45 shadow-[0_0_44px_-18px_rgb(0_229_255/0.75)]',
+              )}
+            >
+              <header>
+                <p className="font-display text-sm font-semibold">
+                  {dayLabel(day.date, { weekday: 'short' })} {Number(day.date.slice(8))}
+                  {day.date === today && <span className="ml-1.5 text-xs text-primary">Today</span>}
+                </p>
+                {day.meals > 0 && (
+                  <p className="text-xs text-muted-foreground tabular">
+                    {day.nutrition.kcal > 0 && `${kcal(day.nutrition.kcal)}, `}
+                    about {peso(day.estimatedCost)}
+                  </p>
+                )}
+              </header>
+              {MEAL_SLOTS.map((meal) => {
+                const inSlot = items.filter((p) => p.meal === meal);
+                const SlotIcon = SLOT_ICONS[meal];
+                return (
+                  <div key={meal} className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <SlotIcon aria-hidden className="size-3.5 text-primary/80" />
+                        {MEAL_SLOT_LABELS[meal]}
+                      </span>
+                      <button
+                        type="button"
+                        className="inline-flex size-6 items-center justify-center rounded-control text-muted-foreground hover:bg-surface hover:text-foreground"
+                        aria-label={`Plan ${MEAL_SLOT_LABELS[meal].toLowerCase()} for ${dayLabel(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}`}
+                        onClick={() => onAdd(day.date, meal)}
+                      >
+                        <Plus aria-hidden className="size-3.5" />
+                      </button>
+                    </div>
+                    {inSlot.map((p) => (
+                      <MealChip key={p.id} plan={p} onOpen={() => onOpen(p)} />
+                    ))}
                   </div>
-                  {inSlot.map((p) => (
-                    <MealChip key={p.id} plan={p} onOpen={() => onOpen(p)} />
-                  ))}
-                </div>
-              );
-            })}
-          </section>
-        );
-      })}
+                );
+              })}
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -429,7 +491,7 @@ function PeriodSummary({
   const incomplete = days.some((d) => d.incomplete);
   const daysPlanned = days.filter((d) => d.meals > 0).length;
   return (
-    <section className="glass flex flex-col gap-2 rounded-panel p-5" aria-label="Plan summary">
+    <section className="holo flex flex-col gap-2 rounded-panel p-5" aria-label="Plan summary">
       <h3 className="font-display text-base font-semibold">{label}</h3>
       <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <div>

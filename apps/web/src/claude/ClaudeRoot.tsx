@@ -104,7 +104,7 @@ function StorageGate({ children }: { children?: ReactNode }) {
     return (
       <div className="grid min-h-dvh place-items-center px-6" aria-busy="true">
         <div className="flex max-w-sm flex-col items-center gap-4 text-center text-muted-foreground">
-          <BrandGlyph className="size-16 drop-shadow-[0_0_28px_rgb(101_217_255/0.25)]" />
+          <BrandGlyph className="size-16 drop-shadow-[0_0_28px_rgb(0_229_255/0.25)]" />
           <Spinner label={IS_DEVICE ? 'Loading your data' : 'Loading your data from Claude'} />
           {status.slow && (
             <p className="text-sm leading-relaxed">

@@ -1,8 +1,9 @@
 import { useSearchParams } from 'react-router';
+import { MoneyFlow, SpendingRing } from '../features/finance/summary';
 import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Plus, Search, Users } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Download, Plus, Search, Users } from 'lucide-react';
 import { monthRange, todayLocal, type TransactionDTO, type TransactionType } from '@sls/shared';
 import {
   Badge,
@@ -20,7 +21,6 @@ import {
   DailyBars,
   MonthPicker,
   PageHeader,
-  Stat,
   TransactionDialog,
   currentMonth,
   dayLabel,
@@ -103,7 +103,6 @@ export function FinancePage() {
         ? options.data?.expenseCategories
         : [...(options.data?.expenseCategories ?? []), ...(options.data?.incomeCategories ?? [])];
   const totals = summary.data?.totals;
-  const net = totals ? Number(totals.net) : 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -140,44 +139,37 @@ export function FinancePage() {
         }}
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        {totals ? (
-          <>
-            <Stat label="Income" value={peso(totals.income)} />
-            <Stat label="Expenses" value={peso(totals.expenses)} />
-            <Stat
-              label="Net"
-              value={peso(totals.net, { signed: true })}
-              tone={net < 0 ? 'bad' : undefined}
-            />
-          </>
-        ) : (
-          [0, 1, 2].map((i) => <Skeleton key={i} className="h-24" />)
-        )}
-      </div>
+      <section aria-label="Month summary" className="holo rounded-shell">
+        <div className="grid gap-6 p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-12">
+          {totals ? <MoneyFlow month={month} totals={totals} /> : <Skeleton className="h-52" />}
+          <div className="min-w-0 lg:border-l lg:border-border lg:pl-12">
+            <h2 className="mb-4 font-display text-base font-semibold">Spending by day</h2>
+            {summary.data ? (
+              <DailyBars key={month} days={summary.data.byDay} today={todayLocal()} />
+            ) : (
+              <Skeleton className="h-36" />
+            )}
+          </div>
+        </div>
+      </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section aria-labelledby="by-category" className="glass rounded-panel p-5">
-          <h2 id="by-category" className="mb-4 font-display text-base font-semibold">
-            Spending by category
-          </h2>
-          {summary.data ? (
-            <CategoryBars items={summary.data.byCategory} />
-          ) : (
-            <Skeleton className="h-32" />
-          )}
-        </section>
-        <section aria-labelledby="by-day" className="glass rounded-panel p-5">
-          <h2 id="by-day" className="mb-4 font-display text-base font-semibold">
-            Spending by day
-          </h2>
-          {summary.data ? (
-            <DailyBars days={summary.data.byDay} today={todayLocal()} />
-          ) : (
-            <Skeleton className="h-32" />
-          )}
-        </section>
-      </div>
+      <section aria-labelledby="by-category" className="glass-spot rounded-panel p-5 sm:p-7">
+        <h2 id="by-category" className="mb-5 font-display text-lg font-semibold">
+          Spending by category
+        </h2>
+        {summary.data ? (
+          <div className="grid items-center gap-8 md:grid-cols-[13rem_minmax(0,1fr)]">
+            {totals && summary.data.byCategory.length > 0 && (
+              <SpendingRing key={month} items={summary.data.byCategory} total={totals.expenses} />
+            )}
+            <div className={summary.data.byCategory.length > 0 ? undefined : 'md:col-span-2'}>
+              <CategoryBars items={summary.data.byCategory} colors />
+            </div>
+          </div>
+        ) : (
+          <Skeleton className="h-40" />
+        )}
+      </section>
 
       <section aria-labelledby="entries" className="flex flex-col gap-3">
         <h2 id="entries" className="font-display text-lg font-semibold">
@@ -236,15 +228,32 @@ export function FinancePage() {
         )}
         {list.data && list.data.items.length > 0 && (
           <ul className="glass divide-y divide-border/70 rounded-panel" aria-label="Entries">
-            {list.data.items.map((t) => (
+            {list.data.items.map((t, i, items) => (
               <li key={t.id}>
+                {t.date !== items[i - 1]?.date && (
+                  <p className="bg-[linear-gradient(90deg,rgb(49_139_255/0.12),transparent)] px-4 py-2 text-xs font-medium text-muted-foreground">
+                    {t.date === todayLocal()
+                      ? 'Today'
+                      : dayLabel(t.date, { weekday: 'long', month: 'long', day: 'numeric' })}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={() => setDialog({ tx: t, type: t.type })}
                   className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-card/40 focus-visible:outline-2 focus-visible:outline-primary"
                 >
-                  <span className="w-14 shrink-0 text-sm text-muted-foreground tabular">
-                    {dayLabel(t.date)}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'grid size-9 shrink-0 place-items-center rounded-full',
+                      t.type === 'INCOME' ? 'bg-success/14 text-success' : 'bg-azure/14 text-azure',
+                    )}
+                  >
+                    {t.type === 'INCOME' ? (
+                      <ArrowDownLeft className="size-4" />
+                    ) : (
+                      <ArrowUpRight className="size-4" />
+                    )}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2 font-medium">

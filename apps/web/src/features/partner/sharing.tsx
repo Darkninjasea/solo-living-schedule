@@ -32,7 +32,7 @@ export function VisibilityField({
       className={cn(
         'flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm font-medium transition-colors',
         value === v
-          ? 'bg-primary/15 text-primary shadow-[inset_0_0_0_1px_rgb(101_217_255/0.35)]'
+          ? 'bg-primary/15 text-primary shadow-[inset_0_0_0_1px_rgb(0_229_255/0.35)]'
           : 'text-muted-foreground hover:text-foreground',
       )}
     >
@@ -91,7 +91,7 @@ export function MoneyVisibilityField({
       className={cn(
         'flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm font-medium transition-colors',
         value === v
-          ? 'bg-primary/15 text-primary shadow-[inset_0_0_0_1px_rgb(101_217_255/0.35)]'
+          ? 'bg-primary/15 text-primary shadow-[inset_0_0_0_1px_rgb(0_229_255/0.35)]'
           : 'text-muted-foreground hover:text-foreground',
       )}
     >

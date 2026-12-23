@@ -603,7 +603,7 @@ function MessagesView({
                     className={cn(
                       'w-full cursor-pointer rounded-control px-3 py-2 text-left',
                       active
-                        ? 'bg-primary/10 shadow-[inset_0_0_0_1px_rgb(101_217_255/0.2)]'
+                        ? 'bg-primary/10 shadow-[inset_0_0_0_1px_rgb(0_229_255/0.2)]'
                         : 'hover:bg-surface/60',
                     )}
                   >
@@ -725,7 +725,7 @@ function ThreadView({ thread }: { thread: ThreadKey }) {
                   className={cn(
                     'group relative max-w-[min(32rem,85%)] rounded-panel px-4 py-2.5 text-sm leading-relaxed',
                     mine
-                      ? 'bg-primary/12 shadow-[inset_0_0_0_1px_rgb(101_217_255/0.2)]'
+                      ? 'bg-primary/12 shadow-[inset_0_0_0_1px_rgb(0_229_255/0.2)]'
                       : 'bg-surface/80',
                   )}
                 >

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   APP_LOCALE,
@@ -13,6 +13,8 @@ import {
 } from '@sls/shared';
 import { cn } from '@sls/ui';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
+import { CREATE_ENTRIES } from '../../components/quick-create';
+import { useAccess } from '../../hooks/useAccess';
 import type { HeroFigure } from './arrange';
 import { formatTimeRange } from '../schedule/calendar-utils';
 
@@ -93,7 +95,7 @@ export function TodayDial({
       {/* The light comes from the dial */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -inset-8 rounded-full bg-[radial-gradient(circle,rgb(101_217_255/0.08),transparent_64%)]"
+        className="pointer-events-none absolute -inset-8 rounded-full bg-[radial-gradient(circle,rgb(0_229_255/0.08),transparent_64%)]"
       />
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
@@ -103,7 +105,7 @@ export function TodayDial({
       >
         <defs>
           <radialGradient id="dial-face" cx="50%" cy="38%" r="62%">
-            <stop offset="0" stopColor="#182A40" stopOpacity="0.85" />
+            <stop offset="0" stopColor="#12263F" stopOpacity="0.85" />
             <stop offset="1" stopColor="var(--color-background)" stopOpacity="0.9" />
           </radialGradient>
           <linearGradient
@@ -114,12 +116,12 @@ export function TodayDial({
             y2={ny}
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0" stopColor="#65D9FF" stopOpacity="0" />
-            <stop offset="1" stopColor="#65D9FF" stopOpacity="0.75" />
+            <stop offset="0" stopColor="#00E5FF" stopOpacity="0" />
+            <stop offset="1" stopColor="#00E5FF" stopOpacity="0.75" />
           </linearGradient>
           <radialGradient id="dial-glow" cx={nx} cy={ny} r="26" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#65D9FF" stopOpacity="0.75" />
-            <stop offset="1" stopColor="#65D9FF" stopOpacity="0" />
+            <stop offset="0" stopColor="#00E5FF" stopOpacity="0.75" />
+            <stop offset="1" stopColor="#00E5FF" stopOpacity="0" />
           </radialGradient>
         </defs>
 
@@ -136,7 +138,7 @@ export function TodayDial({
             <g key={h}>
               <path
                 d={arc(h * 15 + 0.9, (h + 1) * 15 - 0.9, R_HOURS)}
-                stroke="#F3F7FC"
+                stroke="#F2F8FF"
                 strokeOpacity={night ? 0.05 : 0.09}
                 strokeWidth="10"
                 fill="none"
@@ -148,7 +150,7 @@ export function TodayDial({
                     current ? h * 15 + 0.9 + (minute / 60) * 13.2 : (h + 1) * 15 - 0.9,
                     R_HOURS,
                   )}
-                  stroke="#65D9FF"
+                  stroke="#00E5FF"
                   strokeOpacity={0.3 + 0.7 * ((h + 1) / (hour + 1)) ** 1.4}
                   strokeWidth="10"
                   fill="none"
@@ -171,7 +173,7 @@ export function TodayDial({
           <path
             key={item.occurrenceId}
             d={arc(from, to, R_EVENTS)}
-            stroke={item.category?.color ?? '#65D9FF'}
+            stroke={item.category?.color ?? '#00E5FF'}
             strokeOpacity={past ? 0.45 : 0.95}
             strokeWidth="6"
             strokeLinecap="round"
@@ -213,7 +215,7 @@ export function TodayDial({
           cx={nx}
           cy={ny}
           r="7"
-          fill="#F3F7FC"
+          fill="#F2F8FF"
           stroke="var(--color-background)"
           strokeWidth="2.5"
         />
@@ -306,6 +308,9 @@ function utcOffsetLabel(date: Date, timeZone: string): string {
   return part?.value ?? '';
 }
 
+/** What people add most, one tap from the top of the dashboard. */
+const QUICK = ['event', 'task', 'expense', 'habit', 'night'];
+
 export function DayHero({
   now,
   timeZone,
@@ -313,6 +318,7 @@ export function DayHero({
   actions,
   schedule,
   figures = [],
+  progress = null,
 }: {
   now: Date;
   timeZone: string;
@@ -322,7 +328,11 @@ export function DayHero({
   schedule?: ScheduleTodayWidgetData | null;
   /** Today's few numbers, from the widgets that are visible. */
   figures?: HeroFigure[];
+  /** Tasks finished today, when the tasks widget is visible and there are any. */
+  progress?: { percent: number; done: number } | null;
 }) {
+  const { can } = useAccess();
+  const quick = CREATE_ENTRIES.filter((e) => QUICK.includes(e.id) && can(e.permission));
   const time = new Intl.DateTimeFormat(APP_LOCALE, {
     timeZone,
     hour: 'numeric',
@@ -343,9 +353,19 @@ export function DayHero({
         <div className="min-w-0">
           <h1
             id="greeting"
-            className="font-display text-2xl leading-tight font-semibold tracking-[-0.025em] sm:text-[1.75rem]"
+            className="font-display text-[1.75rem] leading-tight font-semibold tracking-[-0.03em] sm:text-4xl"
           >
-            {getGreeting(now, timeZone)}, <span>{firstName}</span>.
+            {`${getGreeting(now, timeZone)}, ${firstName}.`.split(' ').map((word, i) => (
+              <Fragment key={i}>
+                {i > 0 && ' '}
+                <span
+                  className="inline-block animate-word"
+                  style={{ animationDelay: `${120 + i * 90}ms` }}
+                >
+                  {word}
+                </span>
+              </Fragment>
+            ))}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground sm:text-base">
             <span className="whitespace-nowrap">{formatLongDate(now, timeZone)}</span>
@@ -360,8 +380,8 @@ export function DayHero({
         {actions}
       </div>
 
-      <div className="glass-spot mt-6 overflow-hidden rounded-shell">
-        <div className="flex items-center justify-between gap-4 bg-[radial-gradient(34rem_24rem_at_88%_35%,rgb(101_217_255/0.13),transparent_70%)] p-4 sm:gap-8 sm:p-8">
+      <div className="holo mt-6 rounded-shell">
+        <div className="flex items-center justify-between gap-4 p-4 sm:gap-8 sm:p-8">
           <div className="min-w-0 flex-1">
             {schedule ? (
               <Upcoming schedule={schedule} now={now} timeZone={timeZone} />
@@ -369,6 +389,22 @@ export function DayHero({
               <p className="font-display text-xl font-semibold tracking-[-0.025em] sm:text-[2rem]">
                 Your day so far
               </p>
+            )}
+            {progress && (
+              <div className="mt-5 max-w-md">
+                <p className="flex justify-between gap-3 text-sm text-muted-foreground tabular">
+                  <span>Today&apos;s tasks</span>
+                  <span>
+                    {progress.done} done, {progress.percent}%
+                  </span>
+                </p>
+                <div aria-hidden className="mt-2 h-1.5 rounded-full bg-surface">
+                  <div
+                    className="h-full origin-left animate-grow-x rounded-full bg-[linear-gradient(90deg,var(--color-neon),var(--color-primary))] shadow-[0_0_14px_rgb(0_229_255/0.45)] transition-[width] duration-(--duration-slow) ease-out-soft"
+                    style={{ width: `${progress.percent}%` }}
+                  />
+                </div>
+              </div>
             )}
           </div>
           <TodayDial
@@ -397,7 +433,7 @@ export function DayHero({
             className="grid grid-cols-2 gap-px border-t border-border bg-border lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none"
           >
             {figures.map((f) => (
-              <li key={f.label} className="flex bg-[rgb(13_23_41)] max-lg:last:odd:col-span-2">
+              <li key={f.label} className="flex bg-[rgb(8_20_38/0.86)] max-lg:last:odd:col-span-2">
                 <Link
                   to={f.to}
                   className="flex min-w-0 flex-1 flex-col px-4 py-3 transition-colors duration-150 -outline-offset-2 hover:bg-surface/60 sm:px-8 sm:py-5"
@@ -431,6 +467,28 @@ export function DayHero({
           </ul>
         )}
       </div>
+
+      {quick.length > 0 && (
+        <ul
+          aria-label="Quick actions"
+          className="stagger mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap"
+        >
+          {quick.map(({ id, label, to, Icon }) => (
+            <li key={id} className="shrink-0">
+              <Link
+                to={to}
+                className="group glass-spot flex h-11 items-center gap-2.5 rounded-full pr-5 pl-3.5 text-sm font-medium whitespace-nowrap active:scale-[0.97]"
+              >
+                <Icon
+                  aria-hidden
+                  className="size-[1.125rem] text-primary transition-transform duration-(--duration-base) ease-spring group-hover:-translate-y-0.5 group-hover:scale-110"
+                />
+                Add {label.toLowerCase()}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

@@ -126,7 +126,7 @@ function createWindow(): BrowserWindow {
     minWidth: 400,
     minHeight: 500,
     show: false,
-    backgroundColor: '#070D1A',
+    backgroundColor: '#050914',
     icon: nativeImage.createFromPath(iconPath),
     autoHideMenuBar: true,
     webPreferences: {

@@ -4,17 +4,17 @@
  * CSS variables are not available (charts, Electron window chrome, native notifications).
  */
 export const palette = {
-  background: '#070D1A',
-  card: '#0F1A2E',
-  surface: '#1A2B45',
-  cyan: '#65D9FF',
+  background: '#050914',
+  card: '#0A172B',
+  surface: '#12263F',
+  cyan: '#00E5FF',
   cyanStrong: '#36BCEB',
-  azure: '#7EA2FF',
-  text: '#F3F7FC',
-  textMuted: '#A3B4CA',
-  success: '#35D39A',
-  warning: '#FFBF69',
-  error: '#FF647C',
+  azure: '#5AA2FF',
+  text: '#F2F8FF',
+  textMuted: '#A4B8D0',
+  success: '#34D9A0',
+  warning: '#FFB84D',
+  error: '#FF7070',
 } as const;
 
 export const radii = {

@@ -1,3 +1,4 @@
+import { SectionNav } from '../components/SectionNav';
 import { useEffect } from 'react';
 import { PageTitle } from '../components/PageTitle';
 import { AccountSection } from '../features/account/AccountSection';
@@ -39,6 +40,11 @@ export function SettingsPage() {
         </p>
       </header>
 
+      <SectionNav
+        label="Settings sections"
+        sections={isPartner ? PARTNER_SECTIONS : IS_CLAUDE ? LOCAL_SECTIONS : OWNER_SECTIONS}
+      />
+
       {!IS_CLAUDE && !isPartner && (
         <SettingsSection
           id="account"
@@ -57,6 +63,33 @@ export function SettingsPage() {
     </div>
   );
 }
+
+const PARTNER_SECTIONS = [
+  { id: 'profile', title: 'Profile' },
+  { id: 'notifications', title: 'Alerts' },
+  { id: 'password', title: 'Password' },
+  { id: 'sessions', title: 'Devices' },
+];
+const OWNER_SECTIONS = [
+  { id: 'account', title: 'Account' },
+  { id: 'profile', title: 'Profile' },
+  { id: 'partner', title: 'Partner' },
+  { id: 'notifications', title: 'Alerts' },
+  { id: 'ai', title: 'AI' },
+  { id: 'automations', title: 'Automations' },
+  { id: 'password', title: 'Password' },
+  { id: 'sessions', title: 'Devices' },
+  { id: 'activity', title: 'Activity' },
+  { id: 'region', title: 'Region' },
+];
+const LOCAL_SECTIONS = [
+  { id: 'profile', title: 'Profile' },
+  { id: 'partner', title: 'Partner' },
+  { id: 'ai', title: 'AI' },
+  { id: 'automations', title: 'Automations' },
+  { id: 'region', title: 'Region' },
+  { id: 'data', title: 'Data' },
+];
 
 function PartnerSettings() {
   return (

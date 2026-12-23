@@ -12,6 +12,7 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
 import { Toaster } from '@sls/ui';
 import { ArrivalRing } from './components/ArrivalRing';
 import { PageSkeleton } from './components/PageSkeleton';
+import { Nebula } from './components/Nebula';
 import { PAGES } from './pages/registry';
 import { FullScreenLoader } from './components/FullScreenStatus';
 import { SpaceSync } from './features/account/session';
@@ -138,6 +139,7 @@ export function App({ Router = BrowserRouter, Gate = Passthrough }: AppProps) {
     <DataProvider>
       <Gate>
         <Router>
+          <Nebula />
           <Routes>
             {/* Open to everyone, signed in or not. */}
             <Route path="/privacy" element={<Standalone Screen={PAGES.Privacy} />} />

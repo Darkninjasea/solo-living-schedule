@@ -296,7 +296,7 @@ function RolePicker({
         className={cn(
           'flex flex-col items-start gap-1 rounded-panel border p-3 text-left transition-colors',
           checked
-            ? 'border-primary/60 bg-primary/10 shadow-[inset_0_0_0_1px_rgb(101_217_255/0.25)]'
+            ? 'border-primary/60 bg-primary/10 shadow-[inset_0_0_0_1px_rgb(0_229_255/0.25)]'
             : 'border-border hover:border-primary/30 hover:bg-[rgb(243_247_252/0.03)]',
         )}
       >

@@ -1,3 +1,4 @@
+import { ProgressRing } from '../components/ProgressRing';
 import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -34,6 +35,7 @@ import {
   Switch,
   Textarea,
   ToggleChips,
+  cn,
   toast,
 } from '@sls/ui';
 import { PageHeader, dayLabel } from '../features/finance/finance-ui';
@@ -142,6 +144,7 @@ export function HouseholdPage() {
 
   const a = agenda.data;
   const dueToday = [...(a?.overdue ?? []), ...(a?.items.filter((i) => i.date === today) ?? [])];
+  const doneToday = dueToday.filter((i) => i.done).length;
   const later = a?.items.filter((i) => i.date > today) ?? [];
 
   return (
@@ -162,7 +165,37 @@ export function HouseholdPage() {
       />
 
       {agenda.isError && <p className="text-sm text-destructive">{errorMessage(agenda.error)}</p>}
-      <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+      {a && dueToday.length > 0 && (
+        <section
+          aria-label="Chores today"
+          className="holo flex items-center gap-6 rounded-shell p-5 sm:gap-10 sm:p-8"
+        >
+          <ProgressRing
+            percent={Math.round((doneToday / dueToday.length) * 100)}
+            label={`Chores done today: ${doneToday} of ${dueToday.length}`}
+            tone={doneToday === dueToday.length ? 'success' : 'primary'}
+            className="w-24 shrink-0 sm:w-32"
+          >
+            <span className="font-display text-2xl font-semibold tabular">
+              {doneToday}
+              <span className="text-base font-normal text-muted-foreground">
+                /{dueToday.length}
+              </span>
+            </span>
+          </ProgressRing>
+          <div className="min-w-0">
+            <p className="font-display text-xl leading-tight font-semibold tracking-[-0.03em] sm:text-3xl">
+              {doneToday === dueToday.length
+                ? 'The house is in order'
+                : `${dueToday.length - doneToday} ${dueToday.length - doneToday === 1 ? 'chore' : 'chores'} left today`}
+            </p>
+            {a.overdue.length > 0 && (
+              <p className="mt-2 text-sm text-warning">{a.overdue.length} from earlier days</p>
+            )}
+          </div>
+        </section>
+      )}
+      <div className="grid items-start gap-4 lg:grid-cols-[1.2fr_1fr]">
         <section className="glass flex flex-col gap-3 rounded-panel p-5" aria-label="Today">
           <h2 className="font-display text-lg font-semibold">Today</h2>
           {!a && <Skeleton className="h-24" />}
@@ -190,11 +223,12 @@ export function HouseholdPage() {
           )}
           {later.length > 0 && (
             <ul className="flex flex-col gap-2">
-              {later.map((o) => (
+              {later.map((o, i) => (
                 <OccurrenceRow
                   key={`${o.choreId}|${o.date}`}
                   o={o}
                   showDate
+                  startsDay={o.date !== later[i - 1]?.date}
                   household={household}
                   userId={userId}
                   onToggle={() => toggle(o)}
@@ -366,12 +400,15 @@ function assignmentText(h: NonNullable<Household>, a: ChoreAssignment): string {
 function OccurrenceRow({
   o,
   showDate,
+  startsDay,
   household,
   userId,
   onToggle,
 }: {
   o: ChoreOccurrenceDTO;
   showDate?: boolean;
+  /** The first of its day in the list: draws the day on the line beside it. */
+  startsDay?: boolean;
   household: Household;
   userId: string;
   onToggle: () => void;
@@ -384,7 +421,27 @@ function OccurrenceRow({
         : `done by ${first(o.completedBy.displayName)}`
       : null;
   return (
-    <li className="flex items-center gap-3">
+    <li
+      className={cn(
+        'flex items-center gap-3 rounded-control border border-border bg-surface/35 px-3 py-2.5 transition-[background-color,border-color] duration-(--duration-base)',
+        o.done && 'border-success/30 bg-success/8',
+        startsDay && 'mt-2 first:mt-0',
+      )}
+    >
+      {showDate && (
+        <span aria-hidden className="w-9 shrink-0 text-center">
+          {startsDay && (
+            <>
+              <span className="block text-xs text-muted-foreground">
+                {dayLabel(o.date, { weekday: 'short' })}
+              </span>
+              <span className="block font-display text-base leading-tight font-semibold tabular">
+                {Number(o.date.slice(8))}
+              </span>
+            </>
+          )}
+        </span>
+      )}
       <Checkbox
         checked={o.done}
         aria-label={`Done: ${o.title}${o.overdue || showDate ? `, ${longDay(o.date)}` : ''}`}

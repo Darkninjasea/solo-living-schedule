@@ -32,6 +32,15 @@ export function DashboardPage() {
       ? scheduleWidget.data
       : null;
 
+  const tasks = live.some((w) => w.id === 'tasks-progress') && payloads.get('tasks-progress');
+  const progress =
+    tasks &&
+    tasks.status === 'ready' &&
+    tasks.id === 'tasks-progress' &&
+    tasks.data.percent !== null
+      ? { percent: tasks.data.percent, done: tasks.data.completedToday }
+      : null;
+
   const drawn = live.filter((w) => {
     const payload = payloads.get(w.id);
     return payload !== undefined && isDrawn(payload);
@@ -46,6 +55,7 @@ export function DashboardPage() {
         displayName={displayName}
         schedule={scheduleToday}
         figures={heroFigures(live.flatMap((w) => payloads.get(w.id) ?? []))}
+        progress={progress}
         actions={
           <Button
             variant={customizing ? 'default' : 'outline'}

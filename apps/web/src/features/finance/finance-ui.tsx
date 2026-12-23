@@ -32,6 +32,7 @@ import {
 import { useAccess } from '../../hooks/useAccess';
 import { useFormErrors } from '../../hooks/useFormErrors';
 import { MoneyVisibilityField } from '../partner/sharing';
+import { shareColor } from './colors';
 import { errorMessage } from '../../services/api';
 import { financeApi } from '../../services/endpoints';
 import { queryKeys } from '../../services/query-client';
@@ -151,7 +152,7 @@ export function Stat({
   hint?: ReactNode;
 }) {
   return (
-    <div className="glass-spot rounded-panel p-5">
+    <div className="glass-spot tilt rounded-panel p-5">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p
         className={cn(
@@ -224,15 +225,18 @@ export function Meter({
 /** Spending by category: one hue, longest first, values labelled. */
 export function CategoryBars({
   items,
+  colors = false,
 }: {
   items: Array<{ category: string; name: string; amount: string }>;
+  /** The same colours as the ring beside it. */
+  colors?: boolean;
 }) {
   if (items.length === 0)
     return <p className="text-sm text-muted-foreground">No spending recorded this month.</p>;
   const max = Math.max(...items.map((i) => parseMoney(i.amount)));
   return (
     <ul className="flex flex-col gap-2.5" aria-label="Spending by category">
-      {items.map((i) => (
+      {items.map((i, index) => (
         <li
           key={i.category}
           className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-3 text-sm"
@@ -242,8 +246,9 @@ export function CategoryBars({
             <span
               className="block h-full origin-left animate-grow-x rounded-r-[4px]"
               style={{
+                animationDelay: `${Math.min(index, 8) * 60}ms`,
                 width: `${Math.max(2, (parseMoney(i.amount) / max) * 100)}%`,
-                background: BAR_COLOR,
+                background: colors ? shareColor(index) : BAR_COLOR,
               }}
             />
           </span>
@@ -287,7 +292,8 @@ export function DailyBars({
                   )}
                   style={{
                     height: v === 0 ? 0 : Math.max(3, (v / max) * (height - 8)),
-                    background: BAR_COLOR,
+                    background: `linear-gradient(180deg, var(--color-ice), ${BAR_COLOR} 22%, rgb(49 139 255 / 0.35))`,
+                    animationDelay: `${i * 14}ms`,
                   }}
                 />
               </div>

@@ -160,7 +160,7 @@ export function daysBetween(a: string, b: string): number {
 
 /** CSS variable carrying the event's category colour. */
 export function eventColorStyle(occ: Pick<OccurrenceDTO, 'category'>): CSSProperties {
-  return { '--event': occ.category?.color ?? '#65D9FF' } as CSSProperties;
+  return { '--event': occ.category?.color ?? '#00E5FF' } as CSSProperties;
 }
 
 export function isValidView(value: string | null): value is CalendarView {

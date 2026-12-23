@@ -1,3 +1,4 @@
+import { NightHero, SleepTimeline } from '../features/sleep/night';
 import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -96,6 +97,12 @@ export function SleepPage() {
       {!a && <Skeleton className="h-40" />}
       {a && (
         <>
+          <NightHero
+            lastNight={a.lastNight}
+            log={logs.data?.items.find((l) => l.date === a.lastNight?.date) ?? null}
+            goalMinutes={a.goal.durationMinutes}
+            onLog={() => setDialog({ kind: 'night', log: null })}
+          />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Stat
               label="Last night"
@@ -151,8 +158,26 @@ export function SleepPage() {
             />
           </div>
 
+          {logs.data && logs.data.items.length > 0 && (
+            <section
+              id="sleep-times"
+              aria-labelledby="sleep-times-heading"
+              className="glass scroll-mt-36 rounded-panel p-5"
+            >
+              <h2 id="sleep-times-heading" className="font-display text-lg font-semibold">
+                When you slept
+              </h2>
+              <p className="mt-1 mb-5 text-sm text-muted-foreground">
+                Bedtime to waking, for your last {Math.min(14, logs.data.items.length)}{' '}
+                {logs.data.items.length === 1 ? 'recorded night' : 'recorded nights'}.
+              </p>
+              <SleepTimeline logs={logs.data.items} />
+            </section>
+          )}
+
           <section
-            className="glass flex flex-col gap-4 rounded-panel p-5"
+            id="sleep-30"
+            className="glass flex scroll-mt-36 flex-col gap-4 rounded-panel p-5"
             aria-label="Last 30 days"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -230,7 +255,11 @@ export function SleepPage() {
         </>
       )}
 
-      <section className="glass flex flex-col gap-3 rounded-panel p-5" aria-label="Recorded nights">
+      <section
+        id="sleep-nights"
+        className="glass flex scroll-mt-36 flex-col gap-3 rounded-panel p-5"
+        aria-label="Recorded nights"
+      >
         <h2 className="font-display text-lg font-semibold">Recorded nights</h2>
         {logs.isPending && <Skeleton className="h-24" />}
         {logs.data && logs.data.items.length === 0 && (
@@ -310,7 +339,7 @@ export function SleepPage() {
 
 function Stat({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <section className="glass-spot flex flex-col gap-1 rounded-panel p-5" aria-label={label}>
+    <section className="glass-spot tilt flex flex-col gap-1 rounded-panel p-5" aria-label={label}>
       <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
         {label === 'Last night' && <Moon aria-hidden className="size-4" />}
         {label}

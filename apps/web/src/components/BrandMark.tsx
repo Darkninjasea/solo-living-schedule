@@ -53,17 +53,17 @@ export function DayDial({
     <svg viewBox={fine ? '11 11 42 42' : '0 0 64 64'} fill="none" aria-hidden className={className}>
       <defs>
         <linearGradient id={`${id}t`} x1="10" y1="2" x2="54" y2="62" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#182A40" />
-          <stop offset="1" stopColor="#0B1220" />
+          <stop offset="0" stopColor="#12263F" />
+          <stop offset="1" stopColor="#050914" />
         </linearGradient>
         <linearGradient id={`${id}r`} x1="32" y1="2" x2="32" y2="62" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#65D9FF" stopOpacity="0.42" />
-          <stop offset="0.5" stopColor="#65D9FF" stopOpacity="0.08" />
-          <stop offset="1" stopColor="#65D9FF" stopOpacity="0.03" />
+          <stop offset="0" stopColor="#00E5FF" stopOpacity="0.42" />
+          <stop offset="0.5" stopColor="#00E5FF" stopOpacity="0.08" />
+          <stop offset="1" stopColor="#00E5FF" stopOpacity="0.03" />
         </linearGradient>
         <radialGradient id={`${id}g`} cx={nx} cy={ny} r="12" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#65D9FF" stopOpacity="0.7" />
-          <stop offset="1" stopColor="#65D9FF" stopOpacity="0" />
+          <stop offset="0" stopColor="#00E5FF" stopOpacity="0.7" />
+          <stop offset="1" stopColor="#00E5FF" stopOpacity="0" />
         </radialGradient>
       </defs>
       {tile && (
@@ -78,11 +78,11 @@ export function DayDial({
           const d = arc(i * 15 + 2.1, (i + 1) * 15 - 2.1);
           return (
             <g key={i}>
-              <path d={d} stroke="#F3F7FC" strokeOpacity="0.09" strokeWidth="4.6" />
+              <path d={d} stroke="#F2F8FF" strokeOpacity="0.09" strokeWidth="4.6" />
               {passed && (
                 <path
                   d={d}
-                  stroke="#65D9FF"
+                  stroke="#00E5FF"
                   strokeOpacity={0.34 + 0.66 * ((i + 1) / lit) ** 1.4}
                   strokeWidth="4.6"
                   className={animate ? 'animate-dial-segment' : undefined}
@@ -96,13 +96,13 @@ export function DayDial({
         })
       ) : (
         <>
-          <circle cx={CX} cy={CY} r={R} stroke="#F3F7FC" strokeOpacity="0.12" strokeWidth="6" />
+          <circle cx={CX} cy={CY} r={R} stroke="#F2F8FF" strokeOpacity="0.12" strokeWidth="6" />
           {now > 0 &&
             Array.from({ length: 12 }, (_, k) => (
               <path
                 key={k}
                 d={arc((now * k) / 12, Math.min(now, (now * (k + 1)) / 12 + 0.3))}
-                stroke="#65D9FF"
+                stroke="#00E5FF"
                 strokeOpacity={(0.22 + 0.78 * ((k + 1) / 12) ** 1.3).toFixed(2)}
                 strokeWidth="6"
                 strokeLinecap={k === 11 ? 'round' : 'butt'}
@@ -115,7 +115,7 @@ export function DayDial({
           cx={nx}
           cy={ny}
           r="5"
-          stroke="#65D9FF"
+          stroke="#00E5FF"
           strokeWidth="0.8"
           className="origin-center animate-dial-pulse opacity-0 [transform-box:fill-box]"
           style={{ animationDelay: '700ms' }}
@@ -126,7 +126,7 @@ export function DayDial({
         style={animate ? { animationDelay: '700ms' } : undefined}
       >
         <circle cx={nx} cy={ny} r="12" fill={`url(#${id}g)`} />
-        <circle cx={nx} cy={ny} r={fine ? 3.4 : segmented ? 4.6 : 5.6} fill="#F3F7FC" />
+        <circle cx={nx} cy={ny} r={fine ? 3.4 : segmented ? 4.6 : 5.6} fill="#F2F8FF" />
       </g>
     </svg>
   );

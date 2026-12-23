@@ -44,7 +44,7 @@ export function SettingsSection({
     <section
       id={id}
       aria-labelledby={`${id}-heading`}
-      className="glass scroll-mt-24 rounded-shell p-5 sm:p-7"
+      className="glass scroll-mt-36 rounded-shell p-5 sm:p-7"
     >
       <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
         <div>

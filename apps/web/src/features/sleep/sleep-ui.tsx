@@ -8,7 +8,7 @@ export const hm = (minutes: number | null | undefined) =>
 export const clock = (t: string | null) => (t ? formatLocalTime12(t) : 'Not set');
 
 /** A light tint of the bar colour, for time in bed behind estimated sleep. */
-const IN_BED_COLOR = 'rgba(54, 188, 235, 0.28)';
+const IN_BED_COLOR = 'rgba(49, 139, 255, 0.28)';
 
 /**
  * The last 30 nights: estimated sleep as the bar, time in bed as the lighter bar behind it,

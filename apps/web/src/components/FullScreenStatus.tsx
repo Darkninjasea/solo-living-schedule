@@ -4,11 +4,13 @@ import { BrandGlyph } from './BrandMark';
 
 export function FullScreenLoader() {
   return (
-    <div className="grid min-h-dvh place-items-center" aria-busy="true">
-      <div className="flex flex-col items-center gap-4 text-muted-foreground">
-        <BrandGlyph className="size-16 drop-shadow-[0_0_28px_rgb(101_217_255/0.25)]" />
-        <Spinner label="Loading your workspace" />
-      </div>
+    // Same size and place as the logo in index.html, so the first screen does not jump.
+    <div
+      className="grid min-h-dvh place-content-center place-items-center gap-5 text-muted-foreground"
+      aria-busy="true"
+    >
+      <BrandGlyph className="size-20 drop-shadow-[0_0_32px_rgb(0_229_255/0.35)]" />
+      <Spinner label="Loading your workspace" />
     </div>
   );
 }

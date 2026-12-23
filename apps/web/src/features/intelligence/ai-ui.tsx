@@ -59,7 +59,7 @@ export function AiTag({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full bg-primary/12 px-2 py-0.5 text-xs font-medium text-primary ring-1 ring-primary/25 ring-inset',
+        'inline-flex items-center gap-1 rounded-full bg-ai/14 px-2 py-0.5 text-xs font-medium text-ai ring-1 ring-ai/30 ring-inset',
         className,
       )}
     >

@@ -1,6 +1,16 @@
 import { create } from 'zustand';
 
 const SIDEBAR_KEY = 'sls.sidebar';
+const FOLDED_KEY = 'sls.folded';
+
+function readFolded(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 /** A per-device convenience, so the browser's storage is enough; without it, it lasts the visit. */
 function readCollapsed(): boolean {
@@ -26,6 +36,12 @@ interface UiState {
   /** Desktop sidebar reduced to icons. */
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
+  /** Dashboard cards folded to their titles on this device. Order and size are on the server. */
+  folded: string[];
+  toggleFolded: (id: string) => void;
+  /** The assistant's floating panel. */
+  assistantOpen: boolean;
+  setAssistantOpen: (open: boolean) => void;
   /** Search and jump. */
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
@@ -46,6 +62,19 @@ export const useUiStore = create<UiState>((set) => ({
       saveCollapsed(!s.sidebarCollapsed);
       return { sidebarCollapsed: !s.sidebarCollapsed };
     }),
+  folded: readFolded(),
+  toggleFolded: (id) =>
+    set((s) => {
+      const folded = s.folded.includes(id) ? s.folded.filter((x) => x !== id) : [...s.folded, id];
+      try {
+        localStorage.setItem(FOLDED_KEY, JSON.stringify(folded));
+      } catch {
+        // Private mode: nothing to keep.
+      }
+      return { folded };
+    }),
+  assistantOpen: false,
+  setAssistantOpen: (assistantOpen) => set({ assistantOpen }),
   searchOpen: false,
   setSearchOpen: (searchOpen) => set({ searchOpen }),
   alertsOpen: false,

@@ -235,7 +235,7 @@ export function createApp(
       : next(),
   );
   api.use('/workspace', requireAuth, createWorkspaceRouter(services));
-  api.use('/users', requireAuth, createUsersRouter(services));
+  api.use('/users', requireAuth, createUsersRouter(services, limiters.auth));
   api.use('/events', requireAuth, services.live.router());
   api.use('/partner', requireAuth, createPartnerRouter(services));
   api.use('/together', requireAuth, createTogetherRouter(services));

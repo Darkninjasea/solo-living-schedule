@@ -13,6 +13,7 @@ export const AUDIT_ACTIONS = {
   accountLocked: 'auth.account.locked',
   logout: 'auth.logout',
   passwordChanged: 'auth.password.changed',
+  emailChanged: 'auth.email.changed',
   passwordReset: 'auth.password.reset_cli',
   sessionRevoked: 'auth.session.revoked',
   profileUpdated: 'settings.profile.updated',

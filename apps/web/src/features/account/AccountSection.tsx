@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, MailWarning } from 'lucide-react';
 import type { ProfileDTO } from '@sls/shared';
-import { profilePatchSchema } from '@sls/validation';
+import { changeEmailSchema, profilePatchSchema } from '@sls/validation';
 import { Badge, Button, Field, Skeleton, Spinner, toast } from '@sls/ui';
 import { useFormErrors } from '../../hooks/useFormErrors';
 import { errorMessage } from '../../services/api';
@@ -90,6 +90,7 @@ function AccountForm({ profile }: { profile: ProfileDTO }) {
           </>
         )}
       </div>
+      <ChangeEmail />
       <form noValidate onSubmit={onSubmit} className="grid max-w-xl gap-5 sm:grid-cols-2">
         <Field
           id="account-username"
@@ -118,5 +119,72 @@ function AccountForm({ profile }: { profile: ProfileDTO }) {
         </div>
       </form>
     </div>
+  );
+}
+
+function ChangeEmail() {
+  const qc = useQueryClient();
+  const { errors, validate, fromServer } = useFormErrors();
+  const [open, setOpen] = useState(false);
+  const [values, setValues] = useState({ email: '', currentPassword: '' });
+  const close = () => {
+    setOpen(false);
+    setValues({ email: '', currentPassword: '' });
+  };
+  const change = useMutation({
+    mutationFn: profileApi.changeEmail,
+    onSuccess: (data) => {
+      qc.setQueryData(queryKeys.profile, data.profile);
+      void qc.invalidateQueries({ queryKey: queryKeys.me });
+      toast.success(`Email changed to ${data.profile.email}`);
+      close();
+    },
+    onError: (e) => {
+      if (!fromServer(e)) toast.error(errorMessage(e));
+    },
+  });
+  if (!open)
+    return (
+      <div>
+        <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+          Change email
+        </Button>
+      </div>
+    );
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = validate(changeEmailSchema, values);
+    if (parsed) change.mutate(parsed);
+  };
+  return (
+    <form noValidate onSubmit={onSubmit} className="grid max-w-xl gap-5 sm:grid-cols-2">
+      <Field
+        id="account-new-email"
+        label="New email"
+        type="email"
+        autoComplete="email"
+        value={values.email}
+        onChange={(e) => setValues((v) => ({ ...v, email: e.target.value }))}
+        error={errors.email}
+      />
+      <Field
+        id="account-email-password"
+        label="Current password"
+        type="password"
+        autoComplete="current-password"
+        value={values.currentPassword}
+        onChange={(e) => setValues((v) => ({ ...v, currentPassword: e.target.value }))}
+        error={errors.currentPassword}
+      />
+      <div className="flex gap-2 sm:col-span-2">
+        <Button type="submit" disabled={change.isPending}>
+          {change.isPending && <Spinner label="Saving" />}
+          Save new email
+        </Button>
+        <Button variant="ghost" onClick={close}>
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }

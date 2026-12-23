@@ -1,12 +1,17 @@
-import { Router } from 'express';
-import { avatarUploadSchema, idParamSchema, profilePatchSchema } from '@sls/validation';
+import { Router, type RequestHandler } from 'express';
+import {
+  avatarUploadSchema,
+  changeEmailSchema,
+  idParamSchema,
+  profilePatchSchema,
+} from '@sls/validation';
 import { getAuth } from '../../middleware/auth.ts';
 import type { Services } from '../../services/index.ts';
 import { AppError } from '../../utils/errors.ts';
 import { parseWith } from '../../utils/http.ts';
 
 /** /users: your own profile and photo, and the photos of you and your partner. */
-export function createUsersRouter(services: Services): Router {
+export function createUsersRouter(services: Services, authLimiter: RequestHandler): Router {
   const router = Router();
   const { account } = services;
 
@@ -17,6 +22,11 @@ export function createUsersRouter(services: Services): Router {
   router.patch('/me/profile', async (req, res) => {
     const patch = parseWith(profilePatchSchema, req.body);
     res.json({ profile: await account.updateProfile(getAuth(req).user.id, patch, req) });
+  });
+
+  router.post('/me/email', authLimiter, async (req, res) => {
+    const input = parseWith(changeEmailSchema, req.body);
+    res.json({ profile: await account.changeEmail(getAuth(req).user.id, input, req) });
   });
 
   router.put('/me/avatar', async (req, res) => {

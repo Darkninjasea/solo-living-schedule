@@ -50,6 +50,30 @@ describe('V2 accounts: sign-up, email, password reset, setup wizard, profiles', 
     return { client, res };
   }
 
+  it('changes a misspelled email with the password, once, and confirms the new address', async () => {
+    const { client: ana } = await register('Ana', { email: 'anna@example.com' });
+    await register('Ben');
+    const change = (email: string, currentPassword: string = PASSWORD) =>
+      ana.post('/users/me/email', { email, currentPassword });
+    expect((await change('ana@example.com', 'not the password')).status).toBe(400);
+    expect((await change('ben@example.com')).status).toBe(400);
+    expect((await change('nope')).status).toBe(400);
+    const oldLink = linkIn(mail.last('verify-email', 'anna@example.com')!.text);
+
+    const res = await change('Ana@Example.com');
+    expect(res.status).toBe(200);
+    expect(res.body.profile).toMatchObject({ email: 'ana@example.com', emailVerified: false });
+
+    const other = new ApiClient(h.app);
+    expect((await other.post('/auth/verify-email', { token: tokenOf(oldLink) })).status).toBe(400);
+    const link = linkIn(mail.last('verify-email', 'ana@example.com')!.text);
+    expect((await other.post('/auth/verify-email', { token: tokenOf(link) })).status).toBe(200);
+    const login = (identifier: string) =>
+      new ApiClient(h.app).post('/auth/login', { identifier, password: PASSWORD });
+    expect((await login('anna@example.com')).status).toBe(401);
+    expect((await login('ana@example.com')).status).toBe(200);
+  });
+
   it('creates the first account as the administrator, then ordinary accounts', async () => {
     const status = await new ApiClient(h.app).get('/auth/setup-status');
     expect(status.body).toMatchObject({ setupRequired: true, registration: 'open' });

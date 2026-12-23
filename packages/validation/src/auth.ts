@@ -219,4 +219,13 @@ export const changePasswordSchema = z
     message: 'New password must be different from the current password',
   });
 
+/** Changing the sign-in email needs the current password again. */
+export const changeEmailSchema = z
+  .object({
+    email: emailSchema,
+    currentPassword: z.string().min(1, 'Current password is required').max(PASSWORD_MAX_LENGTH),
+  })
+  .strict();
+export type ChangeEmailInput = z.infer<typeof changeEmailSchema>;
+
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

@@ -6,6 +6,7 @@ import {
   type ProfileDTO,
 } from '@sls/shared';
 import type {
+  ChangeEmailInput,
   CompleteSetupInput,
   ProfilePatchInput,
   RegisterInput,
@@ -16,7 +17,7 @@ import type { AppContext } from '../../context.ts';
 import { isUniqueConstraintError } from '../../lib/prisma.ts';
 import { AUDIT_ACTIONS, type AuditService } from '../../services/audit.service.ts';
 import { buildMail, type Mailer } from '../../services/mail.service.ts';
-import { hashPassword } from '../../services/password.service.ts';
+import { hashPassword, verifyPassword } from '../../services/password.service.ts';
 import { SESSION_USER_SELECT, type SessionService } from '../../services/session.service.ts';
 import { generateToken, safeEqual, sha256Hex } from '../../utils/crypto.ts';
 import { AppError } from '../../utils/errors.ts';
@@ -508,6 +509,49 @@ export class AccountService {
       }
       throw error;
     }
+    return this.profile(userId);
+  }
+
+  /**
+   * Changes the sign-in email. The current password is needed, old confirmation and reset links
+   * stop working, and the new address has to be confirmed.
+   */
+  async changeEmail(userId: string, input: ChangeEmailInput, req: Request, now = new Date()) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    if (!(await verifyPassword(user.passwordHash, input.currentPassword))) {
+      throw AppError.validation([
+        { path: 'currentPassword', message: 'Current password is incorrect' },
+      ]);
+    }
+    if (input.email === user.email) {
+      throw AppError.validation([{ path: 'email', message: 'That is already your email' }]);
+    }
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: userId },
+          data: { email: input.email, emailVerifiedAt: null },
+        });
+        const open = { where: { userId, usedAt: null }, data: { usedAt: now } };
+        await tx.emailVerification.updateMany(open);
+        await tx.passwordReset.updateMany(open);
+        await this.audit.recordInTransaction(tx, {
+          action: AUDIT_ACTIONS.emailChanged,
+          userId,
+          req,
+        });
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw AppError.validation([
+          { path: 'email', message: 'Another account already uses that email' },
+        ]);
+      }
+      throw error;
+    }
+    await this.sendVerification({ ...user, email: input.email }, req, now).catch((error: unknown) =>
+      this.ctx.logger.error({ err: error }, 'Could not send the verification email'),
+    );
     return this.profile(userId);
   }
 

@@ -121,6 +121,7 @@ import type {
   WorkspaceResponse,
 } from '@sls/shared';
 import type {
+  ChangeEmailInput,
   AcceptInvitationInput,
   AiRecipeIdea,
   AutomationRulePatchInput,
@@ -235,6 +236,8 @@ export const authApi = {
 
 /** V2: your own profile and photo (always your own space). */
 export const profileApi = {
+  changeEmail: (input: ChangeEmailInput) =>
+    api<ProfileResponse>('/users/me/email', { method: 'POST', body: input, space: 'personal' }),
   get: () => api<ProfileResponse>('/users/me/profile', { space: 'personal' }),
   update: (patch: ProfilePatchInput) =>
     api<ProfileResponse>('/users/me/profile', { method: 'PATCH', body: patch, space: 'personal' }),

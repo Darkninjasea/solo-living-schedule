@@ -31,6 +31,14 @@ To host it for free, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 
+## Master redesign (24 December 2026)
+
+New design and motion system, app frame, search, quick create, calendar tools and repairs, on the
+`redesign` branch and **not published**. Findings, changes, tests and known limits:
+[docs/AUDIT_2026-12.md](docs/AUDIT_2026-12.md). Motion rules: [docs/MOTION.md](docs/MOTION.md).
+
+---
+
 ## Free on-device app (GitHub Pages), V2 update
 
 The Claude edition's app, built with `--mode device` and published at

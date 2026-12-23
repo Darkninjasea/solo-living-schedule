@@ -27,13 +27,13 @@ npm workspaces. Internal packages (`@sls/shared`, `@sls/validation`, `@sls/ui`) 
 source directly. Vite, tsx and Vitest compile them on the fly, and `tsup` bundles them into the
 server build. There is no separate build step for packages.
 
-| Package           | Responsibility                                                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `@sls/shared`     | Product constants, the 22-module registry with phase/status, the dashboard widget registry, Manila time helpers, API wire types |
-| `@sls/validation` | Zod schemas. The server validates every request with them; the web forms validate with the same schemas before sending          |
-| `@sls/ui`         | Design tokens, the Tailwind v4 theme, and shadcn/ui-style components                                                            |
-| `@sls/server`     | REST API, Prisma schema client, jobs, CLI scripts                                                                               |
-| `@sls/web`        | React client                                                                                                                    |
+| Package           | Responsibility                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `@sls/shared`     | Product constants, the module registry, the dashboard widget registry, Manila time helpers, API wire types             |
+| `@sls/validation` | Zod schemas. The server validates every request with them; the web forms validate with the same schemas before sending |
+| `@sls/ui`         | Design tokens, the Tailwind v4 theme, and shadcn/ui-style components                                                   |
+| `@sls/server`     | REST API, Prisma schema client, jobs, CLI scripts                                                                      |
+| `@sls/web`        | React client                                                                                                           |
 
 ## Server conventions
 

@@ -53,12 +53,17 @@ Windows desktop application, and inside Claude.
 - **Dashboard foundation**: a Manila-time command center with a live 24-hour "day track", a widget
   framework where you can reorder (drag and drop or keyboard) and hide widgets, with the layout saved
   to the database, and an account-and-security widget built from real records.
-- **Design system**: the specified palette, glass panels, Sora and Instrument Sans typography, and
-  accessible shadcn/ui-based components shared across apps.
+- **Design system**: a midnight navy, cyan and soft-blue palette, layered glass, Sora and Instrument
+  Sans typography, and accessible shadcn/ui-based components shared across apps. One motion system
+  with four speeds, reduced-motion support and a low-power mode ([docs/MOTION.md](docs/MOTION.md)).
+- **App frame**: a sidebar that collapses to icons, search across your records and pages (Ctrl or
+  Cmd with K), quick create, an alerts panel, and on phones a bottom bar with a create button.
+  Search follows partner permissions on the server.
 - **Daily Schedule**: day, week and month views in Manila time; events that repeat daily, on chosen
   weekdays or monthly; edit one occurrence or the whole series; drag and drop to reschedule (or
   "Reschedule this one" from the keyboard); overlaps are warned about and saved only when you
-  confirm; identical repeating series are refused.
+  confirm; identical repeating series are refused. Filter by title, place or category, duplicate an
+  event, and see completed and cancelled ones at a glance.
 - **Routines**: morning and evening routines with checklists you tick off each day.
 - **Tasks**: quick add, due dates and times, nine categories, four priorities, reminders, and
   overdue detection, grouped as Overdue, Today, Tomorrow, Next 7 days, Later and No due date.
@@ -283,6 +288,8 @@ solo-living-schedule/
 
 - [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md): what is done, tested, pending and known to be limited
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): system design and conventions
+- [docs/MOTION.md](docs/MOTION.md): the motion system and its rules
+- [docs/AUDIT_2026-12.md](docs/AUDIT_2026-12.md): the December 2026 audit, repairs and what is left
 - [docs/API.md](docs/API.md): every implemented endpoint
 - [docs/DATABASE.md](docs/DATABASE.md): schema, migrations, rollbacks
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): hosting it (free on Oracle Cloud), Docker, settings

@@ -270,7 +270,10 @@ export function SchedulePage() {
               >
                 <ChevronRight aria-hidden />
               </Button>
-              <h2 className="ml-1 font-display text-lg font-semibold" aria-live="polite">
+              <h2
+                className="ml-1 font-display text-base font-semibold sm:text-lg"
+                aria-live="polite"
+              >
                 {weekReady || view === 'day' ? viewTitle(view, date, range) : '\u00a0'}
               </h2>
             </div>
@@ -309,13 +312,13 @@ export function SchedulePage() {
               placeholder="Filter by title or place"
               value={find}
               onChange={(e) => setFind(e.target.value)}
-              className="max-w-64"
+              className="max-w-64 min-w-0 flex-1"
             />
             <Select
               aria-label="Filter by category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-44"
+              className="w-40 sm:w-44"
             >
               <option value="">All categories</option>
               {categories.data?.map((c) => (

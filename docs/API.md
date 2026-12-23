@@ -221,6 +221,12 @@ Recorded actions: `auth.setup.owner_created`, `auth.login.success`, `auth.login.
 
 ---
 
+## Search
+
+| Request           | Notes                                                                                                                                                                                                               | Response         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `GET /search?q=…` | `q`: 2 to 80 characters, matched as plain text in titles. Up to 5 results per kind. A partner gets only shared records, and other modules only with their permission. Health, sleep and wellness are never searched | `SearchResponse` |
+
 ## Daily management (Phase 2)
 
 All endpoints below need **auth**, and every write needs **CSRF**. Dates are local Manila dates

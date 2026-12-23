@@ -39,6 +39,8 @@ const AFFECTS: Record<Topic, string[]> = {
   finance: ['finance', 'shared-expenses', 'dashboard', 'reports', 'together'],
 };
 
+const POLL_MS = 60_000;
+
 function refresh(qc: QueryClient, topic: Topic) {
   const roots = new Set(AFFECTS[topic] ?? []);
   void qc.invalidateQueries({ predicate: (q) => roots.has(String(q.queryKey[0])) });
@@ -91,6 +93,18 @@ export function useLiveUpdates() {
       source.close();
       qc.setQueryData(queryKeys.me, null);
     });
-    return () => source.close();
+    // A host without live updates (Vercel) refuses the stream for good: check every minute instead.
+    let poll: ReturnType<typeof setInterval> | undefined;
+    source.addEventListener('error', () => {
+      if (source.readyState !== EventSource.CLOSED || poll) return;
+      poll = setInterval(() => {
+        if (document.visibilityState !== 'visible') return;
+        for (const topic of Object.keys(AFFECTS) as Topic[]) refresh(qc, topic);
+      }, POLL_MS);
+    });
+    return () => {
+      source.close();
+      clearInterval(poll);
+    };
   }, [qc, userId, space]);
 }

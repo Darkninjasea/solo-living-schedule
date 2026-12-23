@@ -3,6 +3,8 @@ import { defineConfig } from 'tsup';
 export default defineConfig({
   entry: {
     index: 'src/index.ts',
+    vercel: 'src/vercel.ts',
+    'migrate-vercel': 'src/scripts/migrate-vercel.ts',
     'reset-owner-password': 'src/scripts/reset-owner-password.ts',
   },
   outDir: 'dist',

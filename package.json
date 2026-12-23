@@ -18,6 +18,7 @@
   "scripts": {
     "dev": "concurrently -k -n server,web -c cyan,magenta \"npm run dev -w @sls/server\" \"npm run dev -w @sls/web\"",
     "build": "npm run db:generate && npm run build -w @sls/web && npm run build -w @sls/server",
+    "build:vercel": "npm run build && node server/dist/migrate-vercel.js",
     "start": "npm run start -w @sls/server",
     "typecheck": "npm run db:generate && npm run typecheck --workspaces --if-present && tsc -p tests/tsconfig.json --noEmit",
     "lint": "eslint .",

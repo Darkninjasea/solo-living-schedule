@@ -168,6 +168,29 @@ export default defineConfig(({ mode }) => {
               : 'dist',
       // Source maps would be published with the artifact; keep them for the web build only.
       sourcemap: !claude,
+      // The in-page editions load their files one request at a time from a static host: keep pages
+      // separate, but put the libraries and small shared pieces in a few files, not a hundred.
+      ...(claude && {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [
+                { name: 'icons', test: /node_modules[\\/]lucide-react/, priority: 3 },
+                {
+                  name: 'vendor',
+                  test: /node_modules[\\/](react|react-dom|scheduler|react-router|@radix-ui|@floating-ui|@tanstack|sonner|tailwind-merge|clsx|react-remove-scroll|zustand)/,
+                  priority: 2,
+                },
+                {
+                  name: 'shared',
+                  test: /(packages[\\/](shared|ui)|web[\\/]src[\\/](hooks|services|lib|stores))[\\/]/,
+                  priority: 1,
+                },
+              ],
+            },
+          },
+        },
+      }),
     },
   };
 });

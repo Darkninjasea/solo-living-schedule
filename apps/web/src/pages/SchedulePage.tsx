@@ -253,7 +253,7 @@ export function SchedulePage() {
       ) : (
         <>
           <div className="glass-float sticky top-[4.5rem] z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-panel p-2 max-sm:static">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 max-sm:w-full max-sm:flex-wrap">
               <Button variant="outline" size="sm" onClick={() => update({ date: today })}>
                 Today
               </Button>
@@ -274,7 +274,7 @@ export function SchedulePage() {
                 <ChevronRight aria-hidden />
               </Button>
               <h2
-                className="ml-1 font-display text-base font-semibold sm:text-lg"
+                className="ml-1 font-display text-base font-semibold max-sm:order-first max-sm:basis-full max-sm:pt-1 sm:text-lg"
                 aria-live="polite"
               >
                 {weekReady || view === 'day' ? viewTitle(view, date, range) : '\u00a0'}

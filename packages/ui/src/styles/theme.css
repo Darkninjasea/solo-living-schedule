@@ -629,6 +629,8 @@ h2[data-motion='in'] {
   display: none;
   @supports (animation-timeline: scroll()) {
     display: block;
+    /* A page too short to scroll has no timeline, so the line stays at nothing. */
+    transform: scaleX(0);
     transform-origin: left;
     animation: grow-x linear both;
     animation-timeline: scroll(root);

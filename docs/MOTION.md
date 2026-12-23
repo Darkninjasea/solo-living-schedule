@@ -22,7 +22,9 @@ Closing is always faster than opening.
 | -------------------------------------- | ------------------------------------------------------------ |
 | `page-enter`                           | a page's sections arrive in order (set once, in `AppLayout`) |
 | `stagger`                              | the same for a list                                          |
-| `reveal`                               | a card below the first screen rises as it scrolls into view  |
+| `parallax`                             | background layers, at `--depth` pixels over a full scroll    |
+| `scroll-progress`                      | the line under the top bar: how far down the page you are    |
+| `animate-word`, `-typing`, `-sheen`    | the greeting, the assistant thinking, light over the action  |
 | `animate-slide-next`, `-prev`          | moving through time in the calendar                          |
 | `animate-grow-x`, `-y`, `animate-ring` | bars and rings, once                                         |
 | `animate-check-in`                     | a tick, a badge that just arrived                            |
@@ -30,6 +32,22 @@ Closing is always faster than opening.
 | `skeleton`                             | loading placeholder; waits 150ms, then a slow sheen          |
 
 `AnimatedNumber` counts when a figure appears or changes, never on other renders.
+
+## Nebula Glass
+
+Four depths of glass, only through these utilities: `glass` (content cards), `glass-spot` (cards
+that answer the pointer; add `tilt` for perspective), `holo` (one per page, its headline) and
+`glass-float` (bars and panels over moving content). Violet belongs to the assistant alone.
+
+- **Background** (`components/Nebula`): gradient lights moved by the graphics card, a fading grid
+  and 12 to 48 particles at 30 frames a second at most. It loads 600ms after the page, changes mood
+  on Sleep and the assistant, and stops when the tab is hidden.
+- **Scroll engine** (`lib/scroll-engine`): one observer for the app. Cards, titles, charts and rings
+  that are below the screen when they appear wait, then enter once when reached. It marks only what
+  it has just measured, so if it doesn't run nothing is hidden. There is no scroll listener.
+- **Going back** (`hooks/useScrollMemory`): returns to where you were; new pages start at the top.
+- Page entrances come from the side you are heading to in the menu (`--from`).
+- Pointer light and tilt need a mouse; parallax needs a screen of 768px or more.
 
 ## Rules
 
@@ -44,4 +62,4 @@ Closing is always faster than opening.
   off live blur and repeating motion.
 - Live blur is only for what floats over moving content: frame bars, dialogs, menus, toasts. Cards
   are translucent without blur, because dozens of blurred cards make scrolling slow.
-- The drifting points (`NightSky`) and pointer parallax are on the sign-in side only.
+- The still sky (`NightSky`) is on the sign-in side and the Sleep page.

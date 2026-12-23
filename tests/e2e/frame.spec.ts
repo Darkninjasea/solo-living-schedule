@@ -136,3 +136,38 @@ test('reduced motion shows the final state at once', async ({ browser }) => {
     .toBe(0);
   await context.close();
 });
+
+test('cards below the screen wait, then enter when reached; none stays hidden', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await signIn(page);
+  await page.goto('/settings');
+  const waiting = page.locator('[data-motion="wait"]');
+  await expect(waiting.first()).toBeAttached();
+  await page.evaluate(async () => {
+    for (let y = 0; y <= document.documentElement.scrollHeight; y += 300) {
+      window.scrollTo(0, y);
+      await new Promise((r) => setTimeout(r, 60));
+    }
+  });
+  await expect(waiting).toHaveCount(0);
+});
+
+test('going back returns to the same place; a new page starts at its top', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await signIn(page);
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.mouse.wheel(0, 700);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
+  await page.waitForTimeout(400);
+  const place = await page.evaluate(() => window.scrollY);
+  await page.getByRole('link', { name: 'Finance', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/finance$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.goBack();
+  await expect
+    .poll(() => page.evaluate((y) => Math.abs(window.scrollY - y), place))
+    .toBeLessThan(5);
+});

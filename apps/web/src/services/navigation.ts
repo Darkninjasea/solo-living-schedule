@@ -7,7 +7,7 @@ export function postLoginPath(state: unknown): string {
   if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//')) return '/';
   if (
     ['/login', '/setup', '/register', '/welcome', '/forgot-password', '/reset-password'].includes(
-      from,
+      from.split('?')[0]!,
     )
   ) {
     return '/';

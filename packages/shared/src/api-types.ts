@@ -1401,3 +1401,35 @@ export interface WellnessWidgetData {
   ongoingSymptoms: number;
   activeMedications: number;
 }
+
+// ── Search ───────────────────────────────────────────────────────────────
+
+export type SearchKind =
+  | 'task'
+  | 'event'
+  | 'transaction'
+  | 'bill'
+  | 'savings'
+  | 'recipe'
+  | 'habit'
+  | 'goal'
+  | 'chore';
+
+export interface SearchResultDTO {
+  kind: SearchKind;
+  id: string;
+  title: string;
+  /** Local date it is about: due date, event date or transaction date */
+  date: string | null;
+  /** Negative for an expense */
+  amount: MoneyString | null;
+  /** A completed task, or a bill that is no longer active */
+  done: boolean;
+  /** The page that shows it */
+  link: string;
+}
+
+export interface SearchResponse {
+  query: string;
+  items: SearchResultDTO[];
+}

@@ -239,6 +239,8 @@ const PARTNER_AREAS = [
   '/schedules',
   '/tasks',
   '/task-categories',
+  // Results are limited to what the partner may open (see SearchService).
+  '/search',
   '/events',
   '/together',
   '/achievements',

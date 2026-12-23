@@ -67,6 +67,7 @@ import {
   inventoryItemPatchSchema,
   inventoryListQuerySchema,
   listFromPlanSchema,
+  searchQuerySchema,
   shoppingItemInputSchema,
   shoppingItemPatchSchema,
   shoppingListInputSchema,
@@ -104,6 +105,7 @@ import { BILL_CATEGORIES, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@sls/sha
 import { PAYMENT_METHODS } from './finance';
 import { CATEGORIES, parseWith } from './services';
 import { ON_DEVICE } from './edition';
+import { searchLocal } from './search';
 
 const slugs = (list: ReadonlyArray<{ slug: string; name: string }>) =>
   list.map(({ slug, name }) => ({ slug, name }));
@@ -247,6 +249,15 @@ async function route(req: Request): Promise<unknown> {
           return { task: await rt.tasks.setCompleted(id, false), next: null };
       }
       throw notAvailable();
+    }
+
+    // The same search as the server's, over this device's records (one person: no permissions).
+    case 'search': {
+      if (!is('GET', 1)) throw notAvailable();
+      const { q } = parseWith(searchQuerySchema, query);
+      return searchLocal(q, (segments, params = {}) =>
+        route({ method: 'GET', segments, query: params, body: undefined }),
+      );
     }
 
     case 'notifications': {

@@ -20,6 +20,7 @@ import { NotificationService } from '../modules/notifications/notifications.serv
 import { ReminderService } from '../modules/notifications/reminders.service.ts';
 import { ScheduleService } from '../modules/schedules/schedules.service.ts';
 import { SettingsService } from '../modules/settings/settings.service.ts';
+import { SearchService } from '../modules/search/search.service.ts';
 import { TaskService } from '../modules/tasks/tasks.service.ts';
 import { PartnerService } from '../modules/partner/partner.service.ts';
 import { CollaborationService } from '../modules/partner/collab.service.ts';
@@ -62,6 +63,7 @@ export interface Services {
   categories: CategoryService;
   schedules: ScheduleService;
   tasks: TaskService;
+  search: SearchService;
   notifications: NotificationService;
   reminders: ReminderService;
   paymentMethods: PaymentMethodService;
@@ -145,6 +147,7 @@ export function createServices(
     categories,
     schedules,
     tasks,
+    search: new SearchService(ctx, schedules),
     notifications,
     reminders: new ReminderService(ctx, notifications, bills, budgets, [
       groceries,

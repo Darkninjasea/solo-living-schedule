@@ -60,10 +60,28 @@ interface RequestOptions {
 const UNREACHABLE_MESSAGE = "Can't reach the server. Check that it is running, then try again.";
 
 /**
+ * Money is recorded once: while a change is being saved, the same change sent again (a double
+ * press, Enter held down) joins the first request instead of adding a second record.
+ */
+const MONEY_PATHS = /^\/(finance|bills|budgets|savings|shared-expenses)(\/|$)/;
+const inFlight = new Map<string, Promise<unknown>>();
+
+/**
  * JSON request to /api/v1. Sends the CSRF token on state-changing requests, refreshes it
  * once if the server reports it stale, and keeps the latest token the server issues.
  */
-export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body } = options;
+  if (method === 'GET' || !MONEY_PATHS.test(path)) return request<T>(path, options);
+  const id = `${method} ${path} ${JSON.stringify(body ?? null)}`;
+  const running = inFlight.get(id);
+  if (running) return running as Promise<T>;
+  const sent = request<T>(path, options).finally(() => inFlight.delete(id));
+  inFlight.set(id, sent);
+  return sent;
+}
+
+async function request<T>(path: string, options: RequestOptions): Promise<T> {
   const { method = 'GET', body, signal, queue, space } = options;
   // The Claude edition has no server: the same requests are answered inside the page.
   if (__SLS_TARGET__ === 'claude') {

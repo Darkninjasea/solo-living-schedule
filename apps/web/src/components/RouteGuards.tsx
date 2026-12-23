@@ -34,7 +34,7 @@ export function RequireOwner() {
       <Navigate
         to={location.pathname === '/' ? '/welcome' : '/login'}
         replace
-        state={{ from: location.pathname }}
+        state={{ from: `${location.pathname}${location.search}` }}
       />
     );
   }

@@ -40,6 +40,7 @@ export const queryKeys = {
   healthHistory: ['health', 'history'] as const,
   healthConversation: (id: string) => ['health', 'history', id] as const,
   workspace: ['workspace'] as const,
+  search: (q: string) => ['search', q] as const,
   commandCenter: ['command-center'] as const,
   togetherAll: ['together'] as const,
   together: ['together', 'overview'] as const,

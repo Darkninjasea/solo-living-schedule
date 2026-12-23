@@ -105,6 +105,7 @@ import type {
   SleepReminderDTO,
   TaskCategoryDTO,
   TaskCompleteResponse,
+  SearchResponse,
   TaskDTO,
   ThreadSummaryDTO,
   ThreadType,
@@ -296,7 +297,13 @@ export const schedulesApi = {
     }),
 };
 
+export const searchApi = {
+  find: (q: string, signal?: AbortSignal) =>
+    api<SearchResponse>(`/search?q=${encodeURIComponent(q)}`, { signal }),
+};
+
 export const tasksApi = {
+  get: (id: string) => api<{ task: TaskDTO }>(`/tasks/${id}`),
   list: (status: 'open' | 'completed', page = 1, pageSize = 200) =>
     api<Paginated<TaskDTO>>(`/tasks?status=${status}&page=${page}&pageSize=${pageSize}`),
   create: (input: TaskInput) =>

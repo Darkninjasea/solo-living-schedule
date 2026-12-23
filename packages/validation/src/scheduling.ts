@@ -325,6 +325,12 @@ export const taskListQuerySchema = z.object({
 
 export type TaskListQuery = z.infer<typeof taskListQuerySchema>;
 
+// ── Search ───────────────────────────────────────────────────────────────────
+
+export const searchQuerySchema = z.object({
+  q: z.string().trim().min(2, 'Type at least two letters').max(80),
+});
+
 // ── Notifications & preferences ─────────────────────────────────────────────
 
 export const notificationListQuerySchema = z.object({

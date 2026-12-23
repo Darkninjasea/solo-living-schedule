@@ -57,6 +57,7 @@ import {
 } from './modules/kitchen/kitchen.routes.ts';
 import { createSettingsRouter } from './modules/settings/settings.routes.ts';
 import { createNotificationsRouter } from './modules/notifications/notifications.routes.ts';
+import { createSearchRouter } from './modules/search/search.routes.ts';
 import { createSchedulesRouter } from './modules/schedules/schedules.routes.ts';
 import { createSystemRouter } from './modules/system/system.routes.ts';
 import {
@@ -256,6 +257,7 @@ export function createApp(
   api.use('/audit-logs', requireAuth, requireOwner, createAuditRouter(services));
   api.use('/task-categories', requireAuth, createCategoriesRouter(services));
   api.use('/schedules', requireAuth, createSchedulesRouter(services));
+  api.use('/search', requireAuth, createSearchRouter(services));
   api.use('/tasks', requireAuth, createTasksRouter(services));
   api.use('/notifications', requireAuth, createNotificationsRouter(services));
   api.use('/finance', requireAuth, createFinanceRouter(services));

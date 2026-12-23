@@ -91,7 +91,7 @@ export function JoinPage() {
 
   return (
     <AuthLayout>
-      <span className="icon-chip grid place-items-center mb-5 size-12" aria-hidden>
+      <span className="icon-chip grid place-items-center rounded-control mb-5 size-12" aria-hidden>
         <HeartHandshake className="size-5" />
       </span>
       <h1 className="font-display text-2xl font-semibold tracking-[-0.02em]">

@@ -20,6 +20,7 @@ import {
   WellnessWeekContent,
 } from './v2-widgets';
 import { Badge, cn } from '@sls/ui';
+import type { WidgetSpan } from './arrange';
 import { WIDGET_ICONS } from './widget-icons';
 import {
   ScheduleTodayContent,
@@ -43,46 +44,55 @@ import {
   WellnessContent,
 } from './kitchen-widgets';
 
-const SIZE_CLASSES = {
-  sm: 'col-span-1',
-  md: 'col-span-1 sm:col-span-2',
-  lg: 'col-span-1 sm:col-span-2 xl:col-span-4',
-} as const;
+const TWO_COLUMNS: Record<number, string> = { 1: 'sm:col-span-1', 2: 'sm:col-span-2' };
+const FOUR_COLUMNS: Record<number, string> = {
+  1: 'xl:col-span-1',
+  2: 'xl:col-span-2',
+  3: 'xl:col-span-3',
+  4: 'xl:col-span-4',
+};
 
 /** V2: the size the person chose for the widget being drawn (its default otherwise). */
-const SizeContext = createContext<DashboardWidgetSize | null>(null);
+const SizeContext = createContext<{ size: DashboardWidgetSize | null; span?: WidgetSpan }>({
+  size: null,
+});
 
 function LiveWidgetFrame({
   id,
   children,
   action,
+  plain = false,
 }: {
   id: DashboardWidgetId;
   children: ReactNode;
   action?: ReactNode;
+  /** Sits on the page without a card. */
+  plain?: boolean;
 }) {
   const def = getWidgetDefinition(id);
   const Icon = WIDGET_ICONS[id];
-  const size = useContext(SizeContext);
+  const { size, span } = useContext(SizeContext);
   return (
     <section
       aria-labelledby={`widget-${id}`}
-      className={cn('glass-spot rounded-panel p-4 sm:p-6', SIZE_CLASSES[size ?? def.size])}
+      className={cn(
+        '@container flex min-w-0 flex-col',
+        plain ? 'px-1 py-2 sm:px-2' : 'glass-spot rounded-panel p-4 sm:p-6',
+        span && [TWO_COLUMNS[span.two], FOUR_COLUMNS[span.four]],
+      )}
       data-size={size ?? def.size}
     >
-      <header className="flex items-center gap-3">
-        <span className="icon-chip grid size-8 place-items-center rounded-control">
-          <Icon aria-hidden className="size-4" />
-        </span>
+      <header className="flex min-h-6 items-center gap-2.5">
+        <Icon aria-hidden className="size-[1.125rem] shrink-0 text-muted-foreground" />
         <h2
           id={`widget-${id}`}
-          className="font-display text-[0.9375rem] font-semibold tracking-[-0.01em]"
+          className="min-w-0 truncate font-display text-base font-semibold tracking-[-0.015em]"
         >
           {def.title}
         </h2>
-        {action && <div className="ml-auto">{action}</div>}
+        {action && <div className="ml-auto shrink-0">{action}</div>}
       </header>
-      <div className="mt-4">{children}</div>
+      <div className={cn('flex-1', plain ? 'mt-2' : 'mt-4')}>{children}</div>
     </section>
   );
 }
@@ -101,14 +111,7 @@ function AccountSecurityWidget({ data, now }: { data: AccountSecurityWidgetData;
   return (
     <LiveWidgetFrame
       id="account-security"
-      action={
-        <Link
-          to="/settings#sessions"
-          className="text-sm text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
-        >
-          Manage
-        </Link>
-      }
+      action={<WidgetLink to="/settings#sessions">Manage</WidgetLink>}
     >
       <dl>
         <Row term="Signed in on this device">
@@ -148,13 +151,15 @@ export function LiveWidget({
   payload,
   now,
   size,
+  span,
 }: {
   payload: DashboardWidgetPayload;
   now: Date;
   size?: DashboardWidgetSize;
+  span?: WidgetSpan;
 }) {
   return (
-    <SizeContext.Provider value={size ?? null}>
+    <SizeContext.Provider value={{ size: size ?? null, span }}>
       <WidgetBody payload={payload} now={now} />
     </SizeContext.Provider>
   );
@@ -290,6 +295,7 @@ function WidgetBody({ payload, now }: { payload: DashboardWidgetPayload; now: Da
       return (
         <LiveWidgetFrame
           id="daily-summary"
+          plain
           action={<WidgetLink to="/schedule">Schedule</WidgetLink>}
         >
           <DailySummaryContent data={payload.data} />

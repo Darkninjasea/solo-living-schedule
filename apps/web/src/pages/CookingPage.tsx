@@ -90,7 +90,7 @@ function MatchCard({ match: m }: { match: CookMatchDTO }) {
         <span className="font-display text-lg font-semibold tabular">{m.coverage}%</span>
       </div>
       <div className="mt-2">
-        <Meter percent={m.coverage} label={`${m.name}: ingredients in stock`} />
+        <Meter tone="gain" percent={m.coverage} label={`${m.name}: ingredients in stock`} />
       </div>
       <p className="mt-2 text-sm">
         {m.missing.length === 0 ? (

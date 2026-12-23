@@ -23,8 +23,14 @@ export const CACHE_KEY = 'sls.offline-cache';
 /** Saved screens older than this are not shown. */
 export const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
-export function shouldKeepOffline(query: Query): boolean {
+/**
+ * "Signed out" and "needs setting up" are never saved: read back moments after signing in, they
+ * would send the person to the sign-in page and drop the address they opened.
+ */
+export function shouldKeepOffline(query: Pick<Query, 'queryKey' | 'state'>): boolean {
   const root = query.queryKey[0];
+  const data = query.state.data as { setupRequired?: boolean } | null | undefined;
+  if (root === 'auth' && (!data || data.setupRequired === true)) return false;
   return typeof root === 'string' && OFFLINE_ROOTS.has(root) && query.state.status === 'success';
 }
 

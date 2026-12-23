@@ -5,6 +5,7 @@ import { Alert, Button, Skeleton } from '@sls/ui';
 import { CustomizePanel } from '../features/dashboard/CustomizePanel';
 import { DayHero } from '../features/dashboard/DayHero';
 import { useDashboard, useResetLayout, useSaveLayout } from '../features/dashboard/useDashboard';
+import { fillRows, heroFigures, isDrawn } from '../features/dashboard/arrange';
 import { DormantWidget, LiveWidget } from '../features/dashboard/widgets';
 import { useMe } from '../hooks/useAuth';
 import { PartnerStrip } from '../features/partner/PartnerStrip';
@@ -32,6 +33,12 @@ export function DashboardPage() {
       ? scheduleWidget.data
       : null;
 
+  const drawn = live.filter((w) => {
+    const payload = payloads.get(w.id);
+    return payload !== undefined && isDrawn(payload);
+  });
+  const spans = fillRows(drawn.map((w) => ({ id: w.id, size: w.size })));
+
   return (
     <div className="flex flex-col gap-6">
       <DayHero
@@ -39,6 +46,7 @@ export function DashboardPage() {
         timeZone={timeZone}
         displayName={displayName}
         schedule={scheduleToday}
+        figures={heroFigures(live.flatMap((w) => payloads.get(w.id) ?? []))}
         actions={
           <Button
             variant={customizing ? 'default' : 'outline'}
@@ -92,12 +100,18 @@ export function DashboardPage() {
       {data && !customizing && (
         <>
           <section aria-label="Live widgets">
-            {live.length > 0 ? (
+            {drawn.length > 0 ? (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {live.map((w) => {
+                {drawn.map((w) => {
                   const payload = payloads.get(w.id);
                   return payload ? (
-                    <LiveWidget key={w.id} payload={payload} now={now} size={w.size} />
+                    <LiveWidget
+                      key={w.id}
+                      payload={payload}
+                      now={now}
+                      size={w.size}
+                      span={spans.get(w.id)}
+                    />
                   ) : null;
                 })}
               </div>

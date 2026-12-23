@@ -40,7 +40,10 @@ export function WelcomePage() {
       </p>
       <ul className="mt-6 flex flex-col gap-3">
         <li className="glass flex items-start gap-3 rounded-panel p-4">
-          <span className="icon-chip grid place-items-center size-9 shrink-0" aria-hidden>
+          <span
+            className="icon-chip grid place-items-center rounded-control size-9 shrink-0"
+            aria-hidden
+          >
             <UserRound className="size-4" />
           </span>
           <div>
@@ -51,7 +54,10 @@ export function WelcomePage() {
           </div>
         </li>
         <li className="glass flex items-start gap-3 rounded-panel p-4">
-          <span className="icon-chip grid place-items-center size-9 shrink-0" aria-hidden>
+          <span
+            className="icon-chip grid place-items-center rounded-control size-9 shrink-0"
+            aria-hidden
+          >
             <HeartHandshake className="size-4" />
           </span>
           <div>
@@ -94,7 +100,7 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout>
-      <span className="icon-chip grid place-items-center mb-5 size-12" aria-hidden>
+      <span className="icon-chip grid place-items-center rounded-control mb-5 size-12" aria-hidden>
         <KeyRound className="size-5" />
       </span>
       <h1 className="font-display text-2xl font-semibold tracking-[-0.02em]">
@@ -162,7 +168,7 @@ export function ResetPasswordPage() {
 
   return (
     <AuthLayout>
-      <span className="icon-chip grid place-items-center mb-5 size-12" aria-hidden>
+      <span className="icon-chip grid place-items-center rounded-control mb-5 size-12" aria-hidden>
         <KeyRound className="size-5" />
       </span>
       <h1 className="font-display text-2xl font-semibold tracking-[-0.02em]">
@@ -249,7 +255,7 @@ export function VerifyEmailPage() {
 
   return (
     <AuthLayout>
-      <span className="icon-chip grid place-items-center mb-5 size-12" aria-hidden>
+      <span className="icon-chip grid place-items-center rounded-control mb-5 size-12" aria-hidden>
         <MailCheck className="size-5" />
       </span>
       <h1 className="font-display text-2xl font-semibold tracking-[-0.02em]">Confirm your email</h1>

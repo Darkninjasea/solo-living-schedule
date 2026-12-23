@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { reportQueued } from '../offline/useOffline';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus, TriangleAlert } from 'lucide-react';
+import { ChevronRight, Plus, TriangleAlert } from 'lucide-react';
 import {
   type ScheduleTodayWidgetData,
   type TasksProgressWidgetData,
@@ -15,13 +15,15 @@ import { queryKeys } from '../../services/query-client';
 import { formatDateLabel, formatTimeRange } from '../schedule/calendar-utils';
 import { dueLabel } from '../tasks/task-utils';
 
+/** The way into a widget's page. */
 export function WidgetLink({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Link
       to={to}
-      className="text-sm text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
+      className="-my-1.5 -mr-1.5 inline-flex min-h-8 items-center gap-0.5 rounded-control py-1 pr-1 pl-2.5 text-sm text-muted-foreground transition-colors duration-150 hover:bg-surface hover:text-foreground pointer-coarse:min-h-11"
     >
-      {children}
+      <span className="@max-[16rem]:sr-only">{children}</span>
+      <ChevronRight aria-hidden className="size-4" />
     </Link>
   );
 }
@@ -42,46 +44,71 @@ export function ScheduleTodayContent({ data, now }: { data: ScheduleTodayWidgetD
       </div>
     );
   }
+  const ended = (i: (typeof data.items)[number]) =>
+    !i.allDay && new Date(i.endAt).getTime() <= now.getTime();
+  const begun = (i: (typeof data.items)[number]) =>
+    !i.allDay && new Date(i.startAt).getTime() <= now.getTime();
+  // The "now" line goes before the first item that hasn't started, unless one is under way.
+  const underWay = data.items.some((i) => begun(i) && !ended(i));
+  const lineBefore = underWay ? -1 : data.items.findIndex((i) => !i.allDay && !begun(i));
   return (
     <ol className="flex flex-col" aria-label="Today's schedule">
-      {data.items.map((item) => {
-        const past = !item.allDay && new Date(item.endAt).getTime() <= now.getTime();
+      {data.items.map((item, index) => {
+        const past = ended(item);
+        const current = begun(item) && !past;
         const next = item.occurrenceId === data.nextUpId;
+        const [from, to] = item.allDay ? ['All day', ''] : formatTimeRange(item).split(' – ');
         return (
-          <li
-            key={item.occurrenceId}
-            className={cn(
-              'flex items-center gap-3 border-b border-border/70 py-2.5 last:border-b-0',
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn('h-8 w-[3px] shrink-0 rounded-full', past && 'opacity-40')}
-              style={{ background: item.category?.color ?? '#65D9FF' }}
-            />
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-sm font-medium">
-                <span className={cn('truncate', past && 'font-normal text-muted-foreground')}>
-                  {item.title}
+          <li key={item.occurrenceId}>
+            {index === lineBefore && (
+              <div aria-hidden className="flex items-center gap-3 py-1">
+                <span className="w-[4.5rem] shrink-0 text-right text-xs font-medium text-primary">
+                  Now
                 </span>
-                {next && (
-                  <span className="shrink-0 rounded-full bg-primary/15 px-2 text-xs text-primary">
-                    Next
-                  </span>
+                <span className="-mx-[3px] size-2 shrink-0 rounded-full bg-primary" />
+                <span className="h-px flex-1 bg-primary/50" />
+              </div>
+            )}
+            <div className="flex items-stretch gap-3">
+              <p
+                className={cn(
+                  'w-[4.5rem] shrink-0 py-2.5 text-right text-sm whitespace-nowrap tabular',
+                  past ? 'text-muted-foreground' : 'text-foreground',
                 )}
-                {item.conflict && (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-xs text-warning">
-                    <TriangleAlert aria-hidden className="size-3" />
-                    Overlaps
+              >
+                {from}
+              </p>
+              <span
+                aria-hidden
+                className={cn('w-0.5 shrink-0 rounded-full', past && 'opacity-40')}
+                style={{ background: item.category?.color ?? 'var(--color-muted-foreground)' }}
+              />
+              <div
+                className={cn('min-w-0 flex-1 rounded-control px-3 py-2', current && 'bg-surface')}
+              >
+                <p className="flex items-center gap-2 text-base leading-snug font-medium">
+                  <span className={cn('truncate', past && 'font-normal text-muted-foreground')}>
+                    {item.title}
                   </span>
-                )}
-              </p>
-              <p className="text-xs text-muted-foreground tabular">
-                {formatTimeRange(item)}
-                {item.routineProgress && item.routineProgress.total > 0
-                  ? `, ${item.routineProgress.completed} of ${item.routineProgress.total} steps done`
-                  : ''}
-              </p>
+                  {next && (
+                    <span className="shrink-0 rounded-full bg-primary/15 px-2 text-xs text-primary">
+                      {current ? 'Now' : 'Next'}
+                    </span>
+                  )}
+                  {item.conflict && (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-warning">
+                      <TriangleAlert aria-hidden className="size-3" />
+                      Overlaps
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-muted-foreground tabular">
+                  {to ? `until ${to}` : 'No set time'}
+                  {item.routineProgress && item.routineProgress.total > 0
+                    ? `, ${item.routineProgress.completed} of ${item.routineProgress.total} steps done`
+                    : ''}
+                </p>
+              </div>
             </div>
           </li>
         );
@@ -123,7 +150,7 @@ export function TasksProgressContent({ data }: { data: TasksProgressWidgetData }
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <p className="font-display text-3xl font-semibold tabular">
+        <p className="font-display text-3xl font-semibold tracking-[-0.03em] tabular">
           {data.percent}
           <span className="text-lg text-muted-foreground">%</span>
         </p>
@@ -141,14 +168,14 @@ export function TasksProgressContent({ data }: { data: TasksProgressWidgetData }
         aria-valuenow={data.percent}
       >
         <div
-          className="h-full rounded-full bg-primary transition-[width] duration-300"
-          style={{ width: `${data.percent}%` }}
+          className="h-full origin-left rounded-full bg-success transition-transform duration-300"
+          style={{ transform: `scaleX(${data.percent / 100})` }}
         />
       </div>
       {data.top.length > 0 && (
-        <ul className="mt-4 flex flex-col gap-2.5" aria-label="Still to do today">
+        <ul className="mt-4 flex flex-col divide-y divide-border" aria-label="Still to do today">
           {data.top.map((task) => (
-            <li key={task.id} className="flex items-start gap-3">
+            <li key={task.id} className="flex items-start gap-3 py-2.5">
               <Checkbox
                 className="mt-0.5"
                 aria-label={`Complete "${task.title}"`}
@@ -157,7 +184,7 @@ export function TasksProgressContent({ data }: { data: TasksProgressWidgetData }
                 onCheckedChange={() => complete(task.id, task.title)}
               />
               <div className="min-w-0">
-                <p className="truncate text-sm">{task.title}</p>
+                <p className="truncate text-base leading-snug">{task.title}</p>
                 <p
                   className={cn(
                     'text-xs',
@@ -178,7 +205,7 @@ export function TasksProgressContent({ data }: { data: TasksProgressWidgetData }
   );
 }
 
-const BAR_COLOR = '#36BCEB';
+const BAR_COLOR = 'var(--color-success)';
 const CHART_HEIGHT = 96;
 
 /**
@@ -193,7 +220,7 @@ export function WeeklyProductivityContent({
   today: string;
 }) {
   const [hover, setHover] = useState<string | null>(null);
-  const max = Math.max(1, ...data.days.map((d) => d.tasksCompleted));
+  const max = Math.max(5, ...data.days.map((d) => d.tasksCompleted));
   const rate =
     data.routineCompletionRate === null ? null : Math.round(data.routineCompletionRate * 100);
   const hovered = data.days.find((d) => d.date === hover);
@@ -216,25 +243,20 @@ export function WeeklyProductivityContent({
       </div>
 
       <div className="relative mt-4" aria-hidden>
-        <div
-          className="flex items-end gap-[2px] border-b border-border"
-          style={{ height: CHART_HEIGHT }}
-        >
+        <div className="flex items-end gap-2" style={{ height: CHART_HEIGHT }}>
           {data.days.map((d) => {
             const h =
-              d.tasksCompleted === 0
-                ? 0
-                : Math.max(4, (d.tasksCompleted / max) * (CHART_HEIGHT - 8));
+              d.tasksCompleted === 0 ? 0 : Math.max(4, (d.tasksCompleted / max) * CHART_HEIGHT);
             return (
               <div
                 key={d.date}
-                className="relative flex h-full flex-1 items-end justify-center"
+                className="relative flex h-full flex-1 items-end overflow-hidden rounded-[6px] bg-surface/60"
                 onMouseEnter={() => setHover(d.date)}
                 onMouseLeave={() => setHover(null)}
               >
                 <div
                   className={cn(
-                    'w-full max-w-7 rounded-t-[4px] transition-opacity',
+                    'w-full rounded-[6px] transition-opacity',
                     hover && hover !== d.date && 'opacity-50',
                   )}
                   style={{ height: h, background: BAR_COLOR }}
@@ -243,7 +265,7 @@ export function WeeklyProductivityContent({
             );
           })}
         </div>
-        <div className="mt-1.5 flex gap-[2px]">
+        <div className="mt-2 flex gap-2">
           {data.days.map((d) => (
             <span
               key={d.date}

@@ -527,7 +527,7 @@ function WeekBody({ data }: { data: WellnessWeekResponse }) {
           value={`${totals.activeMinutes} / ${goals.activeMinutesWeek}`}
           hint={`${totals.exerciseMinutes} min of exercise in ${totals.sessions} ${totals.sessions === 1 ? 'session' : 'sessions'}`}
         >
-          <Meter percent={Math.min(goalPercent, 99.9)} label="Weekly activity goal" />
+          <Meter tone="gain" percent={goalPercent} label="Weekly activity goal" />
         </Tile>
         <Tile
           label="Active days"

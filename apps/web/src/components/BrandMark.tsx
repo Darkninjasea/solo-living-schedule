@@ -31,6 +31,7 @@ export function DayDial({
   segmented = true,
   tile = true,
   animate = false,
+  fine = false,
   className,
 }: {
   /** 0 to 24; fractions place the node between segments. */
@@ -40,6 +41,8 @@ export function DayDial({
   tile?: boolean;
   /** Light the passed hours one by one from midnight, then land the node (sign-in, once). */
   animate?: boolean;
+  /** A smaller node and the ring filling the drawing, for the phone sign-in header. */
+  fine?: boolean;
   className?: string;
 }) {
   const id = useId().replace(/:/g, '');
@@ -47,7 +50,7 @@ export function DayDial({
   const [nx, ny] = point(now);
   const lit = Math.floor(hour);
   return (
-    <svg viewBox="0 0 64 64" fill="none" aria-hidden className={className}>
+    <svg viewBox={fine ? '11 11 42 42' : '0 0 64 64'} fill="none" aria-hidden className={className}>
       <defs>
         <linearGradient id={`${id}t`} x1="10" y1="2" x2="54" y2="62" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#182A40" />
@@ -123,7 +126,7 @@ export function DayDial({
         style={animate ? { animationDelay: '700ms' } : undefined}
       >
         <circle cx={nx} cy={ny} r="12" fill={`url(#${id}g)`} />
-        <circle cx={nx} cy={ny} r={segmented ? 4.6 : 5.6} fill="#F3F7FC" />
+        <circle cx={nx} cy={ny} r={fine ? 3.4 : segmented ? 4.6 : 5.6} fill="#F3F7FC" />
       </g>
     </svg>
   );

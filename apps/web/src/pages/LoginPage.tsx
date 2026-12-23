@@ -39,8 +39,10 @@ export function LoginPage() {
 
   return (
     <AuthLayout refused={formError !== null && !login.isPending}>
-      <h1 className="font-display text-2xl font-semibold tracking-[-0.02em]">Sign in</h1>
-      <p className="mt-1 text-base text-balance-safe text-muted-foreground">
+      <h1 className="font-display text-[1.75rem] leading-tight font-semibold tracking-[-0.03em] lg:text-[2.25rem]">
+        Sign in
+      </h1>
+      <p className="mt-1 text-base text-muted-foreground">
         Welcome back. Pick up where you left off.
       </p>
 

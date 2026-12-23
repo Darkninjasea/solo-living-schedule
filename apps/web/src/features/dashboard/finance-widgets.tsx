@@ -40,7 +40,7 @@ export function DailyAllowanceContent({ data }: { data: DailyAllowanceWidgetData
     <div className="flex flex-col gap-1">
       <p
         className={cn(
-          'font-display text-3xl font-semibold tabular',
+          'font-display text-3xl font-semibold tracking-[-0.03em] tabular',
           data.overspent && 'text-destructive',
         )}
       >
@@ -74,7 +74,7 @@ export function MonthlyBudgetContent({ data }: { data: MonthlyBudgetWidgetData }
         <p>
           <span
             className={cn(
-              'font-display text-2xl font-semibold tabular',
+              'font-display text-2xl font-semibold tracking-[-0.03em] tabular',
               remaining < 0 && 'text-destructive',
             )}
           >
@@ -122,11 +122,11 @@ export function UpcomingBillsContent({ data }: { data: UpcomingBillsWidgetData }
         {data.items.map((b) => (
           <li
             key={`${b.billId}-${b.date}`}
-            className="flex items-center gap-3 border-b border-border/70 py-2 text-sm last:border-b-0"
+            className="flex items-baseline gap-3 border-b border-border/70 py-2.5 text-base last:border-b-0"
           >
             <span
               className={cn(
-                'w-16 shrink-0 tabular',
+                'w-16 shrink-0 text-sm tabular',
                 b.status === 'overdue' ? 'font-medium text-destructive' : 'text-muted-foreground',
               )}
             >
@@ -156,7 +156,9 @@ export function SavingsProgressContent({ data }: { data: SavingsProgressWidgetDa
   return (
     <div className="flex flex-col gap-3">
       <p>
-        <span className="font-display text-2xl font-semibold tabular">{peso(data.totalSaved)}</span>{' '}
+        <span className="font-display text-2xl font-semibold tracking-[-0.03em] tabular">
+          {peso(data.totalSaved)}
+        </span>{' '}
         <span className="text-sm text-muted-foreground">saved</span>
       </p>
       <ul className="flex flex-col gap-3" aria-label="Savings goals">
@@ -170,7 +172,11 @@ export function SavingsProgressContent({ data }: { data: SavingsProgressWidgetDa
               </span>
             </div>
             {g.targetAmount && (
-              <Meter percent={g.percent} label={`${g.name}: share of the target saved`} />
+              <Meter
+                percent={g.percent}
+                label={`${g.name}: share of the target saved`}
+                tone="gain"
+              />
             )}
           </li>
         ))}

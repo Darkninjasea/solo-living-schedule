@@ -95,7 +95,8 @@ test('owner and partner share the schedule, notes and messages, then access is r
   await owner.goto('/');
   await expect(owner.getByText('Bea is helping with your schedule.')).toBeVisible();
   await owner.goto('/notes');
-  await expect(owner.getByText('Bring the blue folder to the dentist.')).toBeVisible();
+  // (A toast may show the same words; look on the page.)
+  await expect(inbox.getByText('Bring the blue folder to the dentist.')).toBeVisible();
   await owner.getByRole('button', { name: 'Reply' }).click();
   await owner.getByLabel('Message', { exact: true }).fill('Thank you! Will do.');
   await owner.getByRole('button', { name: 'Send', exact: true }).click();

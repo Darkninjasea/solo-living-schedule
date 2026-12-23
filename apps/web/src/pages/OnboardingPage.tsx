@@ -186,7 +186,10 @@ function ModeCard({
           : 'hover:shadow-[inset_0_0_0_1px_rgb(156_175_196/0.3)]',
       )}
     >
-      <span className="icon-chip grid place-items-center size-10 shrink-0" aria-hidden>
+      <span
+        className="icon-chip grid place-items-center rounded-control size-10 shrink-0"
+        aria-hidden
+      >
         <Icon className="size-5" />
       </span>
       <span className="flex-1">

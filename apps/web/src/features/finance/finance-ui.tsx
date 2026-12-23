@@ -171,14 +171,18 @@ export function Meter({
   label,
   marks = [],
   reachedMarks,
+  tone = 'use',
 }: {
   percent: number | null;
   label: string;
   marks?: number[];
   reachedMarks?: number[];
+  /** `use` for money going out (calm, then amber near the limit); `gain` for money saved. */
+  tone?: 'use' | 'gain';
 }) {
   const value = Math.max(0, Math.min(100, percent ?? 0));
-  const over = (percent ?? 0) >= 100;
+  const over = tone === 'use' && (percent ?? 0) >= 100;
+  const near = tone === 'use' && !over && (percent ?? 0) >= 80;
   return (
     <div
       role="progressbar"
@@ -189,7 +193,16 @@ export function Meter({
       className="relative h-2.5 rounded-full bg-surface"
     >
       <div
-        className={cn('h-full rounded-full', over ? 'bg-destructive' : 'bg-primary')}
+        className={cn(
+          'h-full rounded-full',
+          over
+            ? 'bg-destructive'
+            : near
+              ? 'bg-warning'
+              : tone === 'gain'
+                ? 'bg-success'
+                : 'bg-muted-foreground',
+        )}
         style={{ width: `${value}%` }}
       />
       {marks.map((m) => (

@@ -10,6 +10,8 @@ import {
   type ScheduleTodayItem,
   type ScheduleTodayWidgetData,
 } from '@sls/shared';
+import { cn } from '@sls/ui';
+import type { HeroFigure } from './arrange';
 import { formatTimeRange } from '../schedule/calendar-utils';
 
 const SIZE = 320;
@@ -85,11 +87,11 @@ export function TodayDial({
   const [hx, hy] = point(nowDeg, R_EVENTS - 10);
 
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[15rem] shrink-0 sm:max-w-[16.5rem] lg:mx-0">
+    <div className="relative aspect-square w-[7.75rem] shrink-0 sm:w-[15.5rem]">
       {/* The light comes from the dial */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -inset-8 rounded-full bg-[radial-gradient(circle,rgb(101_217_255/0.1),transparent_64%)]"
+        className="pointer-events-none absolute -inset-8 rounded-full bg-[radial-gradient(circle,rgb(101_217_255/0.08),transparent_64%)]"
       />
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
@@ -168,7 +170,7 @@ export function TodayDial({
             key={item.occurrenceId}
             d={arc(from, to, R_EVENTS)}
             stroke={item.category?.color ?? '#65D9FF'}
-            strokeOpacity={past ? 0.4 : 0.95}
+            strokeOpacity={past ? 0.45 : 0.95}
             strokeWidth="6"
             strokeLinecap="round"
             fill="none"
@@ -187,7 +189,7 @@ export function TodayDial({
               y={y}
               textAnchor="middle"
               dominantBaseline="central"
-              className="fill-muted-foreground text-[14px] tabular"
+              className="fill-muted-foreground text-[14px] tabular max-sm:hidden"
             >
               {l.text}
             </text>
@@ -212,6 +214,7 @@ export function TodayDial({
   );
 }
 
+/** What's happening now or next, in the largest type on the page. */
 function Upcoming({
   schedule,
   now,
@@ -221,53 +224,69 @@ function Upcoming({
   now: Date;
   timeZone: string;
 }) {
-  const next = schedule.items.find((i) => i.occurrenceId === schedule.nextUpId);
+  const index = schedule.items.findIndex((i) => i.occurrenceId === schedule.nextUpId);
+  const next = schedule.items[index];
+  const calendar = `/schedule?view=day&date=${schedule.date}`;
   if (!next) {
     return (
-      <p className="text-sm text-muted-foreground">
-        {schedule.items.length === 0
-          ? 'Nothing scheduled today. '
-          : 'Nothing else scheduled today. '}
-        <Link
-          to={`/schedule?view=day&date=${schedule.date}`}
-          className="text-foreground underline decoration-border underline-offset-4 hover:decoration-current"
-        >
-          Open your calendar
-        </Link>
-      </p>
+      <div>
+        <p className="font-display text-xl leading-tight font-semibold tracking-[-0.025em] sm:text-[2rem]">
+          {schedule.items.length === 0 ? 'Nothing scheduled today' : "You're done for today"}
+        </p>
+        <p className="mt-2 text-base text-muted-foreground">
+          {schedule.items.length > 0 && 'Nothing else is on your schedule. '}
+          <Link
+            to={calendar}
+            className="text-foreground underline decoration-border underline-offset-4 hover:decoration-current"
+          >
+            Open your calendar
+          </Link>
+        </p>
+      </div>
     );
   }
-  const started = new Date(next.startAt).getTime() <= now.getTime();
-  const wait = Math.round((new Date(next.startAt).getTime() - now.getTime()) / 60_000);
+  const start = new Date(next.startAt).getTime();
+  const end = new Date(next.endAt).getTime();
+  const started = start <= now.getTime();
+  const wait = Math.round((start - now.getTime()) / 60_000);
+  const share = Math.max(0, Math.min(1, (now.getTime() - start) / Math.max(1, end - start)));
+  const after = schedule.items.slice(index + 1).find((i) => !i.allDay);
+  const color = next.category?.color ?? 'var(--color-primary)';
   return (
-    <Link
-      to={`/schedule?view=day&date=${schedule.date}`}
-      className="group flex items-center gap-4 min-h-16 rounded-control bg-surface px-4 py-3 transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--color-surface),white_5%)]"
-    >
-      <span
-        aria-hidden
-        className="h-10 w-1 shrink-0 rounded-full"
-        style={{ background: next.category?.color ?? '#65D9FF' }}
-      />
-      <span className="min-w-0 flex-1">
+    <div className="min-w-0">
+      <p className={cn('text-sm font-medium', started ? 'text-primary' : 'text-muted-foreground')}>
+        {started ? 'Now' : 'Next'}
+        {!started && !next.allDay && <span className="tabular"> {inWords(wait)}</span>}
+      </p>
+      <Link
+        to={calendar}
+        className="mt-1 line-clamp-2 font-display text-xl leading-tight font-semibold tracking-[-0.03em] underline-offset-8 hover:underline hover:decoration-border sm:text-[2.25rem]"
+      >
+        {next.title}
+      </Link>
+      <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground tabular sm:text-base">
         <span
-          className={
-            started
-              ? 'block text-xs font-medium text-primary'
-              : 'block text-xs font-medium text-muted-foreground'
-          }
-        >
-          {started ? 'Now' : 'Next'}
-        </span>
-        <span className="block truncate text-base font-medium text-foreground">{next.title}</span>
-      </span>
-      <span className="shrink-0 text-right text-sm tabular">
-        <span className="block text-foreground">
-          {started ? `until ${timeOf(next.endAt, timeZone)}` : timeOf(next.startAt, timeZone)}
-        </span>
-        {!started && <span className="block text-xs text-muted-foreground">{inWords(wait)}</span>}
-      </span>
-    </Link>
+          aria-hidden
+          className="size-2.5 shrink-0 rounded-full"
+          style={{ background: color }}
+        />
+        {formatTimeRange(next, timeZone)}
+      </p>
+      {started && !next.allDay && (
+        <div aria-hidden className="mt-4 h-1 max-w-md overflow-hidden rounded-full bg-surface">
+          <div
+            className="h-full origin-left rounded-full"
+            style={{ background: color, transform: `scaleX(${share.toFixed(3)})` }}
+          />
+        </div>
+      )}
+      {after && (
+        <p className="mt-4 text-sm text-muted-foreground max-sm:hidden">
+          Then <span className="text-foreground">{after.title}</span> at{' '}
+          <span className="tabular">{timeOf(after.startAt, timeZone)}</span>
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -284,6 +303,7 @@ export function DayHero({
   displayName,
   actions,
   schedule,
+  figures = [],
 }: {
   now: Date;
   timeZone: string;
@@ -291,6 +311,8 @@ export function DayHero({
   actions?: ReactNode;
   /** Today's schedule, when the schedule widget is visible. */
   schedule?: ScheduleTodayWidgetData | null;
+  /** Today's few numbers, from the widgets that are visible. */
+  figures?: HeroFigure[];
 }) {
   const time = new Intl.DateTimeFormat(APP_LOCALE, {
     timeZone,
@@ -305,11 +327,6 @@ export function DayHero({
     .trim();
   const meridiem = time.find((p) => p.type === 'dayPeriod')?.value.toUpperCase() ?? '';
   const firstName = displayName.split(/\s+/)[0] ?? displayName;
-  const { hour, minute } = getZonedParts(now, timeZone);
-  const dayPct = Math.round(((hour * 60 + minute) / 1440) * 100);
-  const left = schedule
-    ? schedule.items.filter((i) => !i.allDay && new Date(i.endAt).getTime() > now.getTime()).length
-    : null;
 
   return (
     <section aria-labelledby="greeting" className="overflow-x-clip">
@@ -317,12 +334,12 @@ export function DayHero({
         <div className="min-w-0">
           <h1
             id="greeting"
-            className="font-display text-2xl leading-tight font-semibold tracking-[-0.02em] sm:text-[1.75rem]"
+            className="font-display text-2xl leading-tight font-semibold tracking-[-0.025em] sm:text-[1.75rem]"
           >
             {getGreeting(now, timeZone)}, <span>{firstName}</span>.
           </h1>
-          <p className="mt-1 text-base text-muted-foreground">
-            <span>{formatLongDate(now, timeZone)}</span>
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
+            <span className="whitespace-nowrap">{formatLongDate(now, timeZone)}</span>
             <span aria-hidden className="mx-2 max-sm:hidden">
               ·
             </span>
@@ -334,43 +351,68 @@ export function DayHero({
         {actions}
       </div>
 
-      <div className="glass mt-6 grid items-center gap-6 rounded-panel p-4 sm:p-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-8">
-        <TodayDial
-          now={now}
-          timeZone={timeZone}
-          items={schedule?.items}
-          clock={
-            <p className="flex flex-col items-center font-display leading-none tabular">
-              <time
-                dateTime={now.toISOString()}
-                className="text-[2.25rem] font-light tracking-[-0.05em]"
-              >
-                {clock}
-              </time>
-              <span className="mt-1 text-sm font-normal text-muted-foreground">{meridiem}</span>
-            </p>
-          }
-        />
-
-        <div className="flex min-w-0 flex-col gap-4">
-          {schedule && <Upcoming schedule={schedule} now={now} timeZone={timeZone} />}
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-control border border-border bg-border">
-            <div className="bg-card px-4 py-3">
-              <dt className="text-sm text-muted-foreground">Day passed</dt>
-              <dd className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em] tabular">
-                {dayPct}%
-              </dd>
-            </div>
-            {left !== null && (
-              <div className="bg-card px-4 py-3">
-                <dt className="text-sm text-muted-foreground">Still on today's schedule</dt>
-                <dd className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em] tabular">
-                  {left}
-                </dd>
-              </div>
+      <div className="glass mt-6 overflow-hidden rounded-shell">
+        <div className="flex items-center justify-between gap-4 p-4 sm:gap-8 sm:p-8">
+          <div className="min-w-0 flex-1">
+            {schedule ? (
+              <Upcoming schedule={schedule} now={now} timeZone={timeZone} />
+            ) : (
+              <p className="font-display text-xl font-semibold tracking-[-0.025em] sm:text-[2rem]">
+                Your day so far
+              </p>
             )}
-          </dl>
+          </div>
+          <TodayDial
+            now={now}
+            timeZone={timeZone}
+            items={schedule?.items}
+            clock={
+              <p className="flex flex-col items-center font-display leading-none tabular">
+                <time
+                  dateTime={now.toISOString()}
+                  className="text-[1.375rem] font-light tracking-[-0.05em] sm:text-[2.125rem]"
+                >
+                  {clock}
+                </time>
+                <span className="mt-1 text-xs font-normal text-muted-foreground sm:text-sm">
+                  {meridiem}
+                </span>
+              </p>
+            }
+          />
         </div>
+
+        {figures.length > 0 && (
+          <ul
+            aria-label="Today in numbers"
+            className="grid grid-cols-2 gap-px border-t border-border bg-border lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none"
+          >
+            {figures.map((f) => (
+              <li key={f.label} className="flex bg-card max-lg:last:odd:col-span-2">
+                <Link
+                  to={f.to}
+                  className="flex min-w-0 flex-1 flex-col px-4 py-3 transition-colors duration-150 -outline-offset-2 hover:bg-surface/60 sm:px-8 sm:py-5"
+                >
+                  <span className="text-sm text-muted-foreground">{f.label}</span>
+                  <span
+                    className={cn(
+                      'mt-1 truncate font-display text-xl font-semibold tracking-[-0.03em] tabular sm:text-2xl',
+                      f.tone === 'destructive' && 'text-destructive',
+                      f.tone === 'warning' && 'text-warning',
+                    )}
+                  >
+                    {f.value}
+                  </span>
+                  {f.note && (
+                    <span className="mt-0.5 truncate text-xs text-muted-foreground tabular">
+                      {f.note}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   );

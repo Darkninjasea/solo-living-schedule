@@ -132,6 +132,7 @@ export function SavingsPage() {
       {g.targetAmount && (
         <>
           <Meter
+            tone="gain"
             percent={g.percent}
             label={`${g.name}: share of the target saved`}
             marks={[...SAVINGS_MILESTONES.slice(0, 3)]}

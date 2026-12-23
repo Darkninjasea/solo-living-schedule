@@ -33,7 +33,7 @@ function UnreadBadge() {
   return (
     <span
       data-testid="unread-badge"
-      className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-[0.6875rem] leading-5 font-semibold text-primary-foreground tabular"
+      className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-semibold text-primary-foreground tabular"
     >
       <span aria-hidden>{count > 99 ? '99+' : count}</span>
       <span className="sr-only">{count} unread</span>
@@ -64,12 +64,12 @@ function NavItem({ module, onNavigate }: { module: AppModule; onNavigate?: () =>
         aria-label={planned ? `${module.label}, planned for phase ${module.phase}` : undefined}
         className={({ isActive }) =>
           cn(
-            'group relative flex h-9 items-center gap-3 rounded-control px-3 text-sm transition-[background-color,color,box-shadow] duration-200',
+            'group relative flex h-9 items-center pointer-coarse:h-11 gap-3 rounded-control px-3 text-sm transition-[background-color,color,box-shadow] duration-150',
             isActive
-              ? 'bg-[linear-gradient(90deg,rgb(101_217_255/0.15),rgb(101_217_255/0.03))] font-medium text-foreground shadow-[inset_0_0_0_1px_rgb(101_217_255/0.13)] before:absolute before:inset-y-2 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-primary before:shadow-glow'
+              ? 'bg-surface font-medium text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary'
               : planned
                 ? 'text-muted-foreground/65 hover:bg-[rgb(243_247_252/0.04)] hover:text-muted-foreground'
-                : 'text-muted-foreground hover:bg-[rgb(243_247_252/0.05)] hover:text-foreground',
+                : 'text-muted-foreground hover:bg-surface/60 hover:text-foreground',
           )
         }
       >
@@ -79,9 +79,7 @@ function NavItem({ module, onNavigate }: { module: AppModule; onNavigate?: () =>
               aria-hidden
               className={cn(
                 'size-4 shrink-0 transition-colors',
-                isActive
-                  ? 'text-primary drop-shadow-[0_0_6px_rgb(101_217_255/0.55)]'
-                  : 'group-hover:text-foreground',
+                isActive ? 'text-primary' : 'group-hover:text-foreground',
               )}
             />
             <span className="truncate">{module.label}</span>
@@ -89,7 +87,7 @@ function NavItem({ module, onNavigate }: { module: AppModule; onNavigate?: () =>
               <span
                 aria-hidden
                 title={`Planned for Phase ${module.phase}: ${PHASES[module.phase]}`}
-                className="ml-auto grid size-5 place-items-center rounded-full border border-border text-[0.6875rem] text-muted-foreground/80 tabular"
+                className="ml-auto grid size-5 place-items-center rounded-full border border-border text-xs text-muted-foreground/80 tabular"
               >
                 {module.phase}
               </span>
@@ -113,10 +111,10 @@ function EntryItem({ entry, onNavigate }: { entry: NavEntry; onNavigate?: () => 
         onClick={onNavigate}
         className={({ isActive }) =>
           cn(
-            'group relative flex h-9 items-center gap-3 rounded-control px-3 text-sm transition-[background-color,color,box-shadow] duration-200',
+            'group relative flex h-9 items-center pointer-coarse:h-11 gap-3 rounded-control px-3 text-sm transition-[background-color,color,box-shadow] duration-150',
             isActive
-              ? 'bg-[linear-gradient(90deg,rgb(101_217_255/0.15),rgb(101_217_255/0.03))] font-medium text-foreground shadow-[inset_0_0_0_1px_rgb(101_217_255/0.13)] before:absolute before:inset-y-2 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-primary before:shadow-glow'
-              : 'text-muted-foreground hover:bg-[rgb(243_247_252/0.05)] hover:text-foreground',
+              ? 'bg-surface font-medium text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary'
+              : 'text-muted-foreground hover:bg-surface/60 hover:text-foreground',
           )
         }
       >
@@ -126,9 +124,7 @@ function EntryItem({ entry, onNavigate }: { entry: NavEntry; onNavigate?: () => 
               aria-hidden
               className={cn(
                 'size-4 shrink-0 transition-colors',
-                isActive
-                  ? 'text-primary drop-shadow-[0_0_6px_rgb(101_217_255/0.55)]'
-                  : 'group-hover:text-foreground',
+                isActive ? 'text-primary' : 'group-hover:text-foreground',
               )}
             />
             <span className="truncate">{entry.label}</span>
@@ -151,7 +147,7 @@ function PartnerModules({ onNavigate }: { onNavigate?: () => void }) {
   ];
   const group = (title: string, entries: readonly NavEntry[], first = false) => (
     <div className={first ? undefined : 'mt-4'}>
-      <p className="px-3 pb-1.5 text-xs font-medium tracking-[0.01em] text-muted-foreground/60">
+      <p className="px-3 pb-1.5 text-xs font-medium tracking-[0.01em] text-muted-foreground">
         {title}
       </p>
       <ul className="flex flex-col gap-0.5">
@@ -189,10 +185,6 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <BrandMark />
         <SpaceSwitcher className="mt-4" />
       </div>
-      <div
-        aria-hidden
-        className="mx-5 h-px bg-[linear-gradient(90deg,transparent,rgb(156_175_196/0.18),transparent)]"
-      />
 
       <nav
         aria-label="Modules"
@@ -208,7 +200,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               );
               return (
                 <div key={group} className="mt-4 first:mt-0">
-                  <p className="px-3 pb-1.5 text-xs font-medium tracking-[0.01em] text-muted-foreground/60">
+                  <p className="px-3 pb-1.5 text-xs font-medium tracking-[0.01em] text-muted-foreground">
                     {MODULE_GROUP_LABELS[group]}
                   </p>
                   <ul className="flex flex-col gap-0.5">
@@ -228,20 +220,16 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 </div>
               );
             })}
-            <p className="mt-5 px-3 text-xs leading-relaxed text-muted-foreground/70">
+            <p className="mt-5 px-3 text-xs leading-relaxed text-muted-foreground">
               A number marks a module still being built, and the phase it arrives in.
             </p>
           </>
         )}
       </nav>
 
-      <div className="border-t border-[rgb(156_175_196/0.08)] px-4 py-4">
+      <div className="border-t border-border px-4 py-4">
         <div className="flex items-center gap-3">
-          <Avatar
-            name={me.data?.user.displayName ?? ''}
-            url={me.data?.user.avatarUrl}
-            className="shadow-[0_0_14px_-4px_rgb(101_217_255/0.5)]"
-          />
+          <Avatar name={me.data?.user.displayName ?? ''} url={me.data?.user.avatarUrl} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{me.data?.user.displayName}</p>
             <p className="truncate text-xs text-muted-foreground">

@@ -67,11 +67,11 @@ function LiveWidgetFrame({
   return (
     <section
       aria-labelledby={`widget-${id}`}
-      className={cn('glass-spot rounded-panel p-5', SIZE_CLASSES[size ?? def.size])}
+      className={cn('glass-spot rounded-panel p-4 sm:p-6', SIZE_CLASSES[size ?? def.size])}
       data-size={size ?? def.size}
     >
       <header className="flex items-center gap-3">
-        <span className="icon-chip grid size-8 place-items-center rounded-[9px]">
+        <span className="icon-chip grid size-8 place-items-center rounded-control">
           <Icon aria-hidden className="size-4" />
         </span>
         <h2
@@ -104,7 +104,7 @@ function AccountSecurityWidget({ data, now }: { data: AccountSecurityWidgetData;
       action={
         <Link
           to="/settings#sessions"
-          className="text-sm text-primary underline-offset-4 hover:underline"
+          className="text-sm text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
         >
           Manage
         </Link>
@@ -128,7 +128,7 @@ function AccountSecurityWidget({ data, now }: { data: AccountSecurityWidgetData;
               </span>
               <Link
                 to="/settings#activity"
-                className="font-normal text-primary underline-offset-4 hover:underline"
+                className="font-normal text-foreground underline decoration-border underline-offset-4 hover:decoration-current"
               >
                 Review
               </Link>

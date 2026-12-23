@@ -25,7 +25,7 @@ const PARTNER_TABS = PARTNER_NAV.slice(0, 4).map((e) => ({
 
 const tabClass = (active: boolean) =>
   cn(
-    'relative flex min-h-12 flex-1 flex-col items-center justify-center gap-1 rounded-[14px] text-[0.6875rem] font-medium transition-colors duration-200',
+    'relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-xs tracking-[-0.015em] font-medium transition-colors duration-150',
     active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
   );
 
@@ -33,9 +33,8 @@ function TabIcon({ active, children }: { active: boolean; children: ReactNode })
   return (
     <span
       className={cn(
-        'grid h-7 w-12 place-items-center rounded-full transition-[background-color,box-shadow] duration-200 [&_svg]:size-[18px]',
-        active &&
-          'bg-[linear-gradient(180deg,rgb(101_217_255/0.2),rgb(101_217_255/0.08))] text-primary shadow-[inset_0_0_0_1px_rgb(101_217_255/0.25),0_0_18px_-6px_rgb(101_217_255/0.7)]',
+        'grid h-7 w-12 place-items-center rounded-full transition-[background-color,box-shadow] duration-150 [&_svg]:size-[18px]',
+        active && 'bg-surface text-primary',
       )}
     >
       {children}
@@ -57,7 +56,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Quick navigation"
-      className="dock fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex gap-1 rounded-[22px] p-1.5 lg:hidden"
+      className="dock fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex gap-1 rounded-panel p-1.5 lg:hidden"
     >
       {TABS.map((t) => {
         const { Icon } = t;

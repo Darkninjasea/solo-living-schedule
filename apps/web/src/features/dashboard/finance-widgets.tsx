@@ -13,7 +13,10 @@ function Empty({ text, to, action }: { text: string; to: string; action: string 
   return (
     <div className="flex flex-col items-start gap-2 py-1">
       <p className="text-sm text-muted-foreground">{text}</p>
-      <Link to={to} className="text-sm text-primary underline-offset-4 hover:underline">
+      <Link
+        to={to}
+        className="text-sm text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
+      >
         {action}
       </Link>
     </div>

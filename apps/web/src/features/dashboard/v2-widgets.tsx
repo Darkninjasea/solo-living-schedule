@@ -20,7 +20,7 @@ export function DailySummaryContent({ data }: { data: DailySummaryWidgetData }) 
       {data.suggestions > 0 ? (
         <Link
           to="/schedule?optimize=1"
-          className="inline-flex items-center gap-2 self-start rounded-control bg-primary/12 px-3 py-1.5 text-sm font-medium text-primary ring-1 ring-primary/20 ring-inset hover:bg-primary/18"
+          className="inline-flex items-center gap-2 self-start rounded-control bg-primary/12 px-3 py-1.5 text-sm font-medium text-foreground ring-1 ring-primary/20 ring-inset hover:bg-primary/18"
         >
           <Sparkles aria-hidden className="size-4" />
           {data.headline} Review them
@@ -54,7 +54,7 @@ export function PartnerActivityContent({ data }: { data: PartnerActivityWidgetDa
           <span className="min-w-0">
             <span className="font-medium">{f.actor === 'me' ? 'You' : f.actorName}</span>{' '}
             {f.link ? (
-              <Link to={f.link} className="hover:text-primary">
+              <Link to={f.link} className="hover:text-foreground">
                 {f.text}
               </Link>
             ) : (
@@ -123,7 +123,7 @@ export function WellnessWeekContent({ data }: { data: WellnessWeekWidgetData }) 
       ) : (
         <Link
           to="/wellness#checkin"
-          className="inline-flex items-center gap-1.5 text-primary hover:underline"
+          className="inline-flex items-center gap-1.5 text-foreground hover:underline"
         >
           <Lock aria-hidden className="size-3.5" />
           Check in for today

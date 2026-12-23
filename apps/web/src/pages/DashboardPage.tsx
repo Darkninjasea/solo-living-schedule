@@ -33,7 +33,7 @@ export function DashboardPage() {
       : null;
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-6">
       <DayHero
         now={now}
         timeZone={timeZone}

@@ -19,7 +19,10 @@ export function NutritionTodayContent({ data }: { data: NutritionTodayWidgetData
     return (
       <div className="flex flex-col items-start gap-2 py-1">
         <p className="text-sm text-muted-foreground">Nothing logged today.</p>
-        <Link to="/nutrition" className="text-sm text-primary underline-offset-4 hover:underline">
+        <Link
+          to="/nutrition"
+          className="text-sm text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
+        >
           Log a meal
         </Link>
       </div>
@@ -49,7 +52,10 @@ export function PlannedMealsContent({ data }: { data: PlannedMealsWidgetData }) 
     return (
       <div className="flex flex-col items-start gap-2 py-1">
         <p className="text-sm text-muted-foreground">No meals planned for today.</p>
-        <Link to="/meals" className="text-sm text-primary underline-offset-4 hover:underline">
+        <Link
+          to="/meals"
+          className="text-sm text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
+        >
           Plan a meal
         </Link>
       </div>
@@ -115,7 +121,10 @@ export function HabitsContent({ data }: { data: HabitWidgetData }) {
     return (
       <div className="flex flex-col items-start gap-2 py-1">
         <p className="text-sm text-muted-foreground">No habits yet.</p>
-        <Link to="/habits" className="text-sm text-primary underline-offset-4 hover:underline">
+        <Link
+          to="/habits"
+          className="text-sm text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
+        >
           Start a habit
         </Link>
       </div>
@@ -156,7 +165,10 @@ export function SleepContent({ data }: { data: SleepWidgetData }) {
     return (
       <div className="flex flex-col items-start gap-2 py-1">
         <p className="text-sm text-muted-foreground">No nights logged this week.</p>
-        <Link to="/sleep" className="text-sm text-primary underline-offset-4 hover:underline">
+        <Link
+          to="/sleep"
+          className="text-sm text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
+        >
           Log last night
         </Link>
       </div>
@@ -200,7 +212,10 @@ export function WellnessContent({ data }: { data: WellnessWidgetData }) {
     return (
       <div className="flex flex-col items-start gap-2 py-1">
         <p className="text-sm text-muted-foreground">No appointments in the next 30 days.</p>
-        <Link to="/health" className="text-sm text-primary underline-offset-4 hover:underline">
+        <Link
+          to="/health"
+          className="text-sm text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
+        >
           Open Health
         </Link>
       </div>

@@ -30,6 +30,7 @@ export function DayDial({
   hour = BRAND_HOUR,
   segmented = true,
   tile = true,
+  animate = false,
   className,
 }: {
   /** 0 to 24; fractions place the node between segments. */
@@ -37,6 +38,8 @@ export function DayDial({
   segmented?: boolean;
   /** Draw the rounded app tile behind the dial. */
   tile?: boolean;
+  /** Light the passed hours one by one from midnight, then land the node (sign-in, once). */
+  animate?: boolean;
   className?: string;
 }) {
   const id = useId().replace(/:/g, '');
@@ -69,14 +72,23 @@ export function DayDial({
       {segmented ? (
         Array.from({ length: 24 }, (_, i) => {
           const passed = i < lit;
+          const d = arc(i * 15 + 2.1, (i + 1) * 15 - 2.1);
           return (
-            <path
-              key={i}
-              d={arc(i * 15 + 2.1, (i + 1) * 15 - 2.1)}
-              stroke={passed ? '#65D9FF' : '#F3F7FC'}
-              strokeOpacity={passed ? 0.34 + 0.66 * ((i + 1) / lit) ** 1.4 : 0.09}
-              strokeWidth="4.6"
-            />
+            <g key={i}>
+              <path d={d} stroke="#F3F7FC" strokeOpacity="0.09" strokeWidth="4.6" />
+              {passed && (
+                <path
+                  d={d}
+                  stroke="#65D9FF"
+                  strokeOpacity={0.34 + 0.66 * ((i + 1) / lit) ** 1.4}
+                  strokeWidth="4.6"
+                  className={animate ? 'animate-dial-segment' : undefined}
+                  style={
+                    animate ? { animationDelay: `${Math.round((i / lit) * 600)}ms` } : undefined
+                  }
+                />
+              )}
+            </g>
           );
         })
       ) : (
@@ -95,8 +107,24 @@ export function DayDial({
             ))}
         </>
       )}
-      <circle cx={nx} cy={ny} r="12" fill={`url(#${id}g)`} />
-      <circle cx={nx} cy={ny} r={segmented ? 4.6 : 5.6} fill="#F3F7FC" />
+      {animate && (
+        <circle
+          cx={nx}
+          cy={ny}
+          r="5"
+          stroke="#65D9FF"
+          strokeWidth="0.8"
+          className="origin-center animate-dial-pulse opacity-0 [transform-box:fill-box]"
+          style={{ animationDelay: '700ms' }}
+        />
+      )}
+      <g
+        className={animate ? 'origin-center animate-dial-node [transform-box:fill-box]' : undefined}
+        style={animate ? { animationDelay: '700ms' } : undefined}
+      >
+        <circle cx={nx} cy={ny} r="12" fill={`url(#${id}g)`} />
+        <circle cx={nx} cy={ny} r={segmented ? 4.6 : 5.6} fill="#F3F7FC" />
+      </g>
     </svg>
   );
 }

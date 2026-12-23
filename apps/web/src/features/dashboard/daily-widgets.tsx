@@ -17,7 +17,10 @@ import { dueLabel } from '../tasks/task-utils';
 
 export function WidgetLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="text-sm text-primary underline-offset-4 hover:underline">
+    <Link
+      to={to}
+      className="text-sm text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
+    >
       {children}
     </Link>
   );
@@ -31,7 +34,7 @@ export function ScheduleTodayContent({ data, now }: { data: ScheduleTodayWidgetD
         <p className="text-sm text-muted-foreground">Nothing scheduled today.</p>
         <Link
           to={`/schedule?view=day&date=${data.date}`}
-          className="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
         >
           <Plus aria-hidden className="size-4" />
           Plan your day
@@ -49,24 +52,25 @@ export function ScheduleTodayContent({ data, now }: { data: ScheduleTodayWidgetD
             key={item.occurrenceId}
             className={cn(
               'flex items-center gap-3 border-b border-border/70 py-2.5 last:border-b-0',
-              past && 'opacity-55',
             )}
           >
             <span
               aria-hidden
-              className="h-8 w-[3px] shrink-0 rounded-full"
+              className={cn('h-8 w-[3px] shrink-0 rounded-full', past && 'opacity-40')}
               style={{ background: item.category?.color ?? '#65D9FF' }}
             />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 text-sm font-medium">
-                <span className="truncate">{item.title}</span>
+                <span className={cn('truncate', past && 'font-normal text-muted-foreground')}>
+                  {item.title}
+                </span>
                 {next && (
-                  <span className="shrink-0 rounded-full bg-primary/15 px-2 text-[0.6875rem] text-primary">
+                  <span className="shrink-0 rounded-full bg-primary/15 px-2 text-xs text-primary">
                     Next
                   </span>
                 )}
                 {item.conflict && (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[0.6875rem] text-warning">
+                  <span className="inline-flex shrink-0 items-center gap-1 text-xs text-warning">
                     <TriangleAlert aria-hidden className="size-3" />
                     Overlaps
                   </span>
@@ -244,7 +248,7 @@ export function WeeklyProductivityContent({
             <span
               key={d.date}
               className={cn(
-                'flex-1 text-center text-[0.6875rem]',
+                'flex-1 text-center text-xs',
                 d.date === today ? 'font-semibold text-foreground' : 'text-muted-foreground',
               )}
             >

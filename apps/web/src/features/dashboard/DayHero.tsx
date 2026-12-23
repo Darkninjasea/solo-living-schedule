@@ -85,11 +85,11 @@ export function TodayDial({
   const [hx, hy] = point(nowDeg, R_EVENTS - 10);
 
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[20rem] shrink-0 lg:mx-0">
+    <div className="relative mx-auto aspect-square w-full max-w-[15rem] shrink-0 sm:max-w-[16.5rem] lg:mx-0">
       {/* The light comes from the dial */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -inset-16 rounded-full bg-[radial-gradient(circle,rgb(101_217_255/0.13),transparent_62%)]"
+        className="pointer-events-none absolute -inset-8 rounded-full bg-[radial-gradient(circle,rgb(101_217_255/0.1),transparent_64%)]"
       />
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
@@ -179,7 +179,7 @@ export function TodayDial({
 
         {/* Quarter labels */}
         {LABELS.map((l) => {
-          const [x, y] = point(l.deg, R_EVENTS - 22);
+          const [x, y] = point(l.deg, R_EVENTS - (l.deg % 180 ? 38 : 26));
           return (
             <text
               key={l.deg}
@@ -187,7 +187,7 @@ export function TodayDial({
               y={y}
               textAnchor="middle"
               dominantBaseline="central"
-              className="fill-muted-foreground text-[10.5px] tabular"
+              className="fill-muted-foreground text-[14px] tabular"
             >
               {l.text}
             </text>
@@ -230,7 +230,7 @@ function Upcoming({
           : 'Nothing else scheduled today. '}
         <Link
           to={`/schedule?view=day&date=${schedule.date}`}
-          className="text-primary underline-offset-4 hover:underline"
+          className="text-foreground underline decoration-border underline-offset-4 hover:decoration-current"
         >
           Open your calendar
         </Link>
@@ -242,7 +242,7 @@ function Upcoming({
   return (
     <Link
       to={`/schedule?view=day&date=${schedule.date}`}
-      className="group flex items-center gap-4 rounded-panel border border-primary/20 bg-[linear-gradient(90deg,rgb(101_217_255/0.12),rgb(101_217_255/0.02))] px-4 py-3 shadow-[inset_0_1px_0_rgb(243_247_252/0.06)] transition-colors hover:border-primary/40"
+      className="group flex items-center gap-4 min-h-16 rounded-control bg-surface px-4 py-3 transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--color-surface),white_5%)]"
     >
       <span
         aria-hidden
@@ -250,10 +250,16 @@ function Upcoming({
         style={{ background: next.category?.color ?? '#65D9FF' }}
       />
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-medium text-primary">{started ? 'Now' : 'Next'}</span>
-        <span className="block truncate text-[0.9375rem] font-medium text-foreground">
-          {next.title}
+        <span
+          className={
+            started
+              ? 'block text-xs font-medium text-primary'
+              : 'block text-xs font-medium text-muted-foreground'
+          }
+        >
+          {started ? 'Now' : 'Next'}
         </span>
+        <span className="block truncate text-base font-medium text-foreground">{next.title}</span>
       </span>
       <span className="shrink-0 text-right text-sm tabular">
         <span className="block text-foreground">
@@ -306,18 +312,29 @@ export function DayHero({
     : null;
 
   return (
-    <section aria-labelledby="greeting" className="overflow-x-clip pb-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <h1
-          id="greeting"
-          className="font-display text-xl font-medium tracking-[-0.01em] text-muted-foreground sm:text-2xl"
-        >
-          {getGreeting(now, timeZone)}, <span className="text-foreground">{firstName}</span>.
-        </h1>
+    <section aria-labelledby="greeting" className="overflow-x-clip">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1
+            id="greeting"
+            className="font-display text-2xl leading-tight font-semibold tracking-[-0.02em] sm:text-[1.75rem]"
+          >
+            {getGreeting(now, timeZone)}, <span>{firstName}</span>.
+          </h1>
+          <p className="mt-1 text-base text-muted-foreground">
+            <span>{formatLongDate(now, timeZone)}</span>
+            <span aria-hidden className="mx-2 max-sm:hidden">
+              ·
+            </span>
+            <span className="max-sm:block max-sm:text-sm">
+              Manila time, {utcOffsetLabel(now, timeZone)}
+            </span>
+          </p>
+        </div>
         {actions}
       </div>
 
-      <div className="mt-6 flex flex-col items-center gap-8 lg:flex-row lg:items-center lg:gap-14">
+      <div className="glass mt-6 grid items-center gap-6 rounded-panel p-4 sm:p-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-8">
         <TodayDial
           now={now}
           timeZone={timeZone}
@@ -326,38 +343,28 @@ export function DayHero({
             <p className="flex flex-col items-center font-display leading-none tabular">
               <time
                 dateTime={now.toISOString()}
-                className="bg-[linear-gradient(180deg,#F3F7FC_35%,#9CAFC4)] bg-clip-text text-[clamp(2.75rem,6vw,3.5rem)] font-extralight tracking-[-0.06em] text-transparent"
+                className="text-[2.25rem] font-light tracking-[-0.05em]"
               >
                 {clock}
               </time>
-              <span className="mt-1.5 text-sm font-normal tracking-[0.02em] text-primary">
-                {meridiem}
-              </span>
+              <span className="mt-1 text-sm font-normal text-muted-foreground">{meridiem}</span>
             </p>
           }
         />
 
-        <div className="flex w-full min-w-0 flex-1 flex-col gap-5">
-          <div>
-            <p className="font-display text-[clamp(1.5rem,2.6vw,2.25rem)] leading-tight font-semibold tracking-[-0.03em]">
-              {formatLongDate(now, timeZone)}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Manila time, {utcOffsetLabel(now, timeZone)}
-            </p>
-          </div>
+        <div className="flex min-w-0 flex-col gap-4">
           {schedule && <Upcoming schedule={schedule} now={now} timeZone={timeZone} />}
-          <dl className="grid max-w-md grid-cols-2 gap-3">
-            <div className="rounded-panel border border-[rgb(156_175_196/0.1)] bg-surface/30 px-4 py-3">
-              <dt className="text-xs text-muted-foreground">Day passed</dt>
-              <dd className="mt-0.5 font-display text-2xl font-semibold tracking-[-0.02em] tabular">
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-control border border-border bg-border">
+            <div className="bg-card px-4 py-3">
+              <dt className="text-sm text-muted-foreground">Day passed</dt>
+              <dd className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em] tabular">
                 {dayPct}%
               </dd>
             </div>
             {left !== null && (
-              <div className="rounded-panel border border-[rgb(156_175_196/0.1)] bg-surface/30 px-4 py-3">
-                <dt className="text-xs text-muted-foreground">Still on today's schedule</dt>
-                <dd className="mt-0.5 font-display text-2xl font-semibold tracking-[-0.02em] tabular">
+              <div className="bg-card px-4 py-3">
+                <dt className="text-sm text-muted-foreground">Still on today's schedule</dt>
+                <dd className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em] tabular">
                   {left}
                 </dd>
               </div>

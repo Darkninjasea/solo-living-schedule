@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { LockKeyhole, TriangleAlert } from 'lucide-react';
+import { Loader2, LockKeyhole, TriangleAlert } from 'lucide-react';
 import { loginSchema } from '@sls/validation';
-import { Alert, Button, Field, Spinner } from '@sls/ui';
+import { Alert, Button, Field } from '@sls/ui';
 import { useLogin, useSetupStatus } from '../hooks/useAuth';
 import { useFormErrors } from '../hooks/useFormErrors';
 import { AuthLayout } from '../layouts/AuthLayout';
@@ -38,15 +38,15 @@ export function LoginPage() {
   };
 
   return (
-    <AuthLayout>
+    <AuthLayout refused={formError !== null && !login.isPending}>
       <h1 className="font-display text-2xl font-semibold tracking-[-0.02em]">Sign in</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
+      <p className="mt-1 text-base text-balance-safe text-muted-foreground">
         Welcome back. Pick up where you left off.
       </p>
 
-      <form noValidate onSubmit={onSubmit} className="mt-7 flex flex-col gap-5">
+      <form noValidate onSubmit={onSubmit} className="mt-6 flex flex-col gap-5">
         {formError && (
-          <Alert variant={formError.locked ? 'warning' : 'destructive'}>
+          <Alert variant={formError.locked ? 'warning' : 'destructive'} className="animate-fade-in">
             {formError.locked ? <LockKeyhole aria-hidden /> : <TriangleAlert aria-hidden />}
             <span>{formError.message}</span>
           </Alert>
@@ -72,15 +72,27 @@ export function LoginPage() {
           error={errors.password}
         />
         <Button type="submit" size="lg" disabled={login.isPending} className="mt-1">
-          {login.isPending ? <Spinner label="Signing in" /> : null}
-          Sign in
+          {login.isPending ? (
+            <>
+              <Loader2 aria-hidden className="animate-spin" />
+              Signing in
+            </>
+          ) : (
+            'Sign in'
+          )}
         </Button>
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <Link to="/forgot-password" className="text-primary hover:underline">
+          <Link
+            to="/forgot-password"
+            className="inline-flex min-h-11 items-center text-muted-foreground underline decoration-border underline-offset-4 transition-colors duration-150 hover:text-foreground hover:decoration-current"
+          >
             Forgot your password?
           </Link>
           {status.data?.registration !== 'invite-only' && (
-            <Link to="/register" className="text-primary hover:underline">
+            <Link
+              to="/register"
+              className="inline-flex min-h-11 items-center text-muted-foreground underline decoration-border underline-offset-4 transition-colors duration-150 hover:text-foreground hover:decoration-current"
+            >
               Create an account
             </Link>
           )}

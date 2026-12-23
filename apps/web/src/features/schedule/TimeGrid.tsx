@@ -254,12 +254,18 @@ export function TimeGrid({
           {days.map((day) => {
             const isToday = day === today;
             return (
-              <div key={day} className="min-w-0 border-l border-border/70 px-1.5 py-2">
+              <div key={day} className="min-w-0 border-l border-border/70 px-0.5 py-2 sm:px-1.5">
                 <button
                   type="button"
                   onClick={() => handlers.onCreate(day)}
                   aria-label={`Add an event on ${formatDateLabel(day, { weekday: 'long', month: 'long', day: 'numeric' })}`}
-                  className="flex w-full items-baseline gap-1.5 rounded-control px-1 text-left hover:bg-surface/60"
+                  className={cn(
+                    'flex w-full rounded-control text-left hover:bg-surface/60',
+                    // Seven days on a phone: the name sits above the number.
+                    days.length > 1
+                      ? 'flex-col items-center sm:flex-row sm:items-baseline sm:gap-1.5 sm:px-1'
+                      : 'items-baseline gap-1.5 px-1',
+                  )}
                 >
                   <span
                     className={cn('text-xs', isToday ? 'text-primary' : 'text-muted-foreground')}

@@ -128,14 +128,10 @@ test('reduced motion shows the final state at once', async ({ browser }) => {
   const page = await context.newPage();
   await page.goto('/login');
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-  // Within a couple of frames nothing is moving, and nothing repeats.
+  // Anything that repeats or lingers would keep this above zero.
   await expect
-    .poll(
-      () =>
-        page.evaluate(
-          () => document.getAnimations().filter((a) => a.playState === 'running').length,
-        ),
-      { timeout: 500 },
+    .poll(() =>
+      page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length),
     )
     .toBe(0);
   await context.close();

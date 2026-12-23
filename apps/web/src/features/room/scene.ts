@@ -624,7 +624,8 @@ export function createRoom(o: RoomOptions): Room {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     // The whole room always fits: narrow screens stand further back.
-    distance = Math.max(19.6, 27.5 / camera.aspect);
+    // Beside the words there is less width to stand in.
+    distance = Math.max(19.6, (window.innerWidth >= 1024 ? 34.5 : 27.5) / camera.aspect);
     camera.updateProjectionMatrix();
     aim();
     if (o.still) settle();

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Moon, Plus, Sunrise } from 'lucide-react';
-import type { SleepAnalytics, SleepLogDTO } from '@sls/shared';
+import type { SleepLogDTO } from '@sls/shared';
 import { Button } from '@sls/ui';
 import { NightSky } from '../../components/NightSky';
 import { dayLabel } from '../finance/finance-ui';
@@ -27,12 +27,15 @@ function arc(from: number, to: number): string {
 
 /** Last night under its own sky: how long, and where it sat between evening and noon. */
 export function NightHero({
-  lastNight,
+  night,
+  isLastNight,
   log,
   goalMinutes,
   onLog,
 }: {
-  lastNight: SleepAnalytics['lastNight'];
+  /** The night shown: the last one, or one picked from the week. */
+  night: { date: string; sleepMinutes: number } | null;
+  isLastNight: boolean;
   log: SleepLogDTO | null;
   goalMinutes: number | null;
   onLog: () => void;
@@ -43,8 +46,7 @@ export function NightHero({
   const drawn = log !== null && end <= 1 && end - start > 0.02;
   const [mx, my] = on(start);
   const [sx, sy] = on(end);
-  const share =
-    lastNight && goalMinutes ? Math.round((lastNight.sleepMinutes / goalMinutes) * 100) : null;
+  const share = night && goalMinutes ? Math.round((night.sleepMinutes / goalMinutes) * 100) : null;
   return (
     <section
       aria-label="Your last night"
@@ -53,19 +55,40 @@ export function NightHero({
       <NightSky />
       <div className="relative grid items-center gap-4 p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="min-w-0">
-          {lastNight ? (
+          {night ? (
             <>
-              <p className="flex items-center gap-2 text-sm text-ice">
-                <Moon aria-hidden className="size-4" />
-                Asleep for
-              </p>
-              <p className="mt-1 font-display text-[clamp(2.5rem,6vw,4rem)] leading-none font-semibold tracking-[-0.045em] tabular">
-                {hm(lastNight.sleepMinutes)}
-              </p>
-              <p className="mt-4 max-w-[42ch] text-sm leading-relaxed text-foreground/85">
+              <div
+                aria-live="polite"
+                className="relative mx-auto grid size-56 place-content-center rounded-full bg-[radial-gradient(circle_at_36%_30%,#ffffff,#dbe7ff_45%,#a9bfee)] text-center text-[#0b1440] shadow-[0_0_80px_-6px_rgb(170_195_255/0.7),inset_-18px_-22px_44px_rgb(60_80_170/0.35)] lg:mx-0"
+              >
+                <span
+                  aria-hidden
+                  className="absolute top-7 left-12 size-5 rounded-full bg-[#8fa6dc]/45"
+                />
+                <span
+                  aria-hidden
+                  className="absolute top-10 right-12 size-9 rounded-full bg-[#8fa6dc]/35"
+                />
+                <span
+                  aria-hidden
+                  className="absolute bottom-7 left-16 size-10 rounded-full bg-[#8fa6dc]/35"
+                />
+                <span
+                  aria-hidden
+                  className="absolute right-14 bottom-12 size-4 rounded-full bg-[#8fa6dc]/45"
+                />
+                <p className="relative text-sm font-medium">Asleep for</p>
+                <p className="relative font-display text-[2.75rem] leading-none font-semibold tracking-[-0.05em] tabular">
+                  {hm(night.sleepMinutes)}
+                </p>
+                <p className="relative mt-1.5 text-sm font-medium">
+                  {isLastNight ? 'last night' : dayLabel(night.date, { weekday: 'long' })}
+                </p>
+              </div>
+              <p className="mx-auto mt-5 max-w-[42ch] text-center text-sm leading-relaxed text-foreground/85 lg:mx-0 lg:text-left">
                 {log && `In bed at ${clock(log.bedtime)}, awake at ${clock(log.wakeTime)}. `}
                 {share !== null &&
-                  (share >= 100 ? 'You reached your goal.' : `That is ${share}% of your goal.`)}
+                  (share >= 100 ? 'Your goal was reached.' : `That is ${share}% of your goal.`)}
               </p>
             </>
           ) : (
@@ -105,7 +128,7 @@ export function NightHero({
               <text
                 key={s}
                 x={x}
-                y={s === 0 || s === 1 ? y + 24 : y + 28}
+                y={s === 0 || s === 1 ? y + 24 : y + 42}
                 textAnchor="middle"
                 className="fill-foreground/70 text-[14px]"
               >

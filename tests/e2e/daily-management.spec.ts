@@ -170,8 +170,13 @@ test('reminders become notifications with an unread badge', async ({ page }) => 
   await dialog.getByLabel('Reminder').selectOption({ label: '15 minutes before' });
   await dialog.getByRole('button', { name: 'Add event' }).click();
   const conflict = page.getByRole('dialog', { name: 'This overlaps something else' });
-  if (await conflict.isVisible().catch(() => false))
+  // Near 6 AM or another planned hour the app asks first: wait for its answer either way.
+  await expect(async () => {
+    expect((await conflict.isVisible()) || (await dialog.isHidden())).toBe(true);
+  }).toPass();
+  if (await conflict.isVisible())
     await conflict.getByRole('button', { name: 'Save anyway' }).click();
+  await expect(dialog).toBeHidden();
 
   // The job runs every 5 seconds in this test server; the badge polls every 30 seconds.
   await expect(page.getByTestId('unread-badge')).toBeVisible({ timeout: 45_000 });

@@ -171,3 +171,12 @@ test('going back returns to the same place; a new page starts at its top', async
     .poll(() => page.evaluate((y) => Math.abs(window.scrollY - y), place))
     .toBeLessThan(5);
 });
+
+test('one day on its own is drawn under its sky; the week is not', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/schedule?view=day');
+  await expect(page.getByTestId('sky-light')).toBeVisible();
+  await page.goto('/schedule?view=week');
+  await expect(page.locator('[data-testid^="day-column-"]')).toHaveCount(7);
+  await expect(page.getByTestId('sky-light')).toHaveCount(0);
+});

@@ -17,6 +17,7 @@ import {
   type OccurrenceDTO,
 } from '@sls/shared';
 import { cn } from '@sls/ui';
+import { isDaylight, skyGradient } from './sky';
 import { PrivateBadge } from '../partner/sharing';
 import {
   daysBetween,
@@ -125,12 +126,15 @@ function DayColumn({
   day,
   occurrences,
   isToday,
+  sky,
   now,
   handlers,
 }: {
   day: string;
   occurrences: OccurrenceDTO[];
   isToday: boolean;
+  /** One day on its own is drawn under its sky, with the sun or moon at this minute. */
+  sky: boolean;
   now: Date;
   handlers: CalendarHandlers;
 }) {
@@ -162,7 +166,7 @@ function DayColumn({
       data-testid={`day-column-${day}`}
       className={cn(
         'relative border-l border-border/70 transition-colors',
-        isToday && 'bg-primary/[0.03]',
+        sky ? 'border-foreground/15' : isToday && 'bg-primary/[0.03]',
         isOver && 'bg-primary/[0.07]',
       )}
       style={{ height: 24 * HOUR_HEIGHT }}
@@ -171,7 +175,10 @@ function DayColumn({
         <div
           key={h}
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 border-t border-border/50"
+          className={cn(
+            'pointer-events-none absolute inset-x-0 border-t',
+            sky ? 'border-foreground/12' : 'border-border/50',
+          )}
           style={{ top: h * HOUR_HEIGHT }}
         />
       ))}
@@ -196,8 +203,22 @@ function DayColumn({
           className="pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-[linear-gradient(90deg,var(--color-primary),rgb(0_229_255/0.35))] transition-[top] duration-(--duration-slow) motion-reduce:transition-none"
           style={{ top: minutesIntoLocalDay(now) * PX_PER_MIN }}
         >
-          <span className="absolute -top-[5px] -left-[5px] size-3 animate-now rounded-full bg-primary" />
-          <span className="absolute -top-[5px] -left-[5px] size-3 rounded-full bg-primary" />
+          {sky ? (
+            <span
+              data-testid="sky-light"
+              className={cn(
+                'absolute -top-[13px] -left-[14px] size-7 rounded-full',
+                isDaylight(minutesIntoLocalDay(now))
+                  ? 'bg-[radial-gradient(circle,#fffbe0,#ffd65c)] shadow-[0_0_34px_6px_rgb(255_214_92/0.65)]'
+                  : 'bg-[radial-gradient(circle_at_35%_35%,#ffffff,#b9cdf5)] shadow-[0_0_30px_4px_rgb(185_205_245/0.55)]',
+              )}
+            />
+          ) : (
+            <>
+              <span className="absolute -top-[5px] -left-[5px] size-3 animate-now rounded-full bg-primary" />
+              <span className="absolute -top-[5px] -left-[5px] size-3 rounded-full bg-primary" />
+            </>
+          )}
         </div>
       )}
     </div>
@@ -242,6 +263,7 @@ export function TimeGrid({
     handlers.onMove(data.occ, moveTarget(data.occ, dayShift, minuteShift));
   };
 
+  const sky = days.length === 1;
   const columns = `3.5rem repeat(${days.length}, minmax(0, 1fr))`;
   const allDay = (day: string) => occurrences.filter((o) => o.allDay && segmentOnDay(o, day));
 
@@ -304,12 +326,19 @@ export function TimeGrid({
           ref={scrollRef}
           className="max-h-[min(70dvh,44rem)] overflow-y-auto [scrollbar-width:thin]"
         >
-          <div className="grid" style={{ gridTemplateColumns: columns }}>
+          <div
+            className="grid"
+            style={{ gridTemplateColumns: columns, background: sky ? skyGradient : undefined }}
+          >
             <div className="relative" style={{ height: 24 * HOUR_HEIGHT }}>
               {HOURS.slice(1).map((h) => (
                 <span
                   key={h}
-                  className="absolute right-2 -translate-y-1/2 text-xs text-muted-foreground tabular"
+                  className={cn(
+                    'absolute right-2 -translate-y-1/2 text-xs whitespace-nowrap tabular',
+                    // Clear of the sun or moon, which sits on the line beside them.
+                    sky ? 'right-4 text-foreground' : 'text-muted-foreground',
+                  )}
                   style={{ top: h * HOUR_HEIGHT }}
                 >
                   {hourLabel(h)}
@@ -322,6 +351,7 @@ export function TimeGrid({
                 day={day}
                 occurrences={occurrences.filter((o) => !o.allDay)}
                 isToday={day === today}
+                sky={sky}
                 now={now}
                 handlers={handlers}
               />

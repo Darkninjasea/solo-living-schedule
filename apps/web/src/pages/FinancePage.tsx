@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router';
-import { MoneyFlow, SpendingRing } from '../features/finance/summary';
+import { MoneyFlow } from '../features/finance/summary';
+import { MoneyJar } from '../features/finance/MoneyJar';
 import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -140,9 +141,14 @@ export function FinancePage() {
       />
 
       <section aria-label="Month summary" className="holo rounded-shell">
-        <div className="grid gap-6 p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-12">
+        <div className="grid gap-8 p-5 sm:p-8 md:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1.1fr)] xl:gap-10">
           {totals ? <MoneyFlow month={month} totals={totals} /> : <Skeleton className="h-52" />}
-          <div className="min-w-0 lg:border-l lg:border-border lg:pl-12">
+          {summary.data ? (
+            <MoneyJar month={month} totals={summary.data.totals} items={summary.data.byCategory} />
+          ) : (
+            <Skeleton className="mx-auto h-72 w-full max-w-60" />
+          )}
+          <div className="min-w-0 md:col-span-2 xl:col-span-1 xl:border-l xl:border-border xl:pl-10">
             <h2 className="mb-4 font-display text-base font-semibold">Spending by day</h2>
             {summary.data ? (
               <DailyBars key={month} days={summary.data.byDay} today={todayLocal()} />
@@ -158,14 +164,7 @@ export function FinancePage() {
           Spending by category
         </h2>
         {summary.data ? (
-          <div className="grid items-center gap-8 md:grid-cols-[13rem_minmax(0,1fr)]">
-            {totals && summary.data.byCategory.length > 0 && (
-              <SpendingRing key={month} items={summary.data.byCategory} total={totals.expenses} />
-            )}
-            <div className={summary.data.byCategory.length > 0 ? undefined : 'md:col-span-2'}>
-              <CategoryBars items={summary.data.byCategory} colors />
-            </div>
-          </div>
+          <CategoryBars items={summary.data.byCategory} colors />
         ) : (
           <Skeleton className="h-40" />
         )}

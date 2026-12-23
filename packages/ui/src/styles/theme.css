@@ -485,7 +485,7 @@
 
 /* The app frame (sidebar, top bar): darker glass, so the page's light passes behind it. */
 @utility bezel {
-  background-color: rgb(5 9 20 / 0.72);
+  background-color: rgb(5 9 20 / 0.9);
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
 }

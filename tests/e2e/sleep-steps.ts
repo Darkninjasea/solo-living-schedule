@@ -57,6 +57,17 @@ export async function sleepRoundTrip(page: Page) {
   ).toBeVisible();
   const nights = page.getByRole('region', { name: 'Recorded nights' });
   await expect(nights.getByText('Imported', { exact: true })).toHaveCount(2);
+
+  // Picking another pillow shows that night on the moon; last night stays the figure below.
+  const hero = page.getByRole('region', { name: 'Your last night' });
+  await expect(hero).toContainText('7h 00m');
+  const pillows = page.getByRole('list', { name: 'Last seven nights' }).getByRole('button');
+  await expect(pillows).toHaveCount(3);
+  await pillows.first().click();
+  await expect(hero).toContainText('7h 30m');
+  await expect(lastNight).toContainText('7h 00m');
+  await page.getByLabel('Wake up at').fill('06:10');
+  await expect(page.getByRole('region', { name: 'Tonight' })).toContainText(/11:10\sPM/);
   await expect(nights.getByText('REM 1h 35m, deep 1h 10m, light 4h 00m')).toBeVisible();
 
   await importer.getByRole('button', { name: 'Delete import and its nights' }).click();

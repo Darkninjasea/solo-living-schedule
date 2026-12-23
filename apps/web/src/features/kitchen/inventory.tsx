@@ -37,6 +37,7 @@ import { errorMessage } from '../../services/api';
 import { inventoryApi, recipesApi } from '../../services/endpoints';
 import { queryKeys } from '../../services/query-client';
 import { dayLabel } from '../finance/finance-ui';
+import { OpenFridge } from './OpenFridge';
 import { refreshGroceries } from './shopping-lists';
 
 export type InventoryDialog =
@@ -122,6 +123,12 @@ export function InventoryPanel({ onDialog }: { onDialog: (d: InventoryDialog) =>
             ? 'Nothing here.'
             : 'Nothing in stock yet. Add what you have, or confirm a shopping trip to fill it in.'}
         </p>
+      )}
+      {stock.data && stock.data.items.length > 0 && (
+        <OpenFridge
+          items={stock.data.items}
+          onOpen={(item) => onDialog({ kind: 'adjust', item })}
+        />
       )}
       {stock.data && stock.data.items.length > 0 && (
         <ul

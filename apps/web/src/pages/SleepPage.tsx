@@ -1,4 +1,5 @@
 import { NightHero, SleepTimeline } from '../features/sleep/night';
+import { LightsOut, PillowStack } from '../features/sleep/SleepWeek';
 import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -78,6 +79,13 @@ export function SleepPage() {
     void qc.invalidateQueries({ queryKey: queryKeys.dashboard });
   };
   const a = analytics.data;
+  // The moon shows last night until another pillow is picked.
+  const [picked, setPicked] = useState<string | null>(null);
+  const week = a?.days.slice(-7) ?? [];
+  const chosen = week.find((d) => d.date === picked && d.sleepMinutes !== null);
+  const night = chosen
+    ? { date: chosen.date, sleepMinutes: chosen.sleepMinutes! }
+    : (a?.lastNight ?? null);
 
   return (
     <div className="flex flex-col gap-6">
@@ -98,11 +106,30 @@ export function SleepPage() {
       {a && (
         <>
           <NightHero
-            lastNight={a.lastNight}
-            log={logs.data?.items.find((l) => l.date === a.lastNight?.date) ?? null}
+            night={night}
+            isLastNight={night?.date === a.lastNight?.date}
+            log={logs.data?.items.find((l) => l.date === night?.date) ?? null}
             goalMinutes={a.goal.durationMinutes}
             onLog={() => setDialog({ kind: 'night', log: null })}
           />
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <section aria-labelledby="sleep-week" className="glass rounded-panel p-5">
+              <h2 id="sleep-week" className="mb-4 font-display text-lg font-semibold">
+                Your week in pillows
+              </h2>
+              <PillowStack days={week} selected={night?.date ?? null} onSelect={setPicked} />
+            </section>
+            <section aria-labelledby="tonight" className="glass rounded-panel p-5">
+              <h2 id="tonight" className="mb-4 font-display text-lg font-semibold">
+                Tonight
+              </h2>
+              <LightsOut
+                key={a.goalSettings.wakeTime}
+                goalMinutes={a.goal.durationMinutes}
+                usualWake={a.goalSettings.wakeTime ?? a.consistency.avgWakeTime}
+              />
+            </section>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Stat
               label="Last night"

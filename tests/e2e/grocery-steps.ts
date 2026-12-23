@@ -66,4 +66,15 @@ export async function useEggs(page: Page) {
   await expect(page.getByRole('status').filter({ hasText: 'Check your stock' })).toContainText(
     '1 running low',
   );
+
+  // The shelves show it too, and one tap puts it on a shopping list, once.
+  const shelves = page.getByRole('region', { name: 'Your kitchen shelves' });
+  await shelves.getByRole('button', { name: 'Add Eggs to your shopping list' }).click();
+  await expect(shelves.getByRole('button', { name: 'Eggs, low and on your list' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Shopping lists' }).click();
+  await page.getByRole('button', { name: /^Groceries/ }).click();
+  await expect(
+    page.getByRole('region', { name: 'Groceries' }).getByRole('list', { name: 'Items' }),
+  ).toContainText('Eggs');
+  await page.getByRole('radio', { name: 'Inventory' }).click();
 }

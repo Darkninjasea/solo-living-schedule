@@ -49,6 +49,15 @@ that answer the pointer; add `tilt` for perspective), `holo` (one per page, its 
 - Page entrances come from the side you are heading to in the menu (`--from`).
 - Pointer light and tilt need a mouse; parallax needs a screen of 768px or more.
 
+## Pictures of your records
+
+Four drawings carry real figures. Each has its numbers in words beside it.
+
+- `finance/MoneyJar`: the month to scale; `jar.ts` does the arithmetic in centavos.
+- `schedule/sky.ts`: the day view's sky. Every colour keeps white text above 4.5 to 1 (tested).
+- `sleep/night` and `SleepWeek`: the moon shows one night, the pillows the last seven.
+- `kitchen/OpenFridge`: shelves from the inventory; one tap puts a low item on a shopping list.
+
 ## Rules
 
 - Animate `opacity` and `transform`. The exceptions are small: the sidebar's own width, the ring's

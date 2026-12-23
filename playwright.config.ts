@@ -58,6 +58,13 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
+      // The dashboard's 3D room, drawn in software.
+      name: 'room',
+      testMatch: 'room.spec.ts',
+      dependencies: ['owner-journey'],
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+    },
+    {
       name: 'kitchen',
       testMatch: 'kitchen.spec.ts',
       dependencies: ['owner-journey'],

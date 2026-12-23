@@ -11,7 +11,8 @@ import {
   type ScheduleTodayItem,
   type ScheduleTodayWidgetData,
 } from '@sls/shared';
-import { cn } from '@sls/ui';
+import { Box } from 'lucide-react';
+import { Button, cn } from '@sls/ui';
 import { AnimatedNumber } from '../../components/AnimatedNumber';
 import { CREATE_ENTRIES } from '../../components/quick-create';
 import { useAccess } from '../../hooks/useAccess';
@@ -319,6 +320,8 @@ export function DayHero({
   schedule,
   figures = [],
   progress = null,
+  room,
+  onRoom,
 }: {
   now: Date;
   timeZone: string;
@@ -330,6 +333,10 @@ export function DayHero({
   figures?: HeroFigure[];
   /** Tasks finished today, when the tasks widget is visible and there are any. */
   progress?: { percent: number; done: number } | null;
+  /** The 3D room, when it is shown: it takes the dial's place and holds what is next. */
+  room?: (next: ReactNode) => ReactNode;
+  /** Offers the room from the simple view. */
+  onRoom?: () => void;
 }) {
   const { can } = useAccess();
   const quick = CREATE_ENTRIES.filter((e) => QUICK.includes(e.id) && can(e.permission));
@@ -381,51 +388,60 @@ export function DayHero({
       </div>
 
       <div className="holo mt-6 rounded-shell">
-        <div className="flex items-center justify-between gap-4 p-4 sm:gap-8 sm:p-8">
-          <div className="min-w-0 flex-1">
-            {schedule ? (
-              <Upcoming schedule={schedule} now={now} timeZone={timeZone} />
-            ) : (
-              <p className="font-display text-xl font-semibold tracking-[-0.025em] sm:text-[2rem]">
-                Your day so far
-              </p>
-            )}
-            {progress && (
-              <div className="mt-5 max-w-md">
-                <p className="flex justify-between gap-3 text-sm text-muted-foreground tabular">
-                  <span>Today&apos;s tasks</span>
-                  <span>
-                    {progress.done} done, {progress.percent}%
+        {room?.(schedule ? <Upcoming schedule={schedule} now={now} timeZone={timeZone} /> : null)}
+        {!room && (
+          <div className="flex items-center justify-between gap-4 p-4 sm:gap-8 sm:p-8">
+            <div className="min-w-0 flex-1">
+              {schedule ? (
+                <Upcoming schedule={schedule} now={now} timeZone={timeZone} />
+              ) : (
+                <p className="font-display text-xl font-semibold tracking-[-0.025em] sm:text-[2rem]">
+                  Your day so far
+                </p>
+              )}
+              {progress && (
+                <div className="mt-5 max-w-md">
+                  <p className="flex justify-between gap-3 text-sm text-muted-foreground tabular">
+                    <span>Today&apos;s tasks</span>
+                    <span>
+                      {progress.done} done, {progress.percent}%
+                    </span>
+                  </p>
+                  <div aria-hidden className="mt-2 h-1.5 rounded-full bg-surface">
+                    <div
+                      className="h-full origin-left animate-grow-x rounded-full bg-[linear-gradient(90deg,var(--color-neon),var(--color-primary))] shadow-[0_0_14px_rgb(0_229_255/0.45)] transition-[width] duration-(--duration-slow) ease-out-soft"
+                      style={{ width: `${progress.percent}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+              {onRoom && (
+                <Button variant="secondary" size="sm" className="mt-5" onClick={onRoom}>
+                  <Box aria-hidden />
+                  Open your 3D room
+                </Button>
+              )}
+            </div>
+            <TodayDial
+              now={now}
+              timeZone={timeZone}
+              items={schedule?.items}
+              clock={
+                <p className="flex flex-col items-center font-display leading-none tabular">
+                  <time
+                    dateTime={now.toISOString()}
+                    className="text-[1.375rem] font-light tracking-[-0.05em] sm:text-[2.125rem]"
+                  >
+                    {clock}
+                  </time>
+                  <span className="mt-1 text-xs font-normal text-muted-foreground sm:text-sm">
+                    {meridiem}
                   </span>
                 </p>
-                <div aria-hidden className="mt-2 h-1.5 rounded-full bg-surface">
-                  <div
-                    className="h-full origin-left animate-grow-x rounded-full bg-[linear-gradient(90deg,var(--color-neon),var(--color-primary))] shadow-[0_0_14px_rgb(0_229_255/0.45)] transition-[width] duration-(--duration-slow) ease-out-soft"
-                    style={{ width: `${progress.percent}%` }}
-                  />
-                </div>
-              </div>
-            )}
+              }
+            />
           </div>
-          <TodayDial
-            now={now}
-            timeZone={timeZone}
-            items={schedule?.items}
-            clock={
-              <p className="flex flex-col items-center font-display leading-none tabular">
-                <time
-                  dateTime={now.toISOString()}
-                  className="text-[1.375rem] font-light tracking-[-0.05em] sm:text-[2.125rem]"
-                >
-                  {clock}
-                </time>
-                <span className="mt-1 text-xs font-normal text-muted-foreground sm:text-sm">
-                  {meridiem}
-                </span>
-              </p>
-            }
-          />
-        </div>
+        )}
 
         {figures.length > 0 && (
           <ul

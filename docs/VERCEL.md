@@ -16,3 +16,9 @@ Differences from an always-running server:
 - Request rate limits are counted per function instance; sign-in lockout is kept in the database.
 
 The test suites run on MariaDB, not on TiDB.
+
+## Email
+
+Set `GMAIL_USER` (the address) and `GMAIL_APP_PASSWORD` (a Google app password) to send password
+resets, email confirmations and partner invitations. `SMTP_URL` and `MAIL_FROM` work for any other
+provider.

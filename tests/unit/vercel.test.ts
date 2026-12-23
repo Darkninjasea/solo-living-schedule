@@ -28,6 +28,15 @@ describe('Vercel settings', () => {
       REGISTRATION: 'invite-only',
     });
   });
+  it('sends email through Gmail once both values are set', () => {
+    expect(vercelEnv({ GMAIL_USER: 'me@gmail.com' }).SMTP_URL).toBeUndefined();
+    expect(
+      vercelEnv({ GMAIL_USER: 'me@gmail.com', GMAIL_APP_PASSWORD: 'abcd efgh ijkl mnop' }),
+    ).toMatchObject({
+      SMTP_URL: 'smtps://me%40gmail.com:abcdefghijklmnop@smtp.gmail.com:465',
+      MAIL_FROM: 'SOLO LIVING SCHEDULE <me@gmail.com>',
+    });
+  });
   it('splits migrations into statements', () => {
     expect(splitStatements('-- note;\nCREATE TABLE a (\n x INT\n);\n\nSET b = 1;')).toEqual([
       'CREATE TABLE a (\n x INT\n)',

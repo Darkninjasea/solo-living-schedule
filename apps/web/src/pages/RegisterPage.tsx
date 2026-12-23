@@ -211,6 +211,13 @@ export function RegisterPage() {
             error={errors.setupToken}
           />
         )}
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          By creating an account you agree that this app stores what you enter, as described in the{' '}
+          <Link to="/privacy" className="text-primary hover:underline">
+            privacy notice
+          </Link>
+          .
+        </p>
         <Button type="submit" size="lg" disabled={register.isPending} className="mt-1">
           {register.isPending ? <Spinner label="Creating your account" /> : null}
           Create account

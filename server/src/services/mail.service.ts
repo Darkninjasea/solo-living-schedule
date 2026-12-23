@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import type { AppContext } from '../context.ts';
 
 export type MailKind = 'verify-email' | 'password-reset' | 'partner-invitation';
@@ -58,7 +58,7 @@ export class OutboxMailer implements Mailer {
 
 export class SmtpMailer implements Mailer {
   readonly delivers = true;
-  private readonly transport: nodemailer.Transporter;
+  private readonly transport: Transporter;
 
   constructor(
     private readonly ctx: AppContext,

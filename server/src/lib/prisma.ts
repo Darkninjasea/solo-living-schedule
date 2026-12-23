@@ -47,7 +47,29 @@ export function parseDatabaseUrl(databaseUrl: string): PoolConfig & { database: 
 export function createPrismaClient(databaseUrl: string): PrismaClient {
   const poolConfig = parseDatabaseUrl(databaseUrl);
   const adapter = new PrismaMariaDb(poolConfig, { database: poolConfig.database });
-  return new PrismaClient({ adapter });
+  return retryUpserts(new PrismaClient({ adapter }));
+}
+
+/**
+ * Prisma runs an upsert on MySQL as a read and then a write, so two requests that arrive together
+ * can both try to create the same row and one fails. The row exists by then: trying once more
+ * updates it.
+ */
+function retryUpserts(prisma: PrismaClient): PrismaClient {
+  return prisma.$extends({
+    query: {
+      $allModels: {
+        async upsert({ args, query }) {
+          try {
+            return await query(args);
+          } catch (error) {
+            if (!isUniqueConstraintError(error)) throw error;
+            return query(args);
+          }
+        },
+      },
+    },
+  }) as unknown as PrismaClient;
 }
 
 export function isUniqueConstraintError(error: unknown): boolean {

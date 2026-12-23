@@ -17,6 +17,13 @@ export function vercelEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   };
   const databaseUrl = vercelDatabaseUrl(env);
   if (databaseUrl) out.DATABASE_URL = databaseUrl;
+  // Email through a Gmail account: its address and an app password (never the normal password).
+  const gmail = env.GMAIL_USER?.trim();
+  const appPassword = env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '');
+  if (!env.SMTP_URL && gmail && appPassword) {
+    out.SMTP_URL = `smtps://${encodeURIComponent(gmail)}:${encodeURIComponent(appPassword)}@smtp.gmail.com:465`;
+    out.MAIL_FROM = `SOLO LIVING SCHEDULE <${gmail}>`;
+  }
   if (!env.APP_URL && env.VERCEL_PROJECT_PRODUCTION_URL) {
     out.APP_URL = `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
   }

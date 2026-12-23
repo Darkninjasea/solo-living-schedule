@@ -21,8 +21,8 @@ export function ServerUnavailable({ message, onRetry }: { message: string; onRet
         <h1 className="font-display text-xl font-semibold">The server isn't responding</h1>
         <p className="leading-relaxed text-muted-foreground">{message}</p>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          If you run SOLO LIVING SCHEDULE yourself, start it with{' '}
-          <code className="text-foreground">npm run dev</code> and make sure MySQL is running.
+          Wait a minute and try again. If you look after this server, check that it and its database
+          are running.
         </p>
         <Button onClick={onRetry}>Try again</Button>
       </div>

@@ -121,6 +121,9 @@ const NotesPage = lazy(() => import('./pages/NotesPage').then((m) => ({ default:
 const TogetherPage = lazy(() =>
   import('./pages/TogetherPage').then((m) => ({ default: m.TogetherPage })),
 );
+const PrivacyPage = lazy(() =>
+  import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })),
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 );
@@ -180,6 +183,15 @@ export function App({ Router = BrowserRouter, Gate = Passthrough }: AppProps) {
       <Gate>
         <Router>
           <Routes>
+            {/* Open to everyone, signed in or not. */}
+            <Route
+              path="/privacy"
+              element={
+                <Suspense fallback={<FullScreenLoader />}>
+                  <PrivacyPage />
+                </Suspense>
+              }
+            />
             <Route element={<PublicOnly page="setup" />}>
               <Route
                 path="/setup"

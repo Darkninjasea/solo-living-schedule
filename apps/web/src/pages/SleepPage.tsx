@@ -1,3 +1,4 @@
+import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -63,6 +64,7 @@ type DialogState = { kind: 'night'; log: SleepLogDTO | null };
 export function SleepPage() {
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  useNewFromLink(() => setDialog({ kind: 'night', log: null }));
   const analytics = useQuery({ queryKey: queryKeys.sleepAnalytics, queryFn: sleepApi.analytics });
   const logs = useQuery({ queryKey: queryKeys.sleepLogs, queryFn: () => sleepApi.logs() });
 

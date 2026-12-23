@@ -34,7 +34,8 @@ export class SearchService {
     can: (permission: PartnerPermission) => boolean,
   ): Promise<SearchResponse> {
     const { prisma } = this.ctx;
-    const contains = { contains: q };
+    // % and _ are ordinary characters to the person typing them, not SQL wildcards.
+    const contains = { contains: q.replace(/[\\%_]/g, '\\$&') };
     const when = <T>(allowed: boolean, query: () => Promise<T[]>): Promise<T[]> =>
       allowed ? query() : Promise.resolve([]);
 

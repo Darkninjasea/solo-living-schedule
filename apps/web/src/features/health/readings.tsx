@@ -99,7 +99,7 @@ export function ReadingChart({ type, items }: { type: ReadingType; items: Readin
                 x={pad.l - 6}
                 y={y(v) + 4}
                 textAnchor="end"
-                className="fill-muted-foreground text-[11px] tabular"
+                className="fill-muted-foreground text-[13px] tabular"
               >
                 {fmt(v)}
               </text>
@@ -138,7 +138,7 @@ export function ReadingChart({ type, items }: { type: ReadingType; items: Readin
               ))}
             </g>
           ))}
-          <text x={pad.l} y={H - 6} className="fill-muted-foreground text-[11px]">
+          <text x={pad.l} y={H - 6} className="fill-muted-foreground text-[13px]">
             {dayLabel(toLocalDate(new Date(points[0]!.data.takenAt)), {
               month: 'short',
               day: 'numeric',
@@ -149,7 +149,7 @@ export function ReadingChart({ type, items }: { type: ReadingType; items: Readin
               x={W - pad.r}
               y={H - 6}
               textAnchor="end"
-              className="fill-muted-foreground text-[11px]"
+              className="fill-muted-foreground text-[13px]"
             >
               {dayLabel(toLocalDate(new Date(points.at(-1)!.data.takenAt)), {
                 month: 'short',

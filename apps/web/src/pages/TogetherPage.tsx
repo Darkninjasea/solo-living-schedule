@@ -85,14 +85,14 @@ const SIDES: Record<
   },
   theirs: {
     Icon: HeartHandshake,
-    dot: 'bg-[#397BFF]',
-    chip: 'border-l-[#397BFF] bg-[#397BFF]/[0.12]',
+    dot: 'bg-azure',
+    chip: 'border-l-azure bg-azure/[0.12]',
     text: 'text-[#7FA6FF]',
     sr: (p) => `${p}’s`,
   },
   together: {
     Icon: Users,
-    dot: 'bg-[linear-gradient(135deg,#65D9FF,#397BFF)]',
+    dot: 'bg-[linear-gradient(135deg,var(--color-primary),var(--color-azure))]',
     chip: 'border-l-[#65D9FF] bg-[linear-gradient(90deg,rgb(101_217_255/0.13),rgb(57_123_255/0.13))]',
     text: 'text-[#9FE6FF]',
     sr: () => 'Together',
@@ -581,10 +581,7 @@ function TimelineChip({ item, partnerFirst }: { item: TimelineItem; partnerFirst
       <span className="flex items-center gap-1">
         <s.Icon aria-hidden className={cn('size-3 shrink-0', s.text)} />
         <span
-          className={cn(
-            'text-[0.6875rem] tabular',
-            item.overdue ? 'text-warning' : 'text-muted-foreground',
-          )}
+          className={cn('text-xs tabular', item.overdue ? 'text-warning' : 'text-muted-foreground')}
         >
           {when}
         </span>
@@ -604,14 +601,12 @@ function TimelineChip({ item, partnerFirst }: { item: TimelineItem; partnerFirst
         <span className="break-words">{item.title}</span>
       </span>
       {item.side === 'together' && (item.assigneeName || item.createdByName) && (
-        <span className="truncate text-[0.6875rem] text-muted-foreground">
+        <span className="truncate text-xs text-muted-foreground">
           {item.assigneeName ? `For ${item.assigneeName}` : `Added by ${item.createdByName}`}
         </span>
       )}
       {item.side === 'household' && item.assigneeName && (
-        <span className="truncate text-[0.6875rem] text-muted-foreground">
-          {item.assigneeName}’s turn
-        </span>
+        <span className="truncate text-xs text-muted-foreground">{item.assigneeName}’s turn</span>
       )}
     </>
   );

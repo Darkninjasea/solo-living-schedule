@@ -1,6 +1,7 @@
+import { EmptyState } from '../components/EmptyState';
 import { useEffect, useState, type FormEvent } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Heart, Pencil, Plus, Search, Trash2, TriangleAlert, X } from 'lucide-react';
+import { Heart, Pencil, Plus, Search, Trash2, TriangleAlert, X, BookOpen } from 'lucide-react';
 import {
   DIFFICULTY_LABELS,
   RECIPE_CATEGORIES,
@@ -127,11 +128,14 @@ export function RecipesPage() {
       {recipes.isError && <p className="text-sm text-destructive">{errorMessage(recipes.error)}</p>}
       {recipes.isPending && <Skeleton className="h-48" />}
       {recipes.data && recipes.data.items.length === 0 && (
-        <div className="glass rounded-panel p-6 text-sm text-muted-foreground">
+        <EmptyState
+          Icon={BookOpen}
+          title={q || category || favorites ? 'No recipes match' : 'No recipes yet'}
+        >
           {q || category || favorites
-            ? 'No recipes match.'
-            : 'No recipes yet. Add the dishes you cook, such as adobo or sinigang, with their ingredients and steps.'}
-        </div>
+            ? 'Try another word, or show every category.'
+            : 'Add the dishes you cook, such as adobo or sinigang, with their ingredients and steps.'}
+        </EmptyState>
       )}
       {recipes.data && recipes.data.items.length > 0 && (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Recipes">

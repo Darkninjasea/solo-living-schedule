@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarClock, MapPin, Repeat, Trash2, TriangleAlert } from 'lucide-react';
+import { CalendarClock, CopyPlus, MapPin, Repeat, Trash2, TriangleAlert } from 'lucide-react';
 import {
   ACTIVITY_STATUSES,
   ACTIVITY_STATUS_LABELS,
@@ -51,15 +51,24 @@ export function OccurrenceDialog({
   occurrence,
   onClose,
   onEditSeries,
+  onDuplicate,
 }: {
   occurrence: OccurrenceDTO | null;
   onClose: () => void;
   onEditSeries: (schedule: ScheduleDTO) => void;
+  /** Opens a new event filled in like this one, on the day after. */
+  onDuplicate: (schedule: ScheduleDTO, day: string) => void;
 }) {
   return (
     <Dialog open={occurrence !== null} onOpenChange={(open) => !open && onClose()}>
       {occurrence && (
-        <Body key={occurrence.id} occ={occurrence} onClose={onClose} onEditSeries={onEditSeries} />
+        <Body
+          key={occurrence.id}
+          occ={occurrence}
+          onClose={onClose}
+          onEditSeries={onEditSeries}
+          onDuplicate={onDuplicate}
+        />
       )}
     </Dialog>
   );
@@ -69,10 +78,13 @@ function Body({
   occ,
   onClose,
   onEditSeries,
+  onDuplicate,
 }: {
   occ: OccurrenceDTO;
   onClose: () => void;
   onEditSeries: (schedule: ScheduleDTO) => void;
+  /** Opens a new event filled in like this one, on the day after. */
+  onDuplicate: (schedule: ScheduleDTO, day: string) => void;
 }) {
   const refresh = useRefreshSchedule();
   const { can, shared } = useAccess();
@@ -81,6 +93,7 @@ function Body({
   const [view, setView] = useState<RecordView>('details');
   const start = new Date(occ.startAt);
   const end = new Date(occ.endAt);
+  const [openedAt] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rescheduling, setRescheduling] = useState(false);
@@ -118,6 +131,18 @@ function Body({
       onClose();
     } catch (e) {
       if (!(e instanceof ConflictCancelled)) setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const duplicate = async () => {
+    setBusy(true);
+    try {
+      const { schedule } = await schedulesApi.get(occ.scheduleId);
+      onDuplicate(schedule, addDays(toLocalDate(start), 1));
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -245,6 +270,13 @@ function Body({
                 status !== 'PENDING' && (
                   <Badge variant="outline">{ACTIVITY_STATUS_LABELS[status]}</Badge>
                 )
+              )}
+
+              {status === 'PENDING' && !occ.routine && end.getTime() < openedAt && (
+                <p className="text-sm text-muted-foreground">
+                  This has ended and isn't marked. Choose Completed, or Reschedule it if it was
+                  missed.
+                </p>
               )}
 
               {shared && <PeopleLine item={occ} />}
@@ -451,6 +483,12 @@ function Body({
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
+                {!rescheduling && can('schedule.create') && (
+                  <Button variant="ghost" size="sm" onClick={duplicate} disabled={busy}>
+                    <CopyPlus aria-hidden />
+                    Duplicate
+                  </Button>
+                )}
                 {!rescheduling && can('schedule.reschedule') && (
                   <Button variant="outline" size="sm" onClick={() => setRescheduling(true)}>
                     {occ.recurring ? 'Reschedule this one' : 'Reschedule'}

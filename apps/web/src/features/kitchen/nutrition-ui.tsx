@@ -98,7 +98,7 @@ export function NutrientRow({
           className="h-2 rounded-full bg-surface"
         >
           <div
-            className="h-full rounded-full"
+            className="h-full origin-left animate-grow-x rounded-full"
             style={{ width: `${percent}%`, background: BAR_COLOR }}
           />
         </div>
@@ -138,7 +138,7 @@ export function WeekBars({
               className="pointer-events-none absolute inset-x-0 border-t border-dashed border-muted-foreground/60"
               style={{ bottom: scale(target) }}
             >
-              <span className="absolute -top-4 right-0 text-[0.6875rem] text-muted-foreground">
+              <span className="absolute -top-4 right-0 text-xs text-muted-foreground">
                 Target {kcal(target)}
               </span>
             </div>
@@ -156,7 +156,7 @@ export function WeekBars({
             >
               <span
                 className={cn(
-                  'w-full rounded-t-[4px] transition-opacity',
+                  'w-full origin-bottom animate-grow-y rounded-t-[4px] transition-opacity',
                   hover && hover !== d.date && 'opacity-50',
                   d.date === selected && 'ring-2 ring-foreground/70',
                 )}
@@ -168,7 +168,7 @@ export function WeekBars({
             </button>
           ))}
         </div>
-        <div className="mt-1.5 flex gap-2 text-center text-[0.6875rem] text-muted-foreground">
+        <div className="mt-1.5 flex gap-2 text-center text-xs text-muted-foreground">
           {week.days.map((d) => (
             <span
               key={d.date}

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Loader2, LockKeyhole, TriangleAlert } from 'lucide-react';
 import { loginSchema } from '@sls/validation';
@@ -7,6 +7,8 @@ import { useLogin, useSetupStatus } from '../hooks/useAuth';
 import { useFormErrors } from '../hooks/useFormErrors';
 import { AuthLayout } from '../layouts/AuthLayout';
 import { ApiError, errorMessage } from '../services/api';
+import { preloadPath } from './registry';
+import { useUiStore } from '../stores/ui';
 import { postLoginPath } from '../services/navigation';
 
 export function LoginPage() {
@@ -19,6 +21,10 @@ export function LoginPage() {
   const [formError, setFormError] = useState<{ message: string; locked: boolean } | null>(null);
 
   const destination = postLoginPath(location.state);
+  const setArriving = useUiStore((s) => s.setArriving);
+
+  // The page they are going to downloads while they type.
+  useEffect(() => preloadPath(destination), [destination]);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -26,7 +32,10 @@ export function LoginPage() {
     const parsed = validate(loginSchema, values);
     if (!parsed) return;
     login.mutate(parsed, {
-      onSuccess: () => navigate(destination, { replace: true }),
+      onSuccess: () => {
+        setArriving(true);
+        navigate(destination, { replace: true });
+      },
       onError: (error) => {
         setFormError({
           message: errorMessage(error),

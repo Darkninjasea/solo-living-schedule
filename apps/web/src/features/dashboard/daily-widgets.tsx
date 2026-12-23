@@ -9,6 +9,8 @@ import {
   type WeeklyProductivityWidgetData,
 } from '@sls/shared';
 import { Checkbox, cn, toast } from '@sls/ui';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
+import { ProgressRing } from '../../components/ProgressRing';
 import { errorMessage } from '../../services/api';
 import { tasksApi } from '../../services/endpoints';
 import { queryKeys } from '../../services/query-client';
@@ -65,7 +67,10 @@ export function ScheduleTodayContent({ data, now }: { data: ScheduleTodayWidgetD
                 <span className="w-[4.5rem] shrink-0 text-right text-xs font-medium text-primary">
                   Now
                 </span>
-                <span className="-mx-[3px] size-2 shrink-0 rounded-full bg-primary" />
+                <span className="relative -mx-[3px] size-2 shrink-0">
+                  <span className="absolute inset-0 animate-now rounded-full bg-primary" />
+                  <span className="absolute inset-0 rounded-full bg-primary" />
+                </span>
                 <span className="h-px flex-1 bg-primary/50" />
               </div>
             )}
@@ -148,59 +153,57 @@ export function TasksProgressContent({ data }: { data: TasksProgressWidgetData }
   }
 
   return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="font-display text-3xl font-semibold tracking-[-0.03em] tabular">
-          {data.percent}
-          <span className="text-lg text-muted-foreground">%</span>
-        </p>
+    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
+      <div className="flex shrink-0 items-center gap-4 sm:flex-col sm:gap-2">
+        <ProgressRing
+          percent={data.percent}
+          label="Today's tasks completed"
+          className="w-24 sm:w-32"
+        >
+          <span className="font-display text-2xl font-semibold tracking-[-0.03em] tabular sm:text-3xl">
+            <AnimatedNumber id="tasks-percent" value={data.percent} />
+            <span className="text-base text-muted-foreground">%</span>
+          </span>
+        </ProgressRing>
         <p className="text-sm text-muted-foreground">
           {data.completedToday} done
           {data.overdue > 0 && <span className="text-destructive">, {data.overdue} overdue</span>}
         </p>
       </div>
-      <div
-        className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface"
-        role="progressbar"
-        aria-label="Today's tasks completed"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={data.percent}
-      >
-        <div
-          className="h-full origin-left rounded-full bg-success transition-transform duration-300"
-          style={{ transform: `scaleX(${data.percent / 100})` }}
-        />
+      <div className="min-w-0 flex-1">
+        {data.top.length > 0 && (
+          <ul
+            className="-mt-2.5 flex flex-col divide-y divide-border"
+            aria-label="Still to do today"
+          >
+            {data.top.map((task) => (
+              <li key={task.id} className="flex items-start gap-3 py-2.5">
+                <Checkbox
+                  className="mt-0.5"
+                  aria-label={`Complete "${task.title}"`}
+                  checked={false}
+                  disabled={completing === task.id}
+                  onCheckedChange={() => complete(task.id, task.title)}
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-base leading-snug">{task.title}</p>
+                  <p
+                    className={cn(
+                      'text-xs',
+                      task.overdue ? 'text-destructive' : 'text-muted-foreground',
+                    )}
+                  >
+                    {task.overdue ? `Overdue, ${dueLabel(task)}` : dueLabel(task)}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {total > data.top.length + data.completedToday && (
+          <p className="mt-3 text-xs text-muted-foreground">More on the Tasks page.</p>
+        )}
       </div>
-      {data.top.length > 0 && (
-        <ul className="mt-4 flex flex-col divide-y divide-border" aria-label="Still to do today">
-          {data.top.map((task) => (
-            <li key={task.id} className="flex items-start gap-3 py-2.5">
-              <Checkbox
-                className="mt-0.5"
-                aria-label={`Complete "${task.title}"`}
-                checked={false}
-                disabled={completing === task.id}
-                onCheckedChange={() => complete(task.id, task.title)}
-              />
-              <div className="min-w-0">
-                <p className="truncate text-base leading-snug">{task.title}</p>
-                <p
-                  className={cn(
-                    'text-xs',
-                    task.overdue ? 'text-destructive' : 'text-muted-foreground',
-                  )}
-                >
-                  {task.overdue ? `Overdue, ${dueLabel(task)}` : dueLabel(task)}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {total > data.top.length + data.completedToday && (
-        <p className="mt-3 text-xs text-muted-foreground">More on the Tasks page.</p>
-      )}
     </div>
   );
 }
@@ -256,7 +259,7 @@ export function WeeklyProductivityContent({
               >
                 <div
                   className={cn(
-                    'w-full rounded-[6px] transition-opacity',
+                    'w-full origin-bottom animate-grow-y rounded-[6px] transition-opacity',
                     hover && hover !== d.date && 'opacity-50',
                   )}
                   style={{ height: h, background: BAR_COLOR }}

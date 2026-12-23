@@ -75,7 +75,7 @@ export function SleepBars({
               {d.sleepMinutes !== null && (
                 <span
                   className={cn(
-                    'relative w-full rounded-t-[3px] transition-opacity',
+                    'relative w-full origin-bottom animate-grow-y rounded-t-[3px] transition-opacity',
                     hover && hover !== d.date && 'opacity-50',
                   )}
                   style={{ height: Math.max(2, scale(d.sleepMinutes)), background: BAR_COLOR }}
@@ -84,10 +84,7 @@ export function SleepBars({
             </div>
           ))}
         </div>
-        <div
-          className="mt-1 flex justify-between text-[0.6875rem] text-muted-foreground"
-          aria-hidden
-        >
+        <div className="mt-1 flex justify-between text-xs text-muted-foreground" aria-hidden>
           <span>{dayLabel(days[0]!.date, { month: 'short', day: 'numeric' })}</span>
           <span>{dayLabel(days.at(-1)!.date, { month: 'short', day: 'numeric' })}</span>
         </div>
@@ -141,7 +138,7 @@ export function WeeklyAverages({ weeks }: { weeks: SleepAnalytics['weeks'] }) {
           <div className="flex h-16 w-full items-end justify-center" aria-hidden>
             {w.avgSleepMinutes !== null && (
               <span
-                className="w-5 rounded-t-[3px]"
+                className="w-5 origin-bottom animate-grow-y rounded-t-[3px]"
                 style={{ height: `${(w.avgSleepMinutes / max) * 100}%`, background: BAR_COLOR }}
               />
             )}
@@ -149,7 +146,7 @@ export function WeeklyAverages({ weeks }: { weeks: SleepAnalytics['weeks'] }) {
           <span className="text-xs font-medium tabular">
             {w.avgSleepMinutes === null ? '–' : hm(w.avgSleepMinutes)}
           </span>
-          <span className="text-[0.6875rem] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {dayLabel(w.start, { month: 'short', day: 'numeric' })}
           </span>
           <span className="sr-only">

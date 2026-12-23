@@ -1,3 +1,7 @@
+import { EmptyState } from '../components/EmptyState';
+import { LoadMore } from '../components/LoadMore';
+import { useBatches } from '../hooks/useBatches';
+import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState, type FormEvent } from 'react';
 import { PageTitle } from '../components/PageTitle';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,6 +15,7 @@ import {
   Plus,
   Trash2,
   UserRound,
+  ListChecks,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import {
@@ -216,6 +221,26 @@ function TaskRow({
   );
 }
 
+function TaskList({
+  tasks,
+  rowProps,
+}: {
+  tasks: TaskDTO[];
+  rowProps: Omit<Parameters<typeof TaskRow>[0], 'task'>;
+}) {
+  const { shown, ...more } = useBatches(tasks);
+  return (
+    <>
+      <ul className="glass divide-y divide-border rounded-panel">
+        {shown.map((task) => (
+          <TaskRow key={task.id} task={task} {...rowProps} />
+        ))}
+      </ul>
+      <LoadMore sentinel={more.sentinel} remaining={more.remaining} onLoad={more.loadMore} />
+    </>
+  );
+}
+
 export function TasksPage() {
   const today = todayLocal();
   const qc = useQueryClient();
@@ -237,6 +262,18 @@ export function TasksPage() {
   const [priorityFilter, setPriorityFilter] = useState<'' | TaskPriority>('');
   const [dialog, setDialog] = useState<{ task: TaskDTO | null } | null>(null);
   const [confirming, setConfirming] = useState<TaskDTO | null>(null);
+  useNewFromLink(() => setDialog({ task: null }));
+  useNewFromLink(
+    (id) => {
+      tasksApi
+        .get(id)
+        .then(({ task }) => setDialog({ task }))
+        .catch((error) =>
+          toast.error("That task couldn't be opened", { description: errorMessage(error) }),
+        );
+    },
+    { param: 'open' },
+  );
   const [addedBy, setAddedBy] = useState('');
   const { can, isPartner, shared, ownerName } = useAccess();
   const people = useWorkspacePeople();
@@ -443,11 +480,14 @@ export function TasksPage() {
       {open.isPending ? (
         <Skeleton className="h-48" />
       ) : filtered.length === 0 ? (
-        <p className="rounded-panel border border-dashed border-border p-6 text-muted-foreground">
+        <EmptyState
+          Icon={ListChecks}
+          title={categoryFilter || priorityFilter || addedBy ? 'No tasks match' : 'All clear'}
+        >
           {categoryFilter || priorityFilter || addedBy
             ? 'No open tasks match these filters.'
             : 'Nothing to do. Add a task above.'}
-        </p>
+        </EmptyState>
       ) : (
         GROUP_ORDER.filter((g) => groups.has(g)).map((g) => (
           <section key={g} aria-labelledby={`group-${g}`}>
@@ -460,11 +500,7 @@ export function TasksPage() {
             >
               {GROUP_LABELS[g]} <span className="tabular">({groups.get(g)!.length})</span>
             </h2>
-            <ul className="glass divide-y divide-border rounded-panel">
-              {groups.get(g)!.map((task) => (
-                <TaskRow key={task.id} task={task} {...rowProps} />
-              ))}
-            </ul>
+            <TaskList tasks={groups.get(g)!} rowProps={rowProps} />
           </section>
         ))
       )}

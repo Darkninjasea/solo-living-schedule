@@ -5,12 +5,15 @@ import '@fontsource-variable/instrument-sans';
 import './styles/index.css';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { applyMotionProfile } from './lib/motion';
 import { reloadForUpdateOnce } from './components/stale-chunks';
 
 // After a deploy, an open page may ask for code files that no longer exist: reload once.
 window.addEventListener('vite:preloadError', (event) => {
   if (reloadForUpdateOnce()) event.preventDefault();
 });
+
+applyMotionProfile();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element #root is missing from index.html');

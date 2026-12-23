@@ -29,6 +29,8 @@ const peso = (amount: string) => formatPeso(parseMoney(amount));
 export interface HeroFigure {
   label: string;
   value: string;
+  /** The same figure as a whole number (centavos for money), when it can count up. */
+  count?: { to: number; money: boolean };
   note?: string;
   to: string;
   tone?: 'warning' | 'destructive';
@@ -75,6 +77,7 @@ export function heroFigures(payloads: DashboardWidgetPayload[]): HeroFigure[] {
       figures.push({
         label: 'Tasks left today',
         value: open < 5 ? String(open) : '5+',
+        count: open < 5 ? { to: open, money: false } : undefined,
         note: p.data.overdue > 0 ? `${p.data.overdue} overdue` : `${p.data.completedToday} done`,
         to: '/tasks',
       });
@@ -83,6 +86,7 @@ export function heroFigures(payloads: DashboardWidgetPayload[]): HeroFigure[] {
       figures.push({
         label: over ? 'Over for today' : 'Left to spend today',
         value: peso(p.data.leftToday.replace('-', '')),
+        count: { to: parseMoney(p.data.leftToday.replace('-', '')), money: true },
         note: `${peso(p.data.spentToday)} spent`,
         to: '/budget',
         tone: over ? 'destructive' : undefined,
@@ -91,6 +95,7 @@ export function heroFigures(payloads: DashboardWidgetPayload[]): HeroFigure[] {
       figures.push({
         label: 'Bills, next 7 days',
         value: peso(p.data.dueNext7Days),
+        count: { to: parseMoney(p.data.dueNext7Days), money: true },
         note:
           p.data.overdueCount > 0
             ? `${p.data.overdueCount} overdue`
@@ -103,6 +108,7 @@ export function heroFigures(payloads: DashboardWidgetPayload[]): HeroFigure[] {
       figures.push({
         label: over ? 'Over this month' : 'Left this month',
         value: peso(p.data.remaining.replace('-', '')),
+        count: { to: parseMoney(p.data.remaining.replace('-', '')), money: true },
         note: p.data.percentUsed === null ? undefined : `${p.data.percentUsed}% used`,
         to: '/finance',
         tone: over ? 'destructive' : undefined,

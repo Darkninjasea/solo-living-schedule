@@ -6,7 +6,7 @@ import { CustomizePanel } from '../features/dashboard/CustomizePanel';
 import { DayHero } from '../features/dashboard/DayHero';
 import { useDashboard, useResetLayout, useSaveLayout } from '../features/dashboard/useDashboard';
 import { fillRows, heroFigures, isDrawn } from '../features/dashboard/arrange';
-import { DormantWidget, LiveWidget } from '../features/dashboard/widgets';
+import { LiveWidget } from '../features/dashboard/widgets';
 import { useMe } from '../hooks/useAuth';
 import { PartnerStrip } from '../features/partner/PartnerStrip';
 import { useNow } from '../hooks/useNow';
@@ -25,7 +25,6 @@ export function DashboardPage() {
   const displayName = data?.owner.displayName ?? me.data?.user.displayName ?? '';
   const visible = data?.layout.filter((w) => w.visible) ?? [];
   const live = visible.filter((w) => isWidgetImplemented(w.id));
-  const dormant = visible.filter((w) => !isWidgetImplemented(w.id));
   const payloads = new Map(data?.widgets.map((w) => [w.id, w]) ?? []);
   const scheduleWidget = payloads.get('schedule-today');
   const scheduleToday =
@@ -65,9 +64,10 @@ export function DashboardPage() {
 
       {dashboard.isPending && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-busy="true">
-          <Skeleton className="h-64 sm:col-span-2" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
+          <Skeleton className="h-72 sm:col-span-2" />
+          <Skeleton className="h-72 sm:col-span-2" />
+          <Skeleton className="h-72 sm:col-span-2" />
+          <Skeleton className="h-72 sm:col-span-2" />
         </div>
       )}
 
@@ -102,7 +102,7 @@ export function DashboardPage() {
           <section aria-label="Live widgets">
             {drawn.length > 0 ? (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {drawn.map((w) => {
+                {drawn.map((w, i) => {
                   const payload = payloads.get(w.id);
                   return payload ? (
                     <LiveWidget
@@ -111,6 +111,7 @@ export function DashboardPage() {
                       now={now}
                       size={w.size}
                       span={spans.get(w.id)}
+                      eager={i < 3}
                     />
                   ) : null;
                 })}
@@ -128,27 +129,6 @@ export function DashboardPage() {
               </p>
             )}
           </section>
-
-          {dormant.length > 0 && (
-            <section aria-labelledby="upcoming-heading">
-              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-                <h2
-                  id="upcoming-heading"
-                  className="font-display text-lg font-semibold tracking-[-0.01em]"
-                >
-                  On the way
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  These fill in with your real records as each module is built.
-                </p>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
-                {dormant.map((w) => (
-                  <DormantWidget key={w.id} id={w.id} />
-                ))}
-              </div>
-            </section>
-          )}
         </>
       )}
     </div>

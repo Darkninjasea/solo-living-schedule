@@ -250,6 +250,10 @@ export function CommandCenterPage() {
           setOccurrence(null);
           setEventDialog({ mode: 'edit', schedule });
         }}
+        onDuplicate={(schedule, day) => {
+          setOccurrence(null);
+          setEventDialog({ mode: 'create', defaults: { date: day }, copyOf: schedule });
+        }}
       />
       <TaskDialog
         task={taskDialog?.task ?? null}
@@ -317,7 +321,7 @@ function NowAndNext({
                 aria-valuenow={Math.round(progress * 100)}
               >
                 <div
-                  className="h-full rounded-full bg-primary shadow-glow"
+                  className="h-full origin-left animate-grow-x rounded-full bg-success"
                   style={{ width: `${progress * 100}%` }}
                 />
               </div>
@@ -782,7 +786,7 @@ function Lifestyle({
                       <span className="truncate">{cat.name}</span>
                       <span className="h-1.5 overflow-hidden rounded-full bg-surface" aria-hidden>
                         <span
-                          className="block h-full rounded-full"
+                          className="block h-full origin-left animate-grow-x rounded-full"
                           style={{
                             width: `${(cat.completed / cat.total) * 100}%`,
                             background: cat.color,

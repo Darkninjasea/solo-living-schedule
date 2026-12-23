@@ -189,7 +189,7 @@ export function NotificationsPage() {
       {list.isPending ? (
         <Skeleton className="h-48" />
       ) : !data || data.items.length === 0 ? (
-        <div className="flex flex-col items-start gap-2 rounded-panel border border-dashed border-border p-6">
+        <div className="flex flex-col items-start gap-2 empty-state rounded-panel p-6">
           <BellRing aria-hidden className="size-5 text-muted-foreground" />
           <p className="text-muted-foreground">
             {unreadOnly

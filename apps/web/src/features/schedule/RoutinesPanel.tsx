@@ -95,7 +95,7 @@ export function RoutinesPanel({
           </Button>
         </div>
         {items.length === 0 ? (
-          <p className="rounded-panel border border-dashed border-border p-4 text-sm text-muted-foreground">
+          <p className="empty-state rounded-panel p-4 text-sm text-muted-foreground">
             No {label.toLowerCase()} routine yet. A routine is a short checklist that repeats at the
             same time.
           </p>
@@ -134,7 +134,7 @@ export function RoutinesPanel({
                       aria-valuenow={isToday ? done : 0}
                     >
                       <div
-                        className="h-full rounded-full bg-primary transition-[width] duration-300"
+                        className="h-full origin-left animate-grow-x rounded-full bg-success transition-[width] duration-300"
                         style={{ width: `${isToday && total ? (done / total) * 100 : 0}%` }}
                       />
                     </div>

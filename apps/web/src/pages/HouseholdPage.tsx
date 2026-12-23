@@ -1,3 +1,4 @@
+import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -86,6 +87,7 @@ export function HouseholdPage() {
   const today = todayLocal();
   const weekEnd = addDays(today, 6);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  useNewFromLink(() => setDialog({ kind: 'chore', chore: null }));
   const agenda = useQuery({
     queryKey: queryKeys.choreAgenda(today, weekEnd),
     queryFn: () => householdApi.agenda(today, weekEnd),

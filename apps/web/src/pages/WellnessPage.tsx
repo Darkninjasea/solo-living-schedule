@@ -294,7 +294,7 @@ function WaterCard({ date, ml, goal }: { date: string; ml: number; goal: number 
           className="h-2.5 rounded-full bg-surface"
         >
           <div
-            className="h-full rounded-full bg-primary"
+            className="h-full origin-left animate-grow-x rounded-full bg-success"
             style={{ width: `${Math.min(100, percent ?? 0)}%` }}
           />
         </div>
@@ -575,7 +575,7 @@ function WeekBody({ data }: { data: WellnessWeekResponse }) {
               <div className="flex h-28 w-full items-end justify-center">
                 <div
                   className={cn(
-                    'w-full max-w-9 rounded-t-[6px]',
+                    'w-full max-w-9 origin-bottom animate-grow-y rounded-t-[6px]',
                     d.activeMinutes > 0
                       ? 'bg-primary'
                       : d.exerciseMinutes > 0
@@ -590,7 +590,7 @@ function WeekBody({ data }: { data: WellnessWeekResponse }) {
               </span>
               <span
                 className={cn(
-                  'grid size-6 place-items-center rounded-full text-[0.6875rem] font-semibold tabular',
+                  'grid size-6 place-items-center rounded-full text-xs font-semibold tabular',
                   d.mood === null
                     ? 'bg-surface text-muted-foreground'
                     : d.mood >= 4

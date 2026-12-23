@@ -153,13 +153,17 @@ export function reportPeriod(
     const from = startOfWeek(anchor, weekStartsOn);
     const to = addDays(from, 6);
     const sameMonth = from.slice(0, 7) === to.slice(0, 7);
-    const start = fmt(from, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'short' });
+    // "Dec 21–27, 2026" within a month, "Dec 28–Jan 3, 2027" across two.
+    const start = fmt(from, { day: 'numeric', month: 'short' });
+    const end = sameMonth
+      ? `${parseLocalDate(to).day}, ${parseLocalDate(to).year}`
+      : fmt(to, { day: 'numeric', month: 'short', year: 'numeric' });
     return {
       kind,
       from,
       to,
       days: 7,
-      label: `${start}–${fmt(to, { day: 'numeric', month: 'short', year: 'numeric' })}`,
+      label: `${start}–${end}`,
     };
   }
   const from = startOfMonth(anchor);

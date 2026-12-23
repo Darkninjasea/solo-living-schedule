@@ -4,13 +4,14 @@
  * CSS variables are not available (charts, Electron window chrome, native notifications).
  */
 export const palette = {
-  background: '#0B1220',
-  card: '#101B2D',
-  surface: '#182A40',
+  background: '#070D1A',
+  card: '#0F1A2E',
+  surface: '#1A2B45',
   cyan: '#65D9FF',
   cyanStrong: '#36BCEB',
+  azure: '#7EA2FF',
   text: '#F3F7FC',
-  textMuted: '#9CAFC4',
+  textMuted: '#A3B4CA',
   success: '#35D39A',
   warning: '#FFBF69',
   error: '#FF647C',

@@ -1,3 +1,4 @@
+import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState } from 'react';
 import { PageTitle } from '../components/PageTitle';
 import { useAccess } from '../hooks/useAccess';
@@ -11,7 +12,7 @@ import {
   type OccurrencesResponse,
   type ScheduleDTO,
 } from '@sls/shared';
-import { Alert, Button, Dialog, SegmentedControl, toast } from '@sls/ui';
+import { Alert, Input, Select, Button, Dialog, SegmentedControl, toast } from '@sls/ui';
 import { IS_CLAUDE } from '../services/platform';
 import { OptimizeDialog } from '../features/schedule/OptimizeDialog';
 import {
@@ -33,6 +34,7 @@ import {
   refreshScheduleData,
   useOccurrences,
   useWeekStart,
+  useCategories,
 } from '../features/schedule/useSchedule';
 import { useNow } from '../hooks/useNow';
 import { errorMessage } from '../services/api';
@@ -65,6 +67,44 @@ export function SchedulePage() {
   const [eventDialog, setEventDialog] = useState<EventDialogState | null>(null);
   const { can, isPartner, ownerName } = useAccess();
   const [openOccurrence, setOpenOccurrence] = useState<OccurrenceDTO | null>(null);
+
+  useNewFromLink(() => {
+    if (can('schedule.create')) setEventDialog({ mode: 'create', defaults: { date } });
+  });
+
+  // Filtering happens on what is already loaded, so it answers as you type.
+  const categories = useCategories();
+  const [find, setFind] = useState('');
+  const [category, setCategory] = useState('');
+  const needle = find.trim().toLocaleLowerCase();
+  const all = occurrences.data?.occurrences ?? [];
+  const visible =
+    needle || category
+      ? all.filter(
+          (o) =>
+            (!category || o.category?.id === category) &&
+            (!needle ||
+              o.title.toLocaleLowerCase().includes(needle) ||
+              (o.location ?? '').toLocaleLowerCase().includes(needle)),
+        )
+      : all;
+
+  // Moving through time slides the way you went; changing the view rises in place.
+  const place = `${view} ${range.start}`;
+  const [shown, setShown] = useState({ place, view, start: range.start, motion: '' });
+  if (shown.place !== place) {
+    setShown({
+      place,
+      view,
+      start: range.start,
+      motion:
+        shown.view !== view
+          ? 'animate-rise-in'
+          : range.start > shown.start
+            ? 'animate-slide-next'
+            : 'animate-slide-prev',
+    });
+  }
 
   const update = (next: Record<string, string>) => {
     const p = new URLSearchParams(params);
@@ -262,37 +302,80 @@ export function SchedulePage() {
             </Alert>
           )}
 
-          {!weekReady ? (
-            <div
-              role="status"
-              aria-label="Loading calendar"
-              className="glass h-[560px] animate-pulse rounded-2xl motion-reduce:animate-none"
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              type="search"
+              aria-label="Filter the calendar"
+              placeholder="Filter by title or place"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              className="max-w-64"
             />
-          ) : view === 'agenda' ? (
-            <AgendaList
-              days={range.days}
-              occurrences={occurrences.data?.occurrences ?? []}
-              today={today}
-              handlers={handlers}
-            />
-          ) : view === 'month' ? (
-            <MonthGrid
-              days={range.days}
-              focusDate={date}
-              occurrences={occurrences.data?.occurrences ?? []}
-              today={today}
-              handlers={handlers}
-              onOpenDay={(day) => update({ view: 'day', date: day })}
-            />
-          ) : (
-            <TimeGrid
-              days={range.days}
-              occurrences={occurrences.data?.occurrences ?? []}
-              today={today}
-              now={now}
-              handlers={handlers}
-            />
-          )}
+            <Select
+              aria-label="Filter by category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-44"
+            >
+              <option value="">All categories</option>
+              {categories.data?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+            {(needle || category) && (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                {visible.length === 0
+                  ? 'Nothing matches here'
+                  : `Showing ${visible.length} of ${all.length}`}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setFind('');
+                    setCategory('');
+                  }}
+                >
+                  Clear
+                </Button>
+              </p>
+            )}
+          </div>
+
+          <div key={place} className={shown.motion}>
+            {!weekReady ? (
+              <div
+                role="status"
+                aria-label="Loading calendar"
+                className="skeleton h-[560px] rounded-shell"
+              />
+            ) : view === 'agenda' ? (
+              <AgendaList
+                days={range.days}
+                occurrences={visible}
+                today={today}
+                handlers={handlers}
+              />
+            ) : view === 'month' ? (
+              <MonthGrid
+                days={range.days}
+                focusDate={date}
+                occurrences={visible}
+                today={today}
+                handlers={handlers}
+                onOpenDay={(day) => update({ view: 'day', date: day })}
+              />
+            ) : (
+              <TimeGrid
+                days={range.days}
+                occurrences={visible}
+                today={today}
+                now={now}
+                handlers={handlers}
+              />
+            )}
+          </div>
         </>
       )}
 
@@ -301,6 +384,10 @@ export function SchedulePage() {
         occurrence={openOccurrence}
         onClose={() => setOpenOccurrence(null)}
         onEditSeries={editSeries}
+        onDuplicate={(schedule, day) => {
+          setOpenOccurrence(null);
+          setEventDialog({ mode: 'create', defaults: { date: day }, copyOf: schedule });
+        }}
       />
       {conflictDialog}
       <Dialog

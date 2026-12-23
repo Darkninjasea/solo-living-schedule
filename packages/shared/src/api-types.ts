@@ -1405,15 +1405,7 @@ export interface WellnessWidgetData {
 // ── Search ───────────────────────────────────────────────────────────────
 
 export type SearchKind =
-  | 'task'
-  | 'event'
-  | 'transaction'
-  | 'bill'
-  | 'savings'
-  | 'recipe'
-  | 'habit'
-  | 'goal'
-  | 'chore';
+  'task' | 'event' | 'transaction' | 'bill' | 'savings' | 'recipe' | 'habit' | 'goal' | 'chore';
 
 export interface SearchResultDTO {
   kind: SearchKind;

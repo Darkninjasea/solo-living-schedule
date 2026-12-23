@@ -1,3 +1,4 @@
+import { EmptyState } from '../components/EmptyState';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -11,6 +12,7 @@ import {
   ShieldCheck,
   Trash2,
   TriangleAlert,
+  PiggyBank,
 } from 'lucide-react';
 import {
   SAVINGS_MILESTONES,
@@ -187,10 +189,9 @@ export function SavingsPage() {
       {goals.isError && <p className="text-sm text-destructive">{errorMessage(goals.error)}</p>}
       {goals.isPending && <Skeleton className="h-48" />}
       {goals.data && goals.data.goals.length === 0 && (
-        <div className="glass rounded-panel p-6 text-sm text-muted-foreground">
-          No savings goals yet. Start with an emergency fund: many people aim for three to six
-          months of living costs.
-        </div>
+        <EmptyState Icon={PiggyBank} title="No savings goals yet">
+          Start with an emergency fund: many people aim for three to six months of living costs.
+        </EmptyState>
       )}
       {goals.data && goals.data.goals.length > 0 && (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Savings goals">

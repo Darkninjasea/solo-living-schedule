@@ -36,7 +36,8 @@ import { errorMessage } from '../../services/api';
 import { financeApi } from '../../services/endpoints';
 import { queryKeys } from '../../services/query-client';
 
-export const BAR_COLOR = '#36BCEB';
+/** Money charts: soft blue. Cyan is kept for actions and what is selected or happening now. */
+export const BAR_COLOR = 'var(--color-azure)';
 
 /** "1234.50" → "₱1,234.50" */
 export const peso = (amount: string, options?: { signed?: boolean }) =>
@@ -194,14 +195,14 @@ export function Meter({
     >
       <div
         className={cn(
-          'h-full rounded-full',
+          'h-full origin-left animate-grow-x rounded-full',
           over
             ? 'bg-destructive'
             : near
               ? 'bg-warning'
               : tone === 'gain'
                 ? 'bg-success'
-                : 'bg-muted-foreground',
+                : 'bg-azure',
         )}
         style={{ width: `${value}%` }}
       />
@@ -239,7 +240,7 @@ export function CategoryBars({
           <span className="truncate text-muted-foreground">{i.name}</span>
           <span className="h-2.5 rounded-r-[4px] bg-transparent">
             <span
-              className="block h-full rounded-r-[4px]"
+              className="block h-full origin-left animate-grow-x rounded-r-[4px]"
               style={{
                 width: `${Math.max(2, (parseMoney(i.amount) / max) * 100)}%`,
                 background: BAR_COLOR,
@@ -281,7 +282,7 @@ export function DailyBars({
               >
                 <div
                   className={cn(
-                    'w-full rounded-t-[4px]',
+                    'w-full origin-bottom animate-grow-y rounded-t-[4px] transition-opacity',
                     hover && hover !== d.date && 'opacity-50',
                   )}
                   style={{
@@ -293,7 +294,7 @@ export function DailyBars({
             );
           })}
         </div>
-        <div className="mt-1.5 flex justify-between text-[0.6875rem] text-muted-foreground">
+        <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
           <span>{dayLabel(days[0]!.date)}</span>
           <span>
             Highest {formatPesoShort(max === 1 && values.every((v) => v === 0) ? 0 : max)}

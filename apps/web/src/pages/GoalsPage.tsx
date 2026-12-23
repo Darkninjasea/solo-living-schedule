@@ -1,6 +1,7 @@
+import { EmptyState } from '../components/EmptyState';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, Target } from 'lucide-react';
 import { todayLocal, type GoalDTO, type GoalPeriod } from '@sls/shared';
 import { goalEntryInputSchema, goalInputSchema, goalPatchSchema } from '@sls/validation';
 import {
@@ -71,10 +72,10 @@ export function GoalsPage() {
       {goals.isPending && <Skeleton className="h-40" />}
       {goals.isError && <p className="text-sm text-destructive">{errorMessage(goals.error)}</p>}
       {goals.data && active.length === 0 && (
-        <p className="glass rounded-panel p-5 text-sm text-muted-foreground">
-          No goals yet. A goal can be overall (read 12 books this year), daily (8 glasses of water)
-          or weekly (walk 10 km).
-        </p>
+        <EmptyState Icon={Target} title="No goals yet">
+          A goal can be overall (read 12 books this year), daily (8 glasses of water) or weekly
+          (walk 10 km).
+        </EmptyState>
       )}
       {active.length > 0 && (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Goals">
@@ -110,7 +111,9 @@ export function GoalsPage() {
               >
                 <div
                   className={
-                    g.reached ? 'h-full rounded-full bg-success' : 'h-full rounded-full bg-primary'
+                    g.reached
+                      ? 'h-full origin-left animate-grow-x rounded-full bg-success'
+                      : 'h-full origin-left animate-grow-x rounded-full bg-azure'
                   }
                   style={{ width: `${g.percent}%` }}
                 />

@@ -196,7 +196,10 @@ function ChallengeCard({ c, partnerFirst }: { c: ChallengeDTO; partnerFirst: str
                   className="mt-1 h-1.5 rounded-full bg-surface"
                 >
                   <div
-                    className={cn('h-full rounded-full', self ? 'bg-primary' : 'bg-[#397BFF]')}
+                    className={cn(
+                      'h-full origin-left animate-grow-x rounded-full',
+                      self ? 'bg-primary' : 'bg-azure',
+                    )}
                     style={{ width: `${p.percent}%` }}
                   />
                 </div>

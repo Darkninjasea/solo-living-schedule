@@ -51,6 +51,13 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
+      // The app frame: search, quick create, alerts, sidebar, calendar tools, reduced motion.
+      name: 'frame',
+      testMatch: 'frame.spec.ts',
+      dependencies: ['owner-journey'],
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
       name: 'kitchen',
       testMatch: 'kitchen.spec.ts',
       dependencies: ['owner-journey'],

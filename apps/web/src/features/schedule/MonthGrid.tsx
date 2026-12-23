@@ -8,8 +8,13 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { TriangleAlert } from 'lucide-react';
-import { parseLocalDate, toLocalDate, type OccurrenceDTO } from '@sls/shared';
+import { Check, TriangleAlert } from 'lucide-react';
+import {
+  ACTIVITY_STATUS_LABELS,
+  parseLocalDate,
+  toLocalDate,
+  type OccurrenceDTO,
+} from '@sls/shared';
 import { cn } from '@sls/ui';
 import { PrivateBadge } from '../partner/sharing';
 import { daysBetween, eventColorStyle, formatDateLabel, moveTarget } from './calendar-utils';
@@ -44,7 +49,7 @@ function Chip({
       {...listeners}
       {...attributes}
       data-testid="calendar-event"
-      aria-label={`${occ.title}${time ? `, ${time}` : ', all day'}`}
+      aria-label={`${occ.title}${time ? `, ${time}` : ', all day'}${occ.status === 'PENDING' ? '' : `, ${ACTIVITY_STATUS_LABELS[occ.status].toLowerCase()}`}`}
       onClick={(e) => {
         e.stopPropagation();
         onOpen(occ);
@@ -54,10 +59,11 @@ function Chip({
         transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
       }}
       className={cn(
-        'flex w-full touch-manipulation items-center gap-1 truncate rounded-[6px] px-1.5 py-0.5 text-left text-[0.6875rem]',
+        'flex w-full touch-manipulation items-center gap-1 truncate rounded-[6px] px-1.5 py-0.5 text-left text-xs',
         occ.allDay
-          ? 'border-l-[3px] border-[var(--event)] bg-[color-mix(in_oklab,var(--event)_20%,#101B2D)] font-medium'
+          ? 'border-l-[3px] border-[var(--event)] bg-[color-mix(in_oklab,var(--event)_20%,var(--color-card))] font-medium'
           : 'hover:bg-surface/70',
+        occ.status !== 'PENDING' && 'opacity-60',
         isDragging && 'relative z-30 shadow-glow',
       )}
     >
@@ -69,7 +75,12 @@ function Chip({
       )}
       {time && <span className="shrink-0 text-muted-foreground tabular">{time}</span>}
       <PrivateBadge visibility={occ.visibility} compact />
-      <span className="truncate">{occ.title}</span>
+      {occ.status === 'COMPLETED' && (
+        <Check aria-hidden className="size-3 shrink-0 text-success" strokeWidth={3} />
+      )}
+      <span className={cn('truncate', occ.status === 'CANCELLED' && 'line-through')}>
+        {occ.title}
+      </span>
     </button>
   );
 }
@@ -126,7 +137,7 @@ function DayCell({
             e.stopPropagation();
             onOpenDay(day);
           }}
-          className="self-start rounded-[6px] px-1.5 text-[0.6875rem] text-primary hover:underline"
+          className="self-start rounded-[6px] px-1.5 text-xs text-primary hover:underline"
         >
           {extra} more
         </button>

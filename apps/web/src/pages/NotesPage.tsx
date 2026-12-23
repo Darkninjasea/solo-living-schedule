@@ -236,7 +236,7 @@ function NotesView({
         {notes.isPending ? (
           <Skeleton className="h-48" />
         ) : list.length === 0 ? (
-          <p className="rounded-panel border border-dashed border-border p-6 text-muted-foreground">
+          <p className="empty-state rounded-panel p-6 text-muted-foreground">
             {status === 'open' ? 'No open notes.' : 'No notes yet.'}
           </p>
         ) : (

@@ -180,30 +180,39 @@ function ModeCard({
       aria-checked={selected}
       onClick={onSelect}
       className={cn(
-        'glass flex items-start gap-3 rounded-panel p-4 text-left transition-[box-shadow,border-color]',
-        selected
-          ? 'shadow-[inset_0_0_0_1.5px_rgb(101_217_255/0.7),0_0_32px_-12px_rgb(101_217_255/0.6)]'
-          : 'hover:shadow-[inset_0_0_0_1px_rgb(156_175_196/0.3)]',
+        'glass relative flex cursor-pointer items-start gap-4 overflow-hidden rounded-panel p-5 text-left transition-[border-color,transform,opacity] duration-(--duration-base) ease-out-soft active:scale-[0.99]',
+        selected ? 'border-primary/70' : 'opacity-80 hover:border-primary/40 hover:opacity-100',
       )}
     >
+      {/* The light moves to the mode you pick. */}
       <span
-        className="icon-chip grid place-items-center rounded-control size-10 shrink-0"
         aria-hidden
+        className={cn(
+          'pointer-events-none absolute inset-0 bg-[radial-gradient(22rem_14rem_at_12%_0%,rgb(101_217_255/0.2),transparent_70%)] transition-[opacity,transform] duration-(--duration-panel) ease-out-soft',
+          selected ? 'opacity-100' : '-translate-x-8 opacity-0',
+        )}
+      />
+      <span
+        aria-hidden
+        className={cn(
+          'icon-chip relative grid size-12 shrink-0 place-items-center rounded-panel transition-transform duration-(--duration-panel) ease-spring',
+          selected && 'scale-110',
+        )}
       >
-        <Icon className="size-5" />
+        <Icon className="size-6" />
       </span>
-      <span className="flex-1">
-        <span className="block font-medium">{title}</span>
-        <span className="mt-0.5 block text-sm leading-relaxed text-muted-foreground">{body}</span>
+      <span className="relative flex-1">
+        <span className="block font-display text-lg font-semibold tracking-[-0.02em]">{title}</span>
+        <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">{body}</span>
       </span>
       <span
         aria-hidden
         className={cn(
-          'mt-1 grid size-5 shrink-0 place-items-center rounded-full border',
+          'relative mt-1 grid size-6 shrink-0 place-items-center rounded-full border transition-colors duration-(--duration-micro)',
           selected ? 'border-primary bg-primary text-primary-foreground' : 'border-input',
         )}
       >
-        {selected && <Check className="size-3" strokeWidth={3} />}
+        {selected && <Check className="size-3.5 animate-check-in" strokeWidth={3} />}
       </span>
     </button>
   );

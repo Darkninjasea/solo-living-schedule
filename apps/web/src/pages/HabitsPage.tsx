@@ -1,3 +1,5 @@
+import { EmptyState } from '../components/EmptyState';
+import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,6 +12,7 @@ import {
   Plus,
   Trash2,
   Trophy,
+  Repeat,
 } from 'lucide-react';
 import {
   HABIT_AREAS,
@@ -72,6 +75,7 @@ export function HabitsPage() {
   const qc = useQueryClient();
   const today = todayLocal();
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  useNewFromLink(() => setDialog({ kind: 'habit', habit: null }));
   const [showArchived, setShowArchived] = useState(false);
   const habits = useQuery({ queryKey: queryKeys.habits, queryFn: habitsApi.list });
 
@@ -134,10 +138,10 @@ export function HabitsPage() {
       {habits.isPending && <Skeleton className="h-48" />}
       {habits.isError && <p className="text-sm text-destructive">{errorMessage(habits.error)}</p>}
       {habits.data && active.length === 0 && (
-        <p className="glass rounded-panel p-5 text-sm text-muted-foreground">
-          No habits yet. Start with one you can do on a busy day, such as a ten-minute walk or a
-          glass of water with breakfast.
-        </p>
+        <EmptyState Icon={Repeat} title="No habits yet">
+          Start with one you can do on a busy day, such as a ten-minute walk or a glass of water
+          with breakfast.
+        </EmptyState>
       )}
       {active.length > 0 && (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Habits">
@@ -231,7 +235,7 @@ export function HabitsPage() {
                   className="h-2 rounded-full bg-surface"
                 >
                   <div
-                    className="h-full rounded-full bg-primary"
+                    className="h-full origin-left animate-grow-x rounded-full bg-success"
                     style={{
                       width: `${h.week.target ? Math.min(100, (h.week.done / h.week.target) * 100) : 0}%`,
                     }}
@@ -413,7 +417,7 @@ function Achievements() {
                   className="h-1.5 rounded-full bg-surface"
                 >
                   <div
-                    className="h-full rounded-full bg-primary/70"
+                    className="h-full origin-left animate-grow-x rounded-full bg-success/70"
                     style={{ width: `${Math.round((a.current / a.target) * 100)}%` }}
                   />
                 </div>

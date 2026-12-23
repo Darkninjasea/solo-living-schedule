@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router';
 import { LayoutGrid } from 'lucide-react';
 import { cn } from '@sls/ui';
 import { MODULE_ICONS } from './module-icons';
+import { preloadPath } from '../pages/registry';
 import { useUiStore } from '../stores/ui';
 import { useAccess } from '../hooks/useAccess';
 import { PARTNER_NAV } from './partner-nav';
@@ -33,8 +34,8 @@ function TabIcon({ active, children }: { active: boolean; children: ReactNode })
   return (
     <span
       className={cn(
-        'grid h-7 w-12 place-items-center rounded-full transition-[background-color,box-shadow] duration-150 [&_svg]:size-[18px]',
-        active && 'bg-surface text-primary',
+        'grid h-7 w-12 place-items-center rounded-full transition-[background-color,transform] duration-(--duration-base) ease-spring [&_svg]:size-[18px]',
+        active && 'scale-105 bg-primary/15 text-primary',
       )}
     >
       {children}
@@ -65,6 +66,7 @@ export function BottomNav() {
             key={t.id}
             to={t.to}
             end={t.end}
+            onTouchStart={() => preloadPath(t.to)}
             className={({ isActive }) => tabClass(isActive)}
           >
             {({ isActive }) => (

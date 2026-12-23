@@ -1,11 +1,9 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, Suspense, useContext, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { TriangleAlert } from 'lucide-react';
 import {
-  PHASES,
   formatDateTime,
   formatRelative,
-  getModule,
   getWidgetDefinition,
   todayLocal,
   type AccountSecurityWidgetData,
@@ -13,13 +11,11 @@ import {
   type DashboardWidgetPayload,
   type DashboardWidgetSize,
 } from '@sls/shared';
-import {
-  DailySummaryContent,
-  PartnerActivityContent,
-  SharedExpensesContent,
-  WellnessWeekContent,
-} from './v2-widgets';
-import { Badge, cn } from '@sls/ui';
+import { DailySummaryContent } from './v2-widgets';
+import { Skeleton, cn } from '@sls/ui';
+import { SectionBoundary } from '../../components/SectionBoundary';
+import { useNear } from '../../hooks/useNear';
+import { lazyPart } from '../../lib/lazy-part';
 import type { WidgetSpan } from './arrange';
 import { WIDGET_ICONS } from './widget-icons';
 import {
@@ -28,21 +24,58 @@ import {
   WeeklyProductivityContent,
   WidgetLink,
 } from './daily-widgets';
-import {
-  DailyAllowanceContent,
-  MonthlyBudgetContent,
-  SavingsProgressContent,
-  UpcomingBillsContent,
-} from './finance-widgets';
-import {
-  HabitsContent,
-  HouseholdContent,
-  NutritionTodayContent,
-  PlannedMealsContent,
-  SleepContent,
-  SuggestionsContent,
-  WellnessContent,
-} from './kitchen-widgets';
+
+type ContentProps<K extends DashboardWidgetId> = {
+  data: Extract<DashboardWidgetPayload, { id: K; status: 'ready' }>['data'];
+};
+
+/* Card contents that start below the first screen are downloaded when they come near it. */
+const finance = () => import('./finance-widgets');
+const DailyAllowanceContent = lazyPart<ContentProps<'daily-allowance'>>(
+  finance,
+  'DailyAllowanceContent',
+);
+const MonthlyBudgetContent = lazyPart<ContentProps<'monthly-budget'>>(
+  finance,
+  'MonthlyBudgetContent',
+);
+const UpcomingBillsContent = lazyPart<ContentProps<'upcoming-bills'>>(
+  finance,
+  'UpcomingBillsContent',
+);
+const SavingsProgressContent = lazyPart<ContentProps<'savings-progress'>>(
+  finance,
+  'SavingsProgressContent',
+);
+
+const kitchen = () => import('./kitchen-widgets');
+const HabitsContent = lazyPart<ContentProps<'habit-completion'>>(kitchen, 'HabitsContent');
+const HouseholdContent = lazyPart<ContentProps<'household-reminders'>>(kitchen, 'HouseholdContent');
+const NutritionTodayContent = lazyPart<ContentProps<'nutrition-today'>>(
+  kitchen,
+  'NutritionTodayContent',
+);
+const PlannedMealsContent = lazyPart<ContentProps<'planned-meals'>>(kitchen, 'PlannedMealsContent');
+const SleepContent = lazyPart<ContentProps<'sleep-summary'>>(kitchen, 'SleepContent');
+const SuggestionsContent = lazyPart<ContentProps<'smart-suggestions'>>(
+  kitchen,
+  'SuggestionsContent',
+);
+const WellnessContent = lazyPart<ContentProps<'wellness-reminders'>>(kitchen, 'WellnessContent');
+
+const together = () => import('./together-widgets');
+const PartnerActivityContent = lazyPart<ContentProps<'partner-activity'>>(
+  together,
+  'PartnerActivityContent',
+);
+const SharedExpensesContent = lazyPart<ContentProps<'shared-expenses'>>(
+  together,
+  'SharedExpensesContent',
+);
+const WellnessWeekContent = lazyPart<ContentProps<'wellness-week'>>(
+  together,
+  'WellnessWeekContent',
+);
 
 const TWO_COLUMNS: Record<number, string> = { 1: 'sm:col-span-1', 2: 'sm:col-span-2' };
 const FOUR_COLUMNS: Record<number, string> = {
@@ -53,9 +86,31 @@ const FOUR_COLUMNS: Record<number, string> = {
 };
 
 /** V2: the size the person chose for the widget being drawn (its default otherwise). */
-const SizeContext = createContext<{ size: DashboardWidgetSize | null; span?: WidgetSpan }>({
+const SizeContext = createContext<{
+  size: DashboardWidgetSize | null;
+  span?: WidgetSpan;
+  /** On the first screen: drawn at once, never deferred. */
+  eager: boolean;
+}>({
   size: null,
+  eager: true,
 });
+
+/** Holds the card's place until its contents are near the screen, then loads them. */
+function Contents({ children }: { children: ReactNode }) {
+  const { eager } = useContext(SizeContext);
+  const { ref, near } = useNear<HTMLDivElement>(eager);
+  const placeholder = <Skeleton className="h-28" />;
+  return (
+    <div ref={ref} className={near ? undefined : 'min-h-28'}>
+      {near && (
+        <SectionBoundary>
+          <Suspense fallback={placeholder}>{children}</Suspense>
+        </SectionBoundary>
+      )}
+    </div>
+  );
+}
 
 function LiveWidgetFrame({
   id,
@@ -71,13 +126,13 @@ function LiveWidgetFrame({
 }) {
   const def = getWidgetDefinition(id);
   const Icon = WIDGET_ICONS[id];
-  const { size, span } = useContext(SizeContext);
+  const { size, span, eager } = useContext(SizeContext);
   return (
     <section
       aria-labelledby={`widget-${id}`}
       className={cn(
         '@container flex min-w-0 flex-col',
-        plain ? 'px-1 py-2 sm:px-2' : 'glass-spot rounded-panel p-4 sm:p-6',
+        plain ? 'px-1 py-2 sm:px-2' : ['glass-spot rounded-panel p-4 sm:p-6', !eager && 'reveal'],
         span && [TWO_COLUMNS[span.two], FOUR_COLUMNS[span.four]],
       )}
       data-size={size ?? def.size}
@@ -92,7 +147,9 @@ function LiveWidgetFrame({
         </h2>
         {action && <div className="ml-auto shrink-0">{action}</div>}
       </header>
-      <div className={cn('flex-1', plain ? 'mt-2' : 'mt-4')}>{children}</div>
+      <div className={cn('flex-1', plain ? 'mt-2' : 'mt-4')}>
+        <Contents>{children}</Contents>
+      </div>
     </section>
   );
 }
@@ -152,14 +209,16 @@ export function LiveWidget({
   now,
   size,
   span,
+  eager = true,
 }: {
   payload: DashboardWidgetPayload;
   now: Date;
   size?: DashboardWidgetSize;
   span?: WidgetSpan;
+  eager?: boolean;
 }) {
   return (
-    <SizeContext.Provider value={{ size: size ?? null, span }}>
+    <SizeContext.Provider value={{ size: size ?? null, span, eager }}>
       <WidgetBody payload={payload} now={now} />
     </SizeContext.Provider>
   );
@@ -332,29 +391,4 @@ function WidgetBody({ payload, now }: { payload: DashboardWidgetPayload; now: Da
         </LiveWidgetFrame>
       );
   }
-}
-
-/** A widget whose module has not been built yet. Shows what it will hold — never numbers. */
-export function DormantWidget({ id }: { id: DashboardWidgetId }) {
-  const def = getWidgetDefinition(id);
-  const module = getModule(def.sourceModule);
-  const Icon = WIDGET_ICONS[id];
-  return (
-    <Link
-      to={module.path}
-      className="group flex flex-col gap-2 rounded-panel border border-dashed border-border px-4 py-3 transition-colors duration-150 hover:border-primary/40 hover:bg-card/40 sm:py-4"
-    >
-      <div className="flex items-center gap-2.5">
-        <Icon aria-hidden className="size-4 text-muted-foreground group-hover:text-primary" />
-        <h3 className="text-sm font-medium">{def.title}</h3>
-        <Badge variant="outline" className="ml-auto">
-          Phase {def.phase}
-        </Badge>
-      </div>
-      <p className="hidden text-sm leading-snug text-muted-foreground sm:block">
-        {def.description}
-      </p>
-      <p className="sr-only">Arrives with {PHASES[def.phase]}.</p>
-    </Link>
-  );
 }

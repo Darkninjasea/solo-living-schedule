@@ -190,6 +190,20 @@ function scheduleToForm(s: ScheduleDTO): FormState {
   };
 }
 
+/** The same event on another date: one-time, with its own steps, so nothing links back. */
+function copyToForm(s: ScheduleDTO, date: string): FormState {
+  const form = scheduleToForm(s);
+  return {
+    ...form,
+    startDate: date,
+    endDate: addDays(date, Math.max(0, diffDays(form.startDate, form.endDate))),
+    repeat: 'none',
+    weekdays: [weekdayOf(date)],
+    until: addDays(date, 30),
+    steps: form.steps.map(({ key, title, durationMinutes }) => ({ key, title, durationMinutes })),
+  };
+}
+
 function toPayload(f: FormState) {
   const recurrence =
     f.repeat === 'none'
@@ -235,7 +249,13 @@ function toPayload(f: FormState) {
 }
 
 export type EventDialogState =
-  { mode: 'create'; defaults: EventDialogDefaults } | { mode: 'edit'; schedule: ScheduleDTO };
+  | {
+      mode: 'create';
+      defaults: EventDialogDefaults;
+      /** Start from a copy of this one, on the default date, once. */
+      copyOf?: ScheduleDTO;
+    }
+  | { mode: 'edit'; schedule: ScheduleDTO };
 
 export function EventDialog({
   state,
@@ -266,7 +286,11 @@ function EventDialogBody({ state, onClose }: { state: EventDialogState; onClose:
   const { guard, conflictDialog } = useConflictGuard();
   const { errors, validate, fromServer } = useFormErrors();
   const [form, setForm] = useState<FormState>(() =>
-    state.mode === 'edit' ? scheduleToForm(state.schedule) : defaultsToForm(state.defaults),
+    state.mode === 'edit'
+      ? scheduleToForm(state.schedule)
+      : state.copyOf
+        ? copyToForm(state.copyOf, state.defaults.date)
+        : defaultsToForm(state.defaults),
   );
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);

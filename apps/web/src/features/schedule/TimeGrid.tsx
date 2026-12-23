@@ -9,8 +9,13 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { TriangleAlert } from 'lucide-react';
-import { layoutLanes, minutesIntoLocalDay, type OccurrenceDTO } from '@sls/shared';
+import { Check, TriangleAlert } from 'lucide-react';
+import {
+  ACTIVITY_STATUS_LABELS,
+  layoutLanes,
+  minutesIntoLocalDay,
+  type OccurrenceDTO,
+} from '@sls/shared';
 import { cn } from '@sls/ui';
 import { PrivateBadge } from '../partner/sharing';
 import {
@@ -63,7 +68,7 @@ function EventBlock({
   });
   const conflict = occ.conflictsWith.length > 0;
   const width = 100 / lanes;
-  const label = `${occ.title}, ${formatTimeRange(occ)}${conflict ? ', overlaps another item' : ''}${occ.routine ? `, ${occ.routine.completedCount} of ${occ.routine.totalCount} steps done` : ''}`;
+  const label = `${occ.title}, ${formatTimeRange(occ)}${conflict ? ', overlaps another item' : ''}${occ.routine ? `, ${occ.routine.completedCount} of ${occ.routine.totalCount} steps done` : ''}${occ.status === 'PENDING' ? '' : `, ${ACTIVITY_STATUS_LABELS[occ.status].toLowerCase()}`}`;
 
   return (
     <button
@@ -88,23 +93,27 @@ function EventBlock({
       }}
       className={cn(
         'absolute z-10 flex touch-manipulation flex-col overflow-hidden rounded-[8px] border-l-[3px] border-[var(--event)] px-2 py-1 text-left text-xs',
-        'bg-[color-mix(in_oklab,var(--event)_20%,#101B2D)] text-foreground transition-shadow hover:shadow-glow focus-visible:z-20',
+        'bg-[color-mix(in_oklab,var(--event)_20%,var(--color-card))] text-foreground shadow-[inset_0_1px_0_rgb(214_232_255/0.08)] transition-[box-shadow,opacity] duration-(--duration-micro) hover:shadow-glow focus-visible:z-20',
         conflict && 'ring-1 ring-warning/70',
+        occ.status !== 'PENDING' && 'opacity-60',
         isDragging && 'z-30 cursor-grabbing opacity-90 shadow-glow',
       )}
     >
       <span className="flex items-center gap-1 font-medium">
         {conflict && <TriangleAlert aria-hidden className="size-3 shrink-0 text-warning" />}
         <PrivateBadge visibility={occ.visibility} compact />
-        <span className="truncate">{occ.title}</span>
-      </span>
-      {height >= 34 && (
-        <span className="truncate text-[0.6875rem] text-muted-foreground">
-          {formatTimeRange(occ)}
+        {occ.status === 'COMPLETED' && (
+          <Check aria-hidden className="size-3 shrink-0 text-success" strokeWidth={3} />
+        )}
+        <span className={cn('truncate', occ.status === 'CANCELLED' && 'line-through')}>
+          {occ.title}
         </span>
+      </span>
+      {height >= 40 && (
+        <span className="truncate text-xs text-muted-foreground">{formatTimeRange(occ)}</span>
       )}
       {occ.routine && height >= 50 && (
-        <span className="text-[0.6875rem] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {occ.routine.completedCount}/{occ.routine.totalCount} steps
         </span>
       )}
@@ -184,9 +193,10 @@ function DayColumn({
       {isToday && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-primary shadow-glow"
+          className="pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-[linear-gradient(90deg,var(--color-primary),rgb(101_217_255/0.35))] transition-[top] duration-(--duration-slow) motion-reduce:transition-none"
           style={{ top: minutesIntoLocalDay(now) * PX_PER_MIN }}
         >
+          <span className="absolute -top-[5px] -left-[5px] size-3 animate-now rounded-full bg-primary" />
           <span className="absolute -top-[5px] -left-[5px] size-3 rounded-full bg-primary" />
         </div>
       )}
@@ -240,7 +250,7 @@ export function TimeGrid({
       <div className="glass overflow-hidden rounded-shell">
         {/* Day headers and all-day items */}
         <div className="grid border-b border-border" style={{ gridTemplateColumns: columns }}>
-          <div className="px-2 py-3 text-[0.6875rem] text-muted-foreground">All day</div>
+          <div className="px-2 py-3 text-xs text-muted-foreground">All day</div>
           {days.map((day) => {
             const isToday = day === today;
             return (
@@ -273,7 +283,7 @@ export function TimeGrid({
                       onClick={() => handlers.onOpen(occ)}
                       style={eventColorStyle(occ)}
                       data-testid="calendar-event"
-                      className="truncate rounded-[6px] border-l-[3px] border-[var(--event)] bg-[color-mix(in_oklab,var(--event)_20%,#101B2D)] px-1.5 py-0.5 text-left text-[0.6875rem] font-medium"
+                      className="truncate rounded-[6px] border-l-[3px] border-[var(--event)] bg-[color-mix(in_oklab,var(--event)_20%,var(--color-card))] px-1.5 py-0.5 text-left text-xs font-medium"
                     >
                       {occ.title}
                     </button>
@@ -293,7 +303,7 @@ export function TimeGrid({
               {HOURS.slice(1).map((h) => (
                 <span
                   key={h}
-                  className="absolute right-2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground tabular"
+                  className="absolute right-2 -translate-y-1/2 text-xs text-muted-foreground tabular"
                   style={{ top: h * HOUR_HEIGHT }}
                 >
                   {hourLabel(h)}

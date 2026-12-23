@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   APP_LOCALE,
+  formatPeso,
   formatLongDate,
   getGreeting,
   getZonedParts,
@@ -11,6 +12,7 @@ import {
   type ScheduleTodayWidgetData,
 } from '@sls/shared';
 import { cn } from '@sls/ui';
+import { AnimatedNumber } from '../../components/AnimatedNumber';
 import type { HeroFigure } from './arrange';
 import { formatTimeRange } from '../schedule/calendar-utils';
 
@@ -102,7 +104,7 @@ export function TodayDial({
         <defs>
           <radialGradient id="dial-face" cx="50%" cy="38%" r="62%">
             <stop offset="0" stopColor="#182A40" stopOpacity="0.85" />
-            <stop offset="1" stopColor="#0B1220" stopOpacity="0.9" />
+            <stop offset="1" stopColor="var(--color-background)" stopOpacity="0.9" />
           </radialGradient>
           <linearGradient
             id="dial-hand"
@@ -207,7 +209,14 @@ export function TodayDial({
           strokeLinecap="round"
         />
         <circle cx={nx} cy={ny} r="26" fill="url(#dial-glow)" />
-        <circle cx={nx} cy={ny} r="7" fill="#F3F7FC" stroke="#0B1220" strokeWidth="2.5" />
+        <circle
+          cx={nx}
+          cy={ny}
+          r="7"
+          fill="#F3F7FC"
+          stroke="var(--color-background)"
+          strokeWidth="2.5"
+        />
       </svg>
       <div className="absolute inset-0 grid place-items-center">{clock}</div>
     </div>
@@ -351,8 +360,8 @@ export function DayHero({
         {actions}
       </div>
 
-      <div className="glass mt-6 overflow-hidden rounded-shell">
-        <div className="flex items-center justify-between gap-4 p-4 sm:gap-8 sm:p-8">
+      <div className="glass-spot mt-6 overflow-hidden rounded-shell">
+        <div className="flex items-center justify-between gap-4 bg-[radial-gradient(34rem_24rem_at_88%_35%,rgb(101_217_255/0.13),transparent_70%)] p-4 sm:gap-8 sm:p-8">
           <div className="min-w-0 flex-1">
             {schedule ? (
               <Upcoming schedule={schedule} now={now} timeZone={timeZone} />
@@ -388,7 +397,7 @@ export function DayHero({
             className="grid grid-cols-2 gap-px border-t border-border bg-border lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none"
           >
             {figures.map((f) => (
-              <li key={f.label} className="flex bg-card max-lg:last:odd:col-span-2">
+              <li key={f.label} className="flex bg-[rgb(13_23_41)] max-lg:last:odd:col-span-2">
                 <Link
                   to={f.to}
                   className="flex min-w-0 flex-1 flex-col px-4 py-3 transition-colors duration-150 -outline-offset-2 hover:bg-surface/60 sm:px-8 sm:py-5"
@@ -401,7 +410,15 @@ export function DayHero({
                       f.tone === 'warning' && 'text-warning',
                     )}
                   >
-                    {f.value}
+                    {f.count ? (
+                      <AnimatedNumber
+                        id={`hero-${f.to}`}
+                        value={f.count.to}
+                        format={f.count.money ? formatPeso : String}
+                      />
+                    ) : (
+                      f.value
+                    )}
                   </span>
                   {f.note && (
                     <span className="mt-0.5 truncate text-xs text-muted-foreground tabular">

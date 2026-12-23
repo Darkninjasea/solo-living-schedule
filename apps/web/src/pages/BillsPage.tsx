@@ -1,3 +1,5 @@
+import { EmptyState } from '../components/EmptyState';
+import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,6 +12,7 @@ import {
   Trash2,
   TriangleAlert,
   Undo2,
+  ReceiptText,
 } from 'lucide-react';
 import {
   BILL_FREQUENCIES,
@@ -97,6 +100,7 @@ export function BillsPage() {
   const qc = useQueryClient();
   const [showArchived, setShowArchived] = useState(false);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  useNewFromLink(() => setDialog({ kind: 'edit', bill: null }));
   const status = showArchived ? 'all' : 'active';
   const bills = useQuery({
     queryKey: queryKeys.bills(status),
@@ -196,10 +200,10 @@ export function BillsPage() {
       {bills.isError && <p className="text-sm text-destructive">{errorMessage(bills.error)}</p>}
       {bills.isPending && <Skeleton className="h-48" />}
       {bills.data && active.length === 0 && (
-        <div className="glass rounded-panel p-6 text-sm text-muted-foreground">
-          No bills yet. Add rent, electricity, water or a subscription to get reminders before
-          they're due and to reserve them in your budget.
-        </div>
+        <EmptyState Icon={ReceiptText} title="No bills yet">
+          Add rent, electricity, water or a subscription to get reminders before they're due and to
+          reserve them in your budget.
+        </EmptyState>
       )}
 
       {GROUPS.map((g) => {

@@ -30,7 +30,7 @@ export function PartnerStrip() {
       aria-label={`From ${name}`}
       className="glass flex flex-wrap items-center gap-3 rounded-panel px-5 py-3"
     >
-      <span className="icon-chip grid size-8 place-items-center rounded-[9px]">
+      <span className="icon-chip grid size-8 place-items-center rounded-control">
         <NotebookPen aria-hidden className="size-4" />
       </span>
       <p className="min-w-0 flex-1 text-sm">

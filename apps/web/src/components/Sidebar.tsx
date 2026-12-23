@@ -1,14 +1,10 @@
-import { NavLink, useNavigate } from 'react-router';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { NavLink, useLocation } from 'react-router';
 import { LogOut } from 'lucide-react';
-import {
-  MODULE_GROUP_LABELS,
-  MODULES,
-  PHASES,
-  type AppModule,
-  type ModuleGroup,
-} from '@sls/shared';
-import { Button, cn, toast } from '@sls/ui';
-import { useLogout, useMe } from '../hooks/useAuth';
+import { MODULE_GROUP_LABELS, MODULES, type ModuleGroup } from '@sls/shared';
+import { Button, cn } from '@sls/ui';
+import { useMe } from '../hooks/useAuth';
+import { useSignOut } from '../hooks/useSignOut';
 import { IS_CLAUDE, IS_DEVICE } from '../services/platform';
 import { BrandMark } from './BrandMark';
 import { Avatar } from '../features/account/Avatar';
@@ -16,6 +12,7 @@ import { SpaceSwitcher } from '../features/account/SpaceSwitcher';
 import { MODULE_ICONS } from './module-icons';
 import { useUnreadCount } from '../features/notifications/useNotifications';
 import { useAccess } from '../hooks/useAccess';
+import { preloadPath } from '../pages/registry';
 import {
   OWNER_SHARED_NAV,
   PARTNER_FINANCE_NAV,
@@ -26,14 +23,19 @@ import {
   type NavEntry,
 } from './partner-nav';
 
-function UnreadBadge() {
+function UnreadBadge({ collapsed }: { collapsed: boolean }) {
   const unread = useUnreadCount();
   const count = unread.data ?? 0;
   if (count === 0) return null;
   return (
     <span
       data-testid="unread-badge"
-      className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-semibold text-primary-foreground tabular"
+      className={cn(
+        'rounded-full bg-primary text-center font-semibold text-primary-foreground tabular',
+        collapsed
+          ? 'absolute top-1 right-2 size-2.5 text-[0px]'
+          : 'ml-auto min-w-5 px-1.5 text-xs leading-5',
+      )}
     >
       <span aria-hidden>{count > 99 ? '99+' : count}</span>
       <span className="sr-only">{count} unread</span>
@@ -52,69 +54,34 @@ const GROUP_ORDER: ModuleGroup[] = [
   'system',
 ];
 
-function NavItem({ module, onNavigate }: { module: AppModule; onNavigate?: () => void }) {
-  const Icon = MODULE_ICONS[module.id];
-  const planned = module.status === 'planned';
+function NavItem({
+  entry,
+  collapsed,
+  onNavigate,
+}: {
+  entry: NavEntry;
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  const { Icon, to, label } = entry;
+  const preload = () => preloadPath(to);
   return (
     <li>
       <NavLink
-        to={module.path}
-        end={module.path === '/'}
-        onClick={onNavigate}
-        aria-label={planned ? `${module.label}, planned for phase ${module.phase}` : undefined}
-        className={({ isActive }) =>
-          cn(
-            'group relative flex h-9 items-center pointer-coarse:h-11 gap-3 rounded-control px-3 text-sm transition-[background-color,color,box-shadow] duration-150',
-            isActive
-              ? 'bg-surface font-medium text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary'
-              : planned
-                ? 'text-muted-foreground/65 hover:bg-[rgb(243_247_252/0.04)] hover:text-muted-foreground'
-                : 'text-muted-foreground hover:bg-surface/60 hover:text-foreground',
-          )
-        }
-      >
-        {({ isActive }) => (
-          <>
-            <Icon
-              aria-hidden
-              className={cn(
-                'size-4 shrink-0 transition-colors',
-                isActive ? 'text-primary' : 'group-hover:text-foreground',
-              )}
-            />
-            <span className="truncate">{module.label}</span>
-            {planned && (
-              <span
-                aria-hidden
-                title={`Planned for Phase ${module.phase}: ${PHASES[module.phase]}`}
-                className="ml-auto grid size-5 place-items-center rounded-full border border-border text-xs text-muted-foreground/80 tabular"
-              >
-                {module.phase}
-              </span>
-            )}
-            {module.id === 'notifications' && <UnreadBadge />}
-          </>
-        )}
-      </NavLink>
-    </li>
-  );
-}
-
-/** A navigation link that is not one of the specification's modules (partner areas). */
-function EntryItem({ entry, onNavigate }: { entry: NavEntry; onNavigate?: () => void }) {
-  const { Icon } = entry;
-  return (
-    <li>
-      <NavLink
-        to={entry.to}
+        to={to}
         end={entry.end}
         onClick={onNavigate}
+        onPointerEnter={preload}
+        onFocus={preload}
+        onTouchStart={preload}
+        title={collapsed ? label : undefined}
         className={({ isActive }) =>
           cn(
-            'group relative flex h-9 items-center pointer-coarse:h-11 gap-3 rounded-control px-3 text-sm transition-[background-color,color,box-shadow] duration-150',
+            'group relative flex h-9 items-center gap-3 rounded-control px-3 text-sm transition-colors duration-(--duration-micro) pointer-coarse:h-11',
+            collapsed && 'justify-center px-0',
             isActive
-              ? 'bg-surface font-medium text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary'
-              : 'text-muted-foreground hover:bg-surface/60 hover:text-foreground',
+              ? 'font-medium text-foreground'
+              : 'text-muted-foreground hover:bg-surface/50 hover:text-foreground',
           )
         }
       >
@@ -123,12 +90,12 @@ function EntryItem({ entry, onNavigate }: { entry: NavEntry; onNavigate?: () => 
             <Icon
               aria-hidden
               className={cn(
-                'size-4 shrink-0 transition-colors',
-                isActive ? 'text-primary' : 'group-hover:text-foreground',
+                'size-[1.125rem] shrink-0 transition-[color,transform] duration-(--duration-base) ease-spring group-hover:scale-110',
+                isActive && 'text-primary',
               )}
             />
-            <span className="truncate">{entry.label}</span>
-            {entry.id === 'notifications' && <UnreadBadge />}
+            <span className={collapsed ? 'sr-only' : 'truncate'}>{label}</span>
+            {entry.id === 'notifications' && <UnreadBadge collapsed={collapsed} />}
           </>
         )}
       </NavLink>
@@ -136,120 +103,146 @@ function EntryItem({ entry, onNavigate }: { entry: NavEntry; onNavigate?: () => 
   );
 }
 
-function PartnerModules({ onNavigate }: { onNavigate?: () => void }) {
-  const { ownerName, can } = useAccess();
-  const main = PARTNER_NAV.slice(0, 5);
-  const tail = PARTNER_NAV.slice(5);
-  const shared = [
-    SHARED_EXPENSES_NAV,
-    ...(can('finance.manage') ? [PARTNER_FINANCE_NAV] : []),
-    ...PARTNER_MODULE_NAV.filter((e) => can(e.permission)),
-  ];
-  const group = (title: string, entries: readonly NavEntry[], first = false) => (
-    <div className={first ? undefined : 'mt-4'}>
-      <p className="px-3 pb-1.5 text-xs font-medium tracking-[0.01em] text-muted-foreground">
-        {title}
-      </p>
-      <ul className="flex flex-col gap-0.5">
-        {entries.map((entry) => (
-          <EntryItem key={entry.id} entry={entry} onNavigate={onNavigate} />
-        ))}
-      </ul>
-    </div>
-  );
-  return (
-    <div>
-      {group(`Helping ${ownerName}`, main, true)}
-      {shared.length > 0 && group('Shared with you', shared)}
-      {group('You', tail)}
-    </div>
-  );
+interface Group {
+  title: string;
+  entries: NavEntry[];
 }
 
-export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function useGroups(): Group[] {
+  const { isPartner, ownerName, access, can } = useAccess();
+  const me = useMe();
+  if (isPartner) {
+    return [
+      { title: `Helping ${ownerName}`, entries: PARTNER_NAV.slice(0, 5) },
+      {
+        title: 'Shared with you',
+        entries: [
+          SHARED_EXPENSES_NAV,
+          ...(can('finance.manage') ? [PARTNER_FINANCE_NAV] : []),
+          ...PARTNER_MODULE_NAV.filter((e) => can(e.permission)),
+        ],
+      },
+      { title: 'You', entries: PARTNER_NAV.slice(5) },
+    ];
+  }
+  const connected = Boolean(access.partner || me.data?.partnerOf);
+  return GROUP_ORDER.map((group) => ({
+    title: MODULE_GROUP_LABELS[group],
+    entries: [
+      ...MODULES.filter((m) => m.group === group && !(IS_CLAUDE && m.serverOnly)).map((m) => ({
+        id: m.id,
+        to: m.path,
+        label: m.label,
+        short: m.label,
+        Icon: MODULE_ICONS[m.id],
+        end: m.path === '/',
+      })),
+      ...(group === 'overview' && connected ? [TOGETHER_NAV] : []),
+      ...(group === 'daily' && access.partner ? [OWNER_SHARED_NAV] : []),
+      ...(group === 'money' && connected ? [SHARED_EXPENSES_NAV] : []),
+    ],
+  }));
+}
+
+/** The lit marker behind the current page: one element that slides, not one per link. */
+function useMarker(collapsed: boolean, layoutKey: string) {
+  const nav = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  const [box, setBox] = useState<{ top: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    const link = nav.current?.querySelector<HTMLElement>('a[aria-current="page"]');
+    const next = link ? { top: link.offsetTop, height: link.offsetHeight } : null;
+    link?.scrollIntoView({ block: 'nearest' });
+    setBox((b) => (b?.top === next?.top && b?.height === next?.height ? b : next));
+  }, [pathname, collapsed, layoutKey]);
+  return { nav, box };
+}
+
+export function SidebarContent({
+  onNavigate,
+  collapsed = false,
+}: {
+  onNavigate?: () => void;
+  collapsed?: boolean;
+}) {
   const { isPartner, access } = useAccess();
   const me = useMe();
-  const logout = useLogout();
-  const navigate = useNavigate();
-
-  const handleSignOut = () => {
-    logout.mutate(undefined, {
-      onSuccess: () => toast.success('Signed out'),
-      onSettled: () => navigate('/welcome', { replace: true }),
-    });
-  };
+  const { signOut, pending } = useSignOut();
+  const groups = useGroups();
+  const { nav, box } = useMarker(
+    collapsed,
+    groups.map((g) => g.entries.map((e) => e.id).join()).join(),
+  );
 
   return (
     <div className="flex h-full flex-col">
-      <div className="px-5 pt-5 pb-4">
-        <BrandMark />
-        <SpaceSwitcher className="mt-4" />
+      <div className={cn('flex h-16 shrink-0 items-center', collapsed ? 'justify-center' : 'px-5')}>
+        <BrandMark compact={collapsed} />
       </div>
+      {!collapsed && <SpaceSwitcher className="mx-4 mb-2" />}
 
       <nav
         aria-label="Modules"
-        className="flex-1 overflow-y-auto px-3 pt-4 pb-4 [scrollbar-width:thin]"
+        className="flex-1 overflow-x-hidden overflow-y-auto px-3 pt-2 pb-4 [scrollbar-width:thin]"
       >
-        {isPartner ? (
-          <PartnerModules onNavigate={onNavigate} />
-        ) : (
-          <>
-            {GROUP_ORDER.map((group) => {
-              const items = MODULES.filter(
-                (m) => m.group === group && !(IS_CLAUDE && m.serverOnly),
-              );
-              return (
-                <div key={group} className="mt-4 first:mt-0">
-                  <p className="px-3 pb-1.5 text-xs font-medium tracking-[0.01em] text-muted-foreground">
-                    {MODULE_GROUP_LABELS[group]}
-                  </p>
-                  <ul className="flex flex-col gap-0.5">
-                    {items.map((module) => (
-                      <NavItem key={module.id} module={module} onNavigate={onNavigate} />
-                    ))}
-                    {group === 'overview' && (access.partner || me.data?.partnerOf) && (
-                      <EntryItem entry={TOGETHER_NAV} onNavigate={onNavigate} />
-                    )}
-                    {group === 'daily' && access.partner && (
-                      <EntryItem entry={OWNER_SHARED_NAV} onNavigate={onNavigate} />
-                    )}
-                    {group === 'money' && (access.partner || me.data?.partnerOf) && (
-                      <EntryItem entry={SHARED_EXPENSES_NAV} onNavigate={onNavigate} />
-                    )}
-                  </ul>
-                </div>
-              );
-            })}
-            <p className="mt-5 px-3 text-xs leading-relaxed text-muted-foreground">
-              A number marks a module still being built, and the phase it arrives in.
-            </p>
-          </>
-        )}
+        {/* offsetTop is measured from here */}
+        <div ref={nav} className="relative">
+          {box && (
+            <span
+              aria-hidden
+              className="absolute inset-x-0 top-0 rounded-control bg-[linear-gradient(90deg,rgb(101_217_255/0.17),rgb(126_162_255/0.05))] shadow-[inset_0_0_0_1px_rgb(101_217_255/0.2)] transition-transform duration-(--duration-panel) ease-out-soft before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary"
+              style={{ height: box.height, transform: `translateY(${box.top}px)` }}
+            />
+          )}
+          {groups.map((group) => (
+            <div key={group.title} className={collapsed ? 'mt-2 first:mt-0' : 'mt-4 first:mt-0'}>
+              {collapsed ? (
+                <hr className="mx-3 mb-2 border-border first:hidden" />
+              ) : (
+                <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">
+                  {group.title}
+                </p>
+              )}
+              <ul className="flex flex-col gap-0.5">
+                {group.entries.map((entry) => (
+                  <NavItem
+                    key={entry.id}
+                    entry={entry}
+                    collapsed={collapsed}
+                    onNavigate={onNavigate}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       </nav>
 
-      <div className="border-t border-border px-4 py-4">
-        <div className="flex items-center gap-3">
+      <div className={cn('border-t border-border py-3', collapsed ? 'px-2' : 'px-4')}>
+        <div className={cn('flex items-center gap-3', collapsed && 'flex-col gap-2')}>
           <Avatar name={me.data?.user.displayName ?? ''} url={me.data?.user.avatarUrl} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{me.data?.user.displayName}</p>
-            <p className="truncate text-xs text-muted-foreground">
-              {IS_DEVICE
-                ? 'Saved on this device'
-                : IS_CLAUDE
-                  ? 'Saved in your Claude account'
-                  : isPartner
-                    ? `Helping ${access.ownerName}`
-                    : me.data?.user.username
-                      ? `@${me.data.user.username}`
-                      : me.data?.user.email}
-            </p>
-          </div>
+          {!collapsed && (
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{me.data?.user.displayName}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {IS_DEVICE
+                  ? 'Saved on this device'
+                  : IS_CLAUDE
+                    ? 'Saved in your Claude account'
+                    : isPartner
+                      ? `Helping ${access.ownerName}`
+                      : me.data?.user.username
+                        ? `@${me.data.user.username}`
+                        : me.data?.user.email}
+              </p>
+            </div>
+          )}
           {!IS_CLAUDE && (
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={handleSignOut}
-              disabled={logout.isPending}
+              onClick={signOut}
+              disabled={pending}
               aria-label="Sign out"
               title="Sign out"
             >

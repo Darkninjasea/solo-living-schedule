@@ -24,13 +24,7 @@ export function Separator({
 }
 
 export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      aria-hidden
-      className={cn('animate-pulse rounded-control bg-surface/70', className)}
-      {...props}
-    />
-  );
+  return <div aria-hidden className={cn('skeleton rounded-panel', className)} {...props} />;
 }
 
 export function Spinner({ className, label = 'Loading' }: { className?: string; label?: string }) {

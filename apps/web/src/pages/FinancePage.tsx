@@ -1,3 +1,5 @@
+import { useSearchParams } from 'react-router';
+import { useNewFromLink } from '../hooks/useNewFromLink';
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Plus, Search, Users } from 'lucide-react';
@@ -39,16 +41,22 @@ export function FinancePage() {
   const qc = useQueryClient();
   const { isPartner, ownerName, access } = useAccess();
   const options = useFinanceOptions();
-  const [month, setMonth] = useState(currentMonth);
+  // Search opens a transaction's month with its words already filled in.
+  const [params] = useSearchParams();
+  const [month, setMonth] = useState(() => {
+    const asked = params.get('month');
+    return asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : currentMonth();
+  });
   const [type, setType] = useState<TypeFilter>('ALL');
   const [category, setCategory] = useState('');
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState(() => params.get('q') ?? '');
+  const [query, setQuery] = useState(() => params.get('q') ?? '');
   const [pages, setPages] = useState(1);
   const [dialog, setDialog] = useState<{ tx: TransactionDTO | null; type: TransactionType } | null>(
     null,
   );
   const { start, end } = monthRange(month);
+  useNewFromLink((kind) => setDialog({ tx: null, type: kind === 'income' ? 'INCOME' : 'EXPENSE' }));
 
   useEffect(() => {
     document.title = 'Finance · SOLO LIVING SCHEDULE';

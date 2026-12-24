@@ -18,6 +18,11 @@ test.describe('on a device that can draw it', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 });
+      // Frames are drawn in software here, slowly enough for the scene to give way to the drawn
+      // dial. Even timing, as on a real phone, keeps these tests about signing in.
+      const draw = window.requestAnimationFrame.bind(window);
+      let at = 0;
+      window.requestAnimationFrame = (callback) => draw(() => callback((at += 16)));
     });
   });
 

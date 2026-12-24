@@ -108,6 +108,40 @@ void main() {
   close *= 0.75 + 0.5 * fbm(vec2(az * 170.0, el * 420.0));
   close = mix(uHorizon * mix(0.55, 0.3, uNight), close, smoothstep(-0.003, 0.012, el) * 0.6 + 0.4);
   col = mix(col, close, smoothstep(trees + 0.0007, trees - 0.0007, el));
+  // The city across the water: slender towers with haze at their feet and lit floors after dark.
+  if (el < 0.135) {
+    for (int layer = 0; layer < 3; layer++) {
+      float k = float(layer), n = 92.0 - k * 20.0;
+      float x = az * n + k * 5.3, id = floor(x), fx = fract(x) - 0.5;
+      float core = exp(-pow((az - 0.035 - k * 0.05) * 6.5, 2.0)) + 0.75 * exp(-pow((az + 0.42 + k * 0.03) * 9.0, 2.0)) + 0.8 * exp(-pow((az - 0.42) * 6.0, 2.0));
+      float h1 = hash(vec2(id, k + 3.0)), h2 = hash(vec2(id, k + 17.0));
+      float tall = (0.012 + 0.078 * pow(h1, 2.2) * (0.62 + k * 0.19)) * smoothstep(0.12, 0.75, core);
+      if (tall < 0.0035) continue;
+      float up = el / tall;
+      // Three kinds of tower: stepped, tapered, and a blade with a slanted top.
+      float half_ = h2 < 0.4 ? (up > 0.72 ? 0.2 : up > 0.45 ? 0.3 : 0.4) : h2 < 0.75 ? mix(0.4, 0.17, up * up) : 0.24;
+      float top = h2 < 0.75 ? 1.0 : 0.9 + fx * 0.8;
+      float aa = 0.0008 * n;
+      float body = smoothstep(half_ + aa, half_ - aa, abs(fx)) * smoothstep(top + 0.0008 / tall, top - 0.0008 / tall, up);
+      float spire = h1 > 0.72 ? smoothstep(0.05 + aa, 0.05 - aa, abs(fx)) * smoothstep(1.32, 1.28, up) : 0.0;
+      float on = max(body, spire * 0.8);
+      float side = 0.5 + fx / max(half_, 0.05) * 0.5 * sign(uToward.x - sin(az) + 0.001);
+      vec3 wall = mix(uShade, uHorizon, 0.5 - k * 0.17) * mix(0.55, 0.2, uNight) * mix(0.72, 1.2, side);
+      wall = mix(wall, close * mix(1.1, 1.5, side), 0.6);
+      // Glass floors: a soft sheen by day, windows by night.
+      wall *= 0.92 + 0.16 * step(0.5, fract(el * 330.0));
+      vec2 w = vec2(fx * 9.0, el * 400.0);
+      float lit = step(0.66, hash(floor(w) + id * 3.7 + k)) * smoothstep(0.0, 0.3, fract(w.x)) * smoothstep(1.0, 0.7, fract(w.x)) * step(0.3, fract(w.y));
+      vec3 warm = mix(vec3(1.0, 0.68, 0.36), vec3(0.45, 0.86, 1.0), step(0.55, h2));
+      wall += lit * body * warm * uNight * (0.25 + 0.75 * hash(floor(w) + 9.0)) * (0.45 + k * 0.25);
+      // A line of light down the edge of some.
+      wall += step(0.6, h1) * body * smoothstep(0.045, 0.0, abs(abs(fx) - half_ + 0.03)) * vec3(0.1, 0.75, 1.0) * (0.12 + uNight * 0.75);
+      wall += uSun * pow(g, 5.0) * 0.16 * uPower * (1.0 - uMoon);
+      // Its feet stand in the same shade as the shore, so it belongs to it.
+      wall = mix(close * (1.0 + 0.12 * (2.0 - k)) + lit * body * warm * uNight * 0.3, wall, smoothstep(0.004, 0.03, el));
+      col = mix(col, wall, on * mix(0.8 + k * 0.1, 1.0, max(uNight, smoothstep(0.016, 0.006, el))));
+    }
+  }
   if (uNight > 0.1 && el < 0.014) {
     // Towns: lights gather in clusters along the water and thin out uphill, none in a row.
     for (int i = 0; i < 3; i++) {
@@ -171,11 +205,15 @@ void main() {
   float blur = 0.004 + d * 0.075;
   float lit = smoothstep(uUpTo + blur, uUpTo - blur, at) * smoothstep(-0.004, blur, at);
   float rest = lit * (0.1 + 0.9 * pow(at / max(uUpTo, 0.02), 2.4));
-  float chase = exp(-fract(uHead - at) * 5.2) * 1.7 + 0.22;
+  float chase = exp(-fract(uHead - at) * 5.2) * 0.8 + 0.07;
   float fall = exp(-d * 13.0) * 0.5 + exp(-d * 4.2) * 0.2;
+  // The armour stands proud of this light and keeps its own colour.
+  fall *= mix(1.0, smoothstep(3.3, 3.0, r) * 0.85 + 0.15, uEnergy);
   fall *= smoothstep(4.1, 3.3, r) * smoothstep(1.7, 2.3, r);
   gl_FragColor = vec4(uTint * mix(rest, chase, uEnergy) * fall * uGain, 1.0);
-  #include <colorspace_fragment>
+  #ifdef TONE_MAPPING
+  gl_FragColor.rgb = pow(gl_FragColor.rgb, vec3(0.62)) * 0.78;
+  #endif
 }`;
 
 /**
@@ -270,6 +308,7 @@ uniform sampler2D mirrorSampler, normalSampler;
 uniform float time;
 uniform vec3 sunColor, sunDirection, eye, waterColor, uHaze;
 uniform vec2 uRipples[4];
+uniform vec3 uPulse;
 varying vec4 mirrorCoord;
 varying vec4 worldPosition;
 #include <common>
@@ -296,8 +335,10 @@ void main() {
 
   float away = length(p);
   vec2 outward = p / max(away, 0.001);
+  float pulse = 0.0;
   for (int i = 0; i < 4; i++) {
     float s = away - uRipples[i].x;
+    pulse += exp(-s * s * 9.0) * uRipples[i].y;
     slope += outward * sin(s * 7.0) * exp(-s * s * 1.6) * uRipples[i].y * 0.5;
   }
   // Waves too small to see from here still roughen the mirror.
@@ -333,6 +374,9 @@ void main() {
   float crest = clamp(0.5 + dot(slope, normalize(v.xz)) * 5.0, 0.0, 1.0);
   vec3 body = waterColor * (0.7 + 0.9 * crest) + sunColor * vec3(0.0, 0.014, 0.013) * crest;
   vec3 outgoingLight = mix(body, seen, clamp(fresnel, 0.0, 1.0)) + glitter;
+  // The machine's pulses run out across the surface, broken up by the waves they cross.
+  float broken = smoothstep(-0.03, 0.06, slope.x + slope.y) * 0.8 + 0.2;
+  outgoingLight += uPulse * (pulse * 5.0 * broken + exp(-away * 0.75) * 0.22 * broken);
   outgoingLight = mix(outgoingLight, uHaze, smoothstep(110.0, 700.0, dist) * 0.6);
   gl_FragColor = vec4(outgoingLight, 1.0);
   #include <tonemapping_fragment>

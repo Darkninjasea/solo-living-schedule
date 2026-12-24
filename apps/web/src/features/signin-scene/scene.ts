@@ -72,6 +72,7 @@ import {
   SPILL_VERTEX,
   WATER_FRAGMENT,
 } from './shaders';
+import { createMachine } from './machine';
 import { skyAt } from './sky';
 
 export interface SignInScene {
@@ -98,7 +99,9 @@ export interface SignInSceneOptions {
   onTooSlow: () => void;
 }
 
-const R = 3.1;
+/** Half the ring's width, armour included. The clock is sized from the case inside it. */
+const R = 3.36;
+const CASE = 3.1;
 const CENTER = 3.42;
 const CYAN = new Color('#19dcff');
 const TAU = Math.PI * 2;
@@ -259,7 +262,7 @@ function bezelFace(outer: number, middle: number, size: number, lume: boolean): 
 }
 
 /** A ring turned from a flat outline: [radius, depth] pairs, facing the camera. */
-function turned(outline: Array<[number, number]>, segments = 220): LatheGeometry {
+function turned(outline: Array<[number, number]>, segments: number): LatheGeometry {
   const g = new LatheGeometry(
     [...outline, outline[0]!].map(([x, y]) => new Vector2(x, y)),
     segments,
@@ -355,7 +358,11 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   const waterMaterial = water.material as ShaderMaterial;
   const wu = waterMaterial.uniforms;
   const ripples = [0, 1, 2, 3].map(() => new Vector2(0, 0));
-  Object.assign(wu, { uRipples: { value: ripples }, uHaze: { value: new Vector3() } });
+  Object.assign(wu, {
+    uRipples: { value: ripples },
+    uHaze: { value: new Vector3() },
+    uPulse: { value: new Color(0) },
+  });
   waterMaterial.fragmentShader = WATER_FRAGMENT;
   // The mirror keeps true brightness, and softer copies of itself for rougher water.
   const mirror = wu.mirrorSampler!.value as Texture;
@@ -365,6 +372,9 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   scene.add(water);
 
   // ── The ring ───────────────────────────────────────────────────────────
+  // On a phone the ring is a few hundred dots across: half the facets look the same there.
+  const fine = !o.touchScreen;
+  const around360 = fine ? 240 : 110;
   const ring = new Group();
   ring.position.y = CENTER;
   scene.add(ring);
@@ -401,36 +411,46 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   };
   // Outer case with chamfered edges and a channel cut in its face for the light.
   part(
-    turned([
-      [2.42, -0.2],
-      [3.04, -0.2],
-      [3.1, -0.14],
-      [3.1, 0.12],
-      [3.02, 0.22],
-      [2.99, 0.225],
-      [2.985, 0.13],
-      [2.775, 0.13],
-      [2.77, 0.235],
-      [2.745, 0.235],
-      [2.735, 0.205],
-      [2.46, 0.205],
-      [2.42, 0.16],
-    ]),
+    turned(
+      [
+        [2.42, -0.2],
+        [3.04, -0.2],
+        [3.1, -0.14],
+        [3.1, 0.12],
+        [3.02, 0.22],
+        [2.99, 0.225],
+        [2.985, 0.13],
+        [2.775, 0.13],
+        [2.77, 0.235],
+        [2.745, 0.235],
+        [2.735, 0.205],
+        [2.46, 0.205],
+        [2.42, 0.16],
+      ],
+      around360,
+    ),
     titanium,
   );
   part(
-    turned([
-      [2.775, 0.132],
-      [2.985, 0.132],
-      [2.985, 0.1],
-      [2.775, 0.1],
-    ]),
+    turned(
+      [
+        [2.775, 0.132],
+        [2.985, 0.132],
+        [2.985, 0.1],
+        [2.775, 0.1],
+      ],
+      around360,
+    ),
     dark,
   );
   const rim = new MeshPhysicalMaterial({ color: '#b9c6d6', metalness: 1, roughness: 0.34 });
   // A coin edge: fine flutes all the way round, as on a watch's bezel.
   const FLUTES = 220;
-  const flutes = new InstancedMesh(new CylinderGeometry(0.036, 0.036, 0.2, 10, 1), rim, FLUTES);
+  const flutes = new InstancedMesh(
+    new CylinderGeometry(0.036, 0.036, 0.2, fine ? 10 : 5, 1),
+    rim,
+    FLUTES,
+  );
   {
     const m = new Matrix4();
     const q = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
@@ -445,7 +465,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     }
   }
   ring.add(flutes);
-  part(new TorusGeometry(2.42, 0.028, 14, 240), chrome).position.z = 0.15;
+  part(new TorusGeometry(2.42, 0.028, fine ? 14 : 7, around360), chrome).position.z = 0.15;
   const marksGlow = bezelFace(2.735, 2.565, o.touchScreen ? 1024 : 2048, true);
   const bezel = new MeshPhysicalMaterial({
     map: bezelFace(2.735, 2.565, o.touchScreen ? 1024 : 2048, false),
@@ -490,7 +510,10 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
           ? { color: 0, blending: AdditiveBlending, transparent: true, depthWrite: false }
           : { color: 0 },
       );
-      const mesh = new Mesh(new TorusGeometry(2.88, tube, 10, 18, TAU / HOURS - gap * 2), m);
+      const mesh = new Mesh(
+        new TorusGeometry(2.88, tube, fine ? 10 : 6, fine ? 18 : 7, TAU / HOURS - gap * 2),
+        m,
+      );
       ring.add(mesh);
       mesh.rotation.z = Math.PI / 2 - ((i + 1) / HOURS) * TAU + gap;
       mesh.position.z = z;
@@ -500,7 +523,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   const hazes = light(0.052, 0.18, true);
   // Black and added on top, the glass gives back only what it reflects.
   const glass = part(
-    new TorusGeometry(2.88, 0.082, 20, 260),
+    new TorusGeometry(2.88, 0.082, fine ? 20 : 10, around360),
     new MeshPhysicalMaterial({
       color: 0,
       roughness: 0.07,
@@ -514,7 +537,11 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   );
   glass.position.z = 0.18;
   glass.renderOrder = 2;
-  const collars = new InstancedMesh(new TorusGeometry(0.086, 0.021, 10, 24), chrome, HOURS);
+  const collars = new InstancedMesh(
+    new TorusGeometry(0.086, 0.021, fine ? 10 : 6, fine ? 24 : 12),
+    chrome,
+    HOURS,
+  );
   {
     const m = new Matrix4();
     const q = new Quaternion();
@@ -568,16 +595,19 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   const gimbal = (r: number, w: number, m: MeshPhysicalMaterial) => {
     const g = new Group();
     part(
-      turned([
-        [r - w, -0.045],
-        [r, -0.045],
-        [r + 0.012, -0.03],
-        [r + 0.012, 0.03],
-        [r, 0.045],
-        [r - w, 0.045],
-        [r - w - 0.012, 0.03],
-        [r - w - 0.012, -0.03],
-      ]),
+      turned(
+        [
+          [r - w, -0.045],
+          [r, -0.045],
+          [r + 0.012, -0.03],
+          [r + 0.012, 0.03],
+          [r, 0.045],
+          [r - w, 0.045],
+          [r - w - 0.012, 0.03],
+          [r - w - 0.012, -0.03],
+        ],
+        around360,
+      ),
       m,
       g,
     );
@@ -606,12 +636,23 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     depthWrite: false,
   });
   const crystal = part(
-    new SphereGeometry(5.2, 64, 24, 0, TAU, 0, Math.asin(1.9 / 5.2)),
+    new SphereGeometry(5.2, fine ? 64 : 32, fine ? 24 : 10, 0, TAU, 0, Math.asin(1.9 / 5.2)),
     crystalMaterial,
   );
   crystal.rotation.x = Math.PI / 2;
   crystal.position.z = 0.1 - Math.sqrt(5.2 ** 2 - 1.9 ** 2);
   crystal.renderOrder = 2;
+
+  const armour = new MeshPhysicalMaterial({
+    color: '#cfd8e3',
+    metalness: 0.82,
+    roughness: 0.46,
+    roughnessMap: lines,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.2,
+  });
+  const machine = createMachine(armour, dark, fine);
+  ring.add(machine.group);
 
   // ── Light ──────────────────────────────────────────────────────────────
   const sun = new DirectionalLight('#fff', 1);
@@ -673,7 +714,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   lantern.position.set(-2.6, 1.15, 1.5);
   paraw.boat.add(lantern);
   const birds = createBirds(o.touchScreen ? 6 : 9);
-  const drops = createDrops(o.touchScreen ? 70 : 150, r, around.texture);
+  const drops = createDrops(o.touchScreen ? 70 : 150, r, around.texture, fine);
   scene.add(paraw.boat, birds.mesh, drops.mesh);
   let boatAt = 20;
   let spread = 40;
@@ -750,7 +791,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     sun.position.set(...s.toward).multiplyScalar(60);
     sun.color.setRGB(s.sun[0], s.sun[1], s.sun[2]);
     sun.intensity = s.sunPower * 1.5;
-    front.intensity = 0.7 - s.night * 0.3;
+    front.intensity = 1.5 - s.night * 0.5;
     (wu.sunDirection!.value as Vector3).set(...s.toward).normalize();
     (wu.sunColor!.value as Color)
       .setRGB(s.sun[0], s.sun[1], s.sun[2])
@@ -821,7 +862,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     if (width >= 1024) {
       // The form's panel is 36rem wide (AuthLayout).
       const free = width - 576;
-      place.r = Math.min(height * 0.315, free * 0.4);
+      place.r = Math.min(height * 0.33, free * 0.4);
       place.x = free * 0.5;
       place.y = height * 0.435;
     } else {
@@ -839,7 +880,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     if (o.clock) {
       o.clock.style.left = `${place.x}px`;
       o.clock.style.top = `${place.y}px`;
-      o.clock.style.setProperty('--ring', `${place.r}px`);
+      o.clock.style.setProperty('--ring', `${(place.r * CASE) / R}px`);
     }
     wake();
   };
@@ -946,7 +987,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
       const on = MathUtils.clamp(upTo - i, 0, 1);
       const rest = on * (0.3 + 1.1 * ((i + 1) / Math.max(1, hour)) ** 2.4);
       const behind = (((head - i / HOURS) % 1) + 1) % 1;
-      const chase = Math.exp(-behind * 5.2) * 2.6 + 0.4;
+      const chase = Math.exp(-behind * 5.2) * 1.7 + 0.3;
       const power = MathUtils.lerp(rest, chase, energy) * flicker;
       // The wire burns nearly white; its colour is in the glow around it.
       wires[i]!.color.copy(tint)
@@ -1004,11 +1045,23 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     paraw.boat.rotation.z = Math.sin(sway * 0.7) * 0.025;
     paraw.boat.rotation.x = -0.05 + Math.sin(sway * 0.53) * 0.03;
     if (birds.mesh.visible) birds.update(o.still ? 20 : t, spread);
-    heart.material.opacity = Math.min(1, energy * 0.95);
-    heart.scale.setScalar(0.3 + energy * 1.25 * beat + burst * 9);
-    aura.material.opacity = energy * 0.16 + burst * 0.35;
+    machine.update({
+      t: o.still ? 0 : t,
+      dt,
+      energy,
+      burst,
+      tint,
+      day: upTo / 24,
+      minute: hour % 1,
+      night,
+      arrive,
+    });
+    (wu.uPulse!.value as Color).copy(tint).multiplyScalar(energy);
+    heart.material.opacity = Math.min(1, energy * 0.14 + burst);
+    heart.scale.setScalar(0.3 + energy * 1.1 * beat + burst * 9);
+    aura.material.opacity = energy * 0.08 + burst * 0.35;
     aura.scale.setScalar(5 + energy * 2.4 + burst * 8);
-    core.intensity = energy * 13 * beat + burst * 90;
+    core.intensity = energy * 11 * beat + burst * 90;
     core.color.copy(tint);
     sparkMaterial.opacity = energy * 0.85;
     if (energy > 0.01) {
@@ -1025,7 +1078,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
       sparks.getAttribute('position').needsUpdate = true;
     }
     if (lens) lens.uniforms.uTime!.value = t;
-    if (bloom) bloom.strength = 0.16 + night * 0.1 + energy * 0.1 + burst * 0.5;
+    if (bloom) bloom.strength = 0.16 + night * 0.1 + energy * 0.02 + burst * 0.4;
     renderer.toneMappingExposure =
       (0.9 + burst * 0.5) * (o.intro ? MathUtils.smoothstep(age, 0, 1100) : 1);
 

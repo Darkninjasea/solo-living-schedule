@@ -80,6 +80,7 @@ Four drawings carry real figures. Each has its numbers in words beside it.
 - **Waiting:** the inner rings open into a gyroscope and drops of water rise from the bay in a spiral, for as long as the server takes.
 - **Refused:** the light turns amber and the rings settle. This is never held back.
 - **Signed in:** the form fades, the camera flies through the ring and `ArrivalRing` clears the light. The wait is shown for at least 1.1 seconds (`SHOWN_FOR`) and the flight takes about 1.1, so a very fast sign-in takes up to about 2.2 seconds longer than it could.
+- **The machine** (`machine.ts`, `machine-shaders.ts`) works in stages: the armour plates unlock, the plasma core ignites, then the projected instruments brighten. The instruments show real time: the day so far, daylight hours, and the minutes of this hour. At rest they stay faint.
 - **Sky and water** (`shaders.ts`): clouds are true volumes lit by the sun, painted into a picture once a minute, not every frame. The water reads its reflection several times along the line of sight, so reflections stretch as they do on a real bay. Drops refract the sky.
 - **The bay** (`bay.ts`) has a paraw that drifts by, with a lantern after dark, and gulls by day.
 - **Typing** sends a small ripple across the water.

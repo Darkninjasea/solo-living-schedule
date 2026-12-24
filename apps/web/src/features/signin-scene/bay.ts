@@ -110,7 +110,7 @@ export function createBirds(count: number) {
 }
 
 /** Drops drawn up from the bay in a slow spiral while the ring works, and let go when it stops. */
-export function createDrops(count: number, random: () => number, around: Texture) {
+export function createDrops(count: number, random: () => number, around: Texture, fine: boolean) {
   const material = new ShaderMaterial({
     vertexShader: DROP_VERTEX,
     fragmentShader: DROP_FRAGMENT,
@@ -120,7 +120,11 @@ export function createDrops(count: number, random: () => number, around: Texture
       uGlow: { value: new Color(0) },
     },
   });
-  const mesh = new InstancedMesh(new SphereGeometry(1, 24, 18), material, count);
+  const mesh = new InstancedMesh(
+    new SphereGeometry(1, fine ? 24 : 12, fine ? 18 : 9),
+    material,
+    count,
+  );
   mesh.frustumCulled = false;
   mesh.visible = false;
   const drops = Array.from({ length: count }, () => ({

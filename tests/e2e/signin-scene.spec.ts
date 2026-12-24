@@ -3,7 +3,10 @@ import { signIn } from './fixtures';
 
 // Setting launchOptions replaces the shared ones, so the browser's path is repeated here.
 test.use({
-  viewport: { width: 1024, height: 640 },
+  // A small phone: the lightest scene, since this machine draws it without a graphics chip.
+  viewport: { width: 360, height: 640 },
+  isMobile: true,
+  hasTouch: true,
   launchOptions: {
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],

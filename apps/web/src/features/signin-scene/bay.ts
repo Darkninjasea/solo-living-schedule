@@ -10,12 +10,14 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  MeshPhysicalMaterial,
   MeshStandardMaterial,
   Quaternion,
+  ShaderMaterial,
   SphereGeometry,
   Vector3,
+  type Texture,
 } from 'three';
+import { DROP_FRAGMENT, DROP_VERTEX } from './shaders';
 
 const TAU = Math.PI * 2;
 
@@ -108,13 +110,17 @@ export function createBirds(count: number) {
 }
 
 /** Drops drawn up from the bay in a slow spiral while the ring works, and let go when it stops. */
-export function createDrops(count: number, random: () => number) {
-  const material = new MeshPhysicalMaterial({
-    color: new Color('#d6f3ff'),
-    metalness: 0.92,
-    roughness: 0.03,
+export function createDrops(count: number, random: () => number, around: Texture) {
+  const material = new ShaderMaterial({
+    vertexShader: DROP_VERTEX,
+    fragmentShader: DROP_FRAGMENT,
+    uniforms: {
+      uAround: { value: around },
+      uCore: { value: new Vector3() },
+      uGlow: { value: new Color(0) },
+    },
   });
-  const mesh = new InstancedMesh(new SphereGeometry(1, 16, 12), material, count);
+  const mesh = new InstancedMesh(new SphereGeometry(1, 24, 18), material, count);
   mesh.frustumCulled = false;
   mesh.visible = false;
   const drops = Array.from({ length: count }, () => ({
@@ -139,10 +145,12 @@ export function createDrops(count: number, random: () => number) {
       p.set(Math.cos(a) * rad, rise * 7.4 - 0.08, Math.sin(a) * rad * 0.75);
       const size = o.size * Math.sin(Math.min(1, o.d * 1.02) * Math.PI) ** 0.5 * energy;
       // Pulled long as it leaves the water, round once it is up.
-      s.set(size, size * (1 + 1.6 * Math.exp(-rise * 7)), size);
+      // A free drop wobbles.
+      const wobble = 1 + Math.sin(t * 9 + i * 1.7) * 0.09;
+      s.set(size / wobble, size * wobble * (1 + 1.6 * Math.exp(-rise * 7)), size / wobble);
       mesh.setMatrixAt(i, m.compose(p, q, s));
     });
     mesh.instanceMatrix.needsUpdate = true;
   };
-  return { mesh, update };
+  return { mesh, uniforms: material.uniforms, update };
 }

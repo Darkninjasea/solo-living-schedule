@@ -50,6 +50,7 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
   CanvasTexture,
+  CylinderGeometry,
   type Object3D,
   type Texture,
 } from 'three';
@@ -61,12 +62,15 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { createBirds, createBoat, createDrops } from './bay';
 import {
+  CLOUD_FRAGMENT,
   DOME_FRAGMENT,
   DOME_VERTEX,
+  LENS_FRAGMENT,
   SKY_FRAGMENT,
   SKY_VERTEX,
   SPILL_FRAGMENT,
   SPILL_VERTEX,
+  WATER_FRAGMENT,
 } from './shaders';
 import { skyAt } from './sky';
 
@@ -90,12 +94,16 @@ export interface SignInSceneOptions {
   touchScreen: boolean;
   intro: boolean;
   minutes: number;
+  /** Even at its lightest the scene would make the form lag on this device. */
+  onTooSlow: () => void;
 }
 
 const R = 3.1;
 const CENTER = 3.42;
 const CYAN = new Color('#19dcff');
 const TAU = Math.PI * 2;
+const FULL_VERTEX =
+  'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 
 const seeded = (seed: number) => {
   let s = seed;
@@ -106,9 +114,10 @@ const seeded = (seed: number) => {
 function waveNormals(): DataTexture {
   const N = 256;
   const r = seeded(17);
-  const waves = Array.from({ length: 34 }, (_, i) => {
-    const f = 1 + Math.floor((i / 34) ** 1.5 * 30);
-    const a = r() * TAU;
+  const waves = Array.from({ length: 46 }, (_, i) => {
+    const f = 1 + Math.floor((i / 46) ** 1.6 * 36);
+    // Mostly with the wind, some across it.
+    const a = Math.PI / 2 + (r() + r() + r() - 1.5) * 1.5;
     const [kx, ky] = [Math.round(Math.cos(a) * f), Math.round(Math.sin(a) * f)];
     const len = Math.hypot(kx, ky) || 1;
     return { kx: kx || 1, ky, p: r() * TAU, s: (0.55 + r() * 0.6) / len ** 0.72 };
@@ -142,20 +151,30 @@ function waveNormals(): DataTexture {
   return t;
 }
 
-/** Fine turned lines in the metal, as a lathe leaves them. */
+/** How a lathe and then a year of hands leave metal: fine broken lines, and faint smudges. */
 function turnedMetal(): Texture {
   const c = document.createElement('canvas');
-  c.width = 8;
-  c.height = 256;
+  c.width = c.height = 512;
   const g = c.getContext('2d')!;
   const r = seeded(5);
-  for (let y = 0; y < 256; y++) {
-    const v = Math.round(120 + r() * 90);
-    g.fillStyle = `rgb(${v} ${v} ${v})`;
-    g.fillRect(0, y, 8, 1);
+  g.fillStyle = 'rgb(150 150 150)';
+  g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 2600; i++) {
+    const v = Math.round(95 + r() * 130);
+    g.fillStyle = `rgb(${v} ${v} ${v} / ${0.1 + r() * 0.35})`;
+    g.fillRect(r() * 512 - 200, r() * 512, 120 + r() * 420, 0.6 + r() * 1.1);
+  }
+  for (let i = 0; i < 26; i++) {
+    const [x, y, s] = [r() * 512, r() * 512, 30 + r() * 90];
+    const f = g.createRadialGradient(x, y, 0, x, y, s);
+    f.addColorStop(0, `rgb(235 235 235 / ${0.06 + r() * 0.12})`);
+    f.addColorStop(1, 'rgb(235 235 235 / 0)');
+    g.fillStyle = f;
+    g.fillRect(x - s, y - s, s * 2, s * 2);
   }
   const t = new CanvasTexture(c);
   t.wrapS = t.wrapT = RepeatWrapping;
+  t.repeat.set(6, 1);
   t.anisotropy = 8;
   return t;
 }
@@ -185,6 +204,19 @@ function bezelFace(outer: number, middle: number, size: number, lume: boolean): 
   g.fillRect(0, 0, size, size);
   const u = size / 2 / outer;
   g.translate(size / 2, size / 2);
+  if (!lume) {
+    // A sunburst finish: hair-fine lines from the middle, as on a watch dial.
+    const r = seeded(11);
+    for (let i = 0; i < 1400; i++) {
+      const a = r() * TAU;
+      g.strokeStyle = r() > 0.5 ? 'rgb(150 185 230 / 0.09)' : 'rgb(0 0 0 / 0.2)';
+      g.lineWidth = size / 1500;
+      g.beginPath();
+      g.moveTo(Math.cos(a) * size * 0.42, Math.sin(a) * size * 0.42);
+      g.lineTo(Math.cos(a) * size * 0.5, Math.sin(a) * size * 0.5);
+      g.stroke();
+    }
+  }
   g.fillStyle = lume ? '#9fefff' : '#e9f3ff';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -272,6 +304,15 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
       ].map(([k, value]) => [k as string, { value }]),
     ),
   });
+  (skyMaterial.uniforms as Record<string, unknown>).uClouds = { value: null };
+  // The same light and the same directions, shared with the sky.
+  const cloudMaterial = new ShaderMaterial({
+    vertexShader: SKY_VERTEX,
+    fragmentShader: CLOUD_FRAGMENT,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: skyMaterial.uniforms,
+  });
   const painter = new Scene();
   const sheet = new Mesh(new PlaneGeometry(2, 2), skyMaterial);
   sheet.frustumCulled = false;
@@ -281,7 +322,11 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   // What the camera can see, sharp; and the whole sphere, small, for the metal to reflect.
   const SEEN = new Vector4(-0.98, 0.98, -0.06, 0.92);
   const seen = picture(o.touchScreen ? 2048 : 2560, o.touchScreen ? 1024 : 1280);
-  const around = picture(512, 256);
+  const around = picture(1024, 512);
+  const clouds = [
+    picture(o.touchScreen ? 1024 : 1600, o.touchScreen ? 512 : 800),
+    picture(256, 128),
+  ] as const;
   around.texture.mapping = EquirectangularReflectionMapping;
   const dome = new Mesh(
     new SphereGeometry(400, 48, 32),
@@ -309,31 +354,14 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   water.rotation.x = -Math.PI / 2;
   const waterMaterial = water.material as ShaderMaterial;
   const wu = waterMaterial.uniforms;
-  wu.size!.value = 15;
   const ripples = [0, 1, 2, 3].map(() => new Vector2(0, 0));
   Object.assign(wu, { uRipples: { value: ripples }, uHaze: { value: new Vector3() } });
-  waterMaterial.fragmentShader = waterMaterial.fragmentShader
-    .replace(
-      'uniform vec3 waterColor;',
-      'uniform vec3 waterColor;\nuniform vec2 uRipples[4];\nuniform vec3 uHaze;',
-    )
-    .replace(
-      'vec3 diffuseLight = vec3(0.0);',
-      `float away = length( worldPosition.xz );
-      vec2 outward = worldPosition.xz / max( away, 0.001 );
-      for ( int i = 0; i < 4; i ++ ) {
-        float s = away - uRipples[ i ].x;
-        surfaceNormal.xz += outward * sin( s * 7.0 ) * exp( - s * s * 1.6 ) * uRipples[ i ].y;
-      }
-      float seenFrom = length( eye - worldPosition.xyz );
-      // Far waves blend into a calm sheet, as they do to the eye.
-      surfaceNormal = normalize( mix( surfaceNormal, vec3( 0.0, 1.0, 0.0 ), smoothstep( 14.0, 170.0, seenFrom ) * 0.86 ) );
-      vec3 diffuseLight = vec3(0.0);`,
-    )
-    .replace(
-      'vec3 outgoingLight = albedo;',
-      'vec3 outgoingLight = mix( albedo, uHaze, smoothstep( 90.0, 620.0, seenFrom ) * 0.72 );',
-    );
+  waterMaterial.fragmentShader = WATER_FRAGMENT;
+  // The mirror keeps true brightness, and softer copies of itself for rougher water.
+  const mirror = wu.mirrorSampler!.value as Texture;
+  mirror.type = HalfFloatType;
+  mirror.generateMipmaps = true;
+  mirror.minFilter = LinearMipmapLinearFilter;
   scene.add(water);
 
   // ── The ring ───────────────────────────────────────────────────────────
@@ -399,7 +427,24 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     ]),
     dark,
   );
-  part(new TorusGeometry(3.1, 0.022, 14, 240), chrome).position.z = 0.02;
+  const rim = new MeshPhysicalMaterial({ color: '#b9c6d6', metalness: 1, roughness: 0.34 });
+  // A coin edge: fine flutes all the way round, as on a watch's bezel.
+  const FLUTES = 220;
+  const flutes = new InstancedMesh(new CylinderGeometry(0.036, 0.036, 0.2, 10, 1), rim, FLUTES);
+  {
+    const m = new Matrix4();
+    const q = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
+    for (let i = 0; i < FLUTES; i++) {
+      const a = (i / FLUTES) * TAU;
+      m.compose(
+        new Vector3(Math.sin(a) * 3.095, Math.cos(a) * 3.095, -0.01),
+        q,
+        new Vector3(1, 1, 1),
+      );
+      flutes.setMatrixAt(i, m);
+    }
+  }
+  ring.add(flutes);
   part(new TorusGeometry(2.42, 0.028, 14, 240), chrome).position.z = 0.15;
   const marksGlow = bezelFace(2.735, 2.565, o.touchScreen ? 1024 : 2048, true);
   const bezel = new MeshPhysicalMaterial({
@@ -549,6 +594,25 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     { g: gimbal(1.995, 0.08, dark), axis: new Vector3(0.7, 0.7, 0).normalize(), speed: 1.7 },
   ];
 
+  // A domed crystal over the middle. Like the tube, it only adds what it reflects.
+  const crystalMaterial = new MeshPhysicalMaterial({
+    color: 0,
+    roughness: 0.02,
+    ior: 1.6,
+    clearcoat: 1,
+    clearcoatRoughness: 0.02,
+    blending: AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+  });
+  const crystal = part(
+    new SphereGeometry(5.2, 64, 24, 0, TAU, 0, Math.asin(1.9 / 5.2)),
+    crystalMaterial,
+  );
+  crystal.rotation.x = Math.PI / 2;
+  crystal.position.z = 0.1 - Math.sqrt(5.2 ** 2 - 1.9 ** 2);
+  crystal.renderOrder = 2;
+
   // ── Light ──────────────────────────────────────────────────────────────
   const sun = new DirectionalLight('#fff', 1);
   const front = new DirectionalLight('#cfe2ff', 0.5);
@@ -609,24 +673,53 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   lantern.position.set(-2.6, 1.15, 1.5);
   paraw.boat.add(lantern);
   const birds = createBirds(o.touchScreen ? 6 : 9);
-  const drops = createDrops(o.touchScreen ? 70 : 150, r);
+  const drops = createDrops(o.touchScreen ? 70 : 150, r, around.texture);
   scene.add(paraw.boat, birds.mesh, drops.mesh);
   let boatAt = 20;
   let spread = 40;
+
+  // A glint far brighter than its surroundings cannot be smoothed and breaks thin edges into dots,
+  // so metal and glass are held to a brightness the edge smoothing can work with.
+  ring.traverse((c) => {
+    if (!(c instanceof Mesh) || !(c.material instanceof MeshPhysicalMaterial)) return;
+    c.material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        '#include <opaque_fragment>\ngl_FragColor.rgb = min(gl_FragColor.rgb, vec3(1.6));',
+      );
+    };
+  });
 
   // ── Time ───────────────────────────────────────────────────────────────
   let hour = 0;
   let night = 0;
   const v3 = (name: string, v: readonly number[]) =>
     (skyMaterial.uniforms[name]!.value as Vector3).set(v[0]!, v[1]!, v[2]!);
-  const paint = (target: WebGLRenderTarget, area: Vector4, studio: number) => {
+  const paint = (
+    target: WebGLRenderTarget,
+    cloud: WebGLRenderTarget,
+    area: Vector4,
+    studio: number,
+  ) => {
     (skyMaterial.uniforms.uArea!.value as Vector4).copy(area);
     skyMaterial.uniforms.uStudio!.value = studio;
+    skyMaterial.uniforms.uClouds!.value = null;
+    sheet.material = cloudMaterial;
+    renderer.setRenderTarget(cloud);
+    renderer.render(painter, flat);
+    skyMaterial.uniforms.uClouds!.value = cloud.texture;
+    sheet.material = skyMaterial;
     renderer.setRenderTarget(target);
     renderer.render(painter, flat);
     renderer.setRenderTarget(null);
   };
+  /** The sky is heavy to paint, so a new time waits for the next frame and only the last counts. */
+  let pending = -1;
   const setTime = (minutes: number) => {
+    pending = minutes;
+    wake();
+  };
+  const applyTime = (minutes: number) => {
     const s = skyAt(minutes);
     hour = minutes / 60;
     night = s.night;
@@ -643,9 +736,10 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     skyMaterial.uniforms.uPower!.value = s.sunPower;
     skyMaterial.uniforms.uNight!.value = s.night;
     skyMaterial.uniforms.uMoon!.value = s.moon ? 1 : 0;
-    paint(seen, SEEN, 0);
+    paint(seen, clouds[0], SEEN, 0);
     paint(
       around,
+      clouds[1],
       new Vector4(-Math.PI, Math.PI, -Math.PI / 2, Math.PI / 2),
       0.2 + (1 - s.night) * 0.3,
     );
@@ -679,17 +773,17 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     const a = (hour / 24) * TAU;
     bead.position.set(Math.sin(a) * 2.88, Math.cos(a) * 2.88, 0.2);
     beadGlow.position.set(bead.position.x, bead.position.y, 0.34);
-    wake();
   };
 
   // ── Framing: the ring sits beside the form on a computer, above it on a phone ──
   let width = 1;
   let height = 1;
   let distance = 20;
-  let quality = o.touchScreen ? 1.35 : 1.6;
+  let quality = o.touchScreen ? 1.5 : 2;
   const place = { x: 0, y: 0, r: 100 };
   let composer: EffectComposer | null = null;
   let bloom: UnrealBloomPass | null = null;
+  let lens: ShaderPass | null = null;
   if (!o.touchScreen && !o.still) {
     composer = new EffectComposer(
       renderer,
@@ -701,8 +795,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     composer.addPass(
       new ShaderPass({
         uniforms: { tDiffuse: { value: null } },
-        vertexShader:
-          'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        vertexShader: FULL_VERTEX,
         fragmentShader:
           'varying vec2 vUv; uniform sampler2D tDiffuse; void main() { gl_FragColor = vec4(clamp(texture2D(tDiffuse, vUv).rgb, 0.0, 3.5), 1.0); }',
       }),
@@ -710,6 +803,12 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     bloom = new UnrealBloomPass(new Vector2(4, 4), 0.2, 0.5, 1.05);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
+    lens = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+      vertexShader: FULL_VERTEX,
+      fragmentShader: LENS_FRAGMENT,
+    });
+    composer.addPass(lens);
   }
   const resize = () => {
     width = Math.max(1, o.host.clientWidth);
@@ -776,6 +875,8 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   let last = 0;
   let born = -1;
   let slow = 0;
+  let crawling = 0;
+  let lightest = false;
   const tint = new Color();
   const AMBER = new Color('#ffb347');
   const WHITE = new Color('#ffffff');
@@ -787,19 +888,41 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
       frame = requestAnimationFrame(tick);
       return;
     }
+    if (pending >= 0) {
+      applyTime(pending);
+      pending = -1;
+    }
     if (born < 0) born = now;
     const gone = last === 0 ? 16 : now - last;
     const dt = Math.min(0.05, gone / 1000);
     last = now;
     if (!o.still && now - born > 1200) {
+      crawling = gone > 160 ? crawling + 1 : 0;
+      if (crawling >= 3 && !lightest) {
+        // Far too slow: everything optional goes at once, so typing is never held up.
+        lightest = true;
+        crawling = 0;
+        composer?.dispose();
+        composer = null;
+        bloom = null;
+        lens = null;
+        quality = 0.6;
+        resize();
+      } else if (lightest && crawling >= 12 && gone > 320 && mode !== 'enter') {
+        running = false;
+        o.onTooSlow();
+        return;
+      }
       slow = gone > 45 ? slow + 1 : Math.max(0, slow - 0.4);
       if (slow > 16 && quality > 0.7) {
-        // First the glow pass goes, then some sharpness. It should never stutter.
+        // First the finest sharpness goes, then the glow, then more. It should never stutter.
         slow = 0;
-        if (composer) {
+        if (quality > 1.3) quality -= 0.35;
+        else if (composer) {
           composer.dispose();
           composer = null;
           bloom = null;
+          lens = null;
         } else quality = Math.max(0.65, quality - 0.3);
         resize();
       }
@@ -872,6 +995,10 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
       }
     }
     drops.update(t, dt, energy, burst);
+    (drops.uniforms.uCore!.value as Vector3).copy(core.position);
+    (drops.uniforms.uGlow!.value as Color).copy(tint).multiplyScalar(energy * 1.5 + burst * 2);
+    crystalMaterial.opacity = Math.max(0, 1 - energy * 2) * 0.4;
+    crystal.visible = crystalMaterial.opacity > 0.01;
     const sway = o.still ? 0 : t;
     paraw.boat.position.set(boatAt + Math.sin(sway * 0.02) * 1.5, Math.sin(sway * 0.8) * 0.05, -75);
     paraw.boat.rotation.z = Math.sin(sway * 0.7) * 0.025;
@@ -897,6 +1024,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
       }
       sparks.getAttribute('position').needsUpdate = true;
     }
+    if (lens) lens.uniforms.uTime!.value = t;
     if (bloom) bloom.strength = 0.16 + night * 0.1 + energy * 0.1 + burst * 0.5;
     renderer.toneMappingExposure =
       (0.9 + burst * 0.5) * (o.intro ? MathUtils.smoothstep(age, 0, 1100) : 1);
@@ -911,7 +1039,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
       if (k > 1) u.set(0, 0);
       else u.set(0.3 + k * 11, l.power * (1 - k) ** 1.6);
     });
-    wu.time!.value = o.still ? 3 : t * 0.42;
+    wu.time!.value = o.still ? 3 : t;
 
     ring.position.y = CENTER + (o.still ? 0 : Math.sin(t * 0.55) * 0.045);
     ring.rotation.y =
@@ -958,7 +1086,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   const observer = new ResizeObserver(resize);
   observer.observe(o.host);
   resize();
-  setTime(o.minutes);
+  applyTime(o.minutes);
 
   return {
     setTime,
@@ -1004,6 +1132,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
       env?.dispose();
       pmrem.dispose();
       seen.dispose();
+      clouds.forEach((c) => c.dispose());
       around.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

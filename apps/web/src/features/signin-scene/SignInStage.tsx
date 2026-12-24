@@ -90,6 +90,9 @@ export function SignInStage({
           touchScreen: window.matchMedia('(pointer: coarse)').matches,
           intro: latest.current.intro && !prefersReducedMotion(),
           minutes: latest.current.minutes,
+          onTooSlow: () => {
+            if (!left) latest.current.onFail();
+          },
         });
         scene.current = s;
         node.addEventListener('webglcontextlost', lost);
@@ -137,7 +140,7 @@ export function SignInStage({
         )}
       />
       {/* Shade under the name, so it stays readable against a midday sky. */}
-      <span className="absolute inset-x-0 top-0 h-28 bg-[linear-gradient(180deg,rgb(4_10_24/0.6),transparent)]" />
+      <span className="absolute top-0 left-0 h-36 w-72 bg-[radial-gradient(ellipse_at_0%_0%,rgb(4_10_24/0.8),transparent_70%)] lg:h-52 lg:w-96" />
       <div
         ref={clock}
         className={cn(

@@ -90,7 +90,12 @@ export function AuthLayout({
           'relative hidden min-w-0 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:p-12',
         )}
       >
-        <BrandMark className={cn('relative', real && '[&_span]:text-foreground')} />
+        <BrandMark
+          className={cn(
+            'relative',
+            real && '[&_span]:text-foreground [text-shadow:0_1px_12px_rgb(4_10_24/0.9)]',
+          )}
+        />
         {real ? (
           <div className="flex-1" />
         ) : (
@@ -136,7 +141,7 @@ export function AuthLayout({
         {real ? (
           // The scene's ring shows through here on a phone; its size is set in scene.ts.
           <div className="mb-5 flex h-[calc(max(6.5rem,min(64vw,24rem,80lvh_-_24rem))+5.25rem)] w-full max-w-[26rem] shrink-0 flex-col lg:hidden">
-            <BrandMark className="relative [&_span]:text-foreground" />
+            <BrandMark className="relative [&_span]:text-foreground [text-shadow:0_1px_12px_rgb(4_10_24/0.9)]" />
           </div>
         ) : (
           <div className="mb-6 flex w-full max-w-[26rem] items-center gap-4 sm:mb-8 lg:hidden">

@@ -485,7 +485,7 @@
 
 /* The app frame (sidebar, top bar): darker glass, so the page's light passes behind it. */
 @utility bezel {
-  background-color: rgb(5 9 20 / 0.94);
+  background-color: rgb(5 9 20 / 0.9);
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
@@ -823,11 +823,6 @@ h2[data-motion='in'] {
 
   * {
     border-color: var(--color-border);
-  }
-
-  /* Without blur behind it, the frame is solid, so nothing shows through its words. */
-  .low-power .bezel {
-    background-color: var(--color-background) !important;
   }
 
   .low-power .nebula-light,

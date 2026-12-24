@@ -2,18 +2,6 @@ import { create } from 'zustand';
 
 const SIDEBAR_KEY = 'sls.sidebar';
 const FOLDED_KEY = 'sls.folded';
-const HOME_KEY = 'sls.home';
-
-export type HomeView = 'room' | 'simple';
-
-function readHome(): HomeView | null {
-  try {
-    const saved = localStorage.getItem(HOME_KEY);
-    return saved === 'room' || saved === 'simple' ? saved : null;
-  } catch {
-    return null;
-  }
-}
 
 function readFolded(): string[] {
   try {
@@ -51,9 +39,6 @@ interface UiState {
   /** Dashboard cards folded to their titles on this device. Order and size are on the server. */
   folded: string[];
   toggleFolded: (id: string) => void;
-  /** The top of the dashboard on this device: the 3D room or the simple view. Null: not chosen. */
-  homeView: HomeView | null;
-  setHomeView: (view: HomeView) => void;
   /** The assistant's floating panel. */
   assistantOpen: boolean;
   setAssistantOpen: (open: boolean) => void;
@@ -88,15 +73,6 @@ export const useUiStore = create<UiState>((set) => ({
       }
       return { folded };
     }),
-  homeView: readHome(),
-  setHomeView: (homeView) => {
-    try {
-      localStorage.setItem(HOME_KEY, homeView);
-    } catch {
-      // Private mode: it lasts the visit.
-    }
-    set({ homeView });
-  },
   assistantOpen: false,
   setAssistantOpen: (assistantOpen) => set({ assistantOpen }),
   searchOpen: false,

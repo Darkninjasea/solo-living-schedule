@@ -1,11 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Check, SlidersHorizontal } from 'lucide-react';
-import { APP_TIMEZONE, isWidgetImplemented, minutesIntoLocalDay, todayLocal } from '@sls/shared';
-import { RoomStage, STAGE_HEIGHT } from '../features/room/RoomStage';
-import { can3D } from '../features/room/can-3d';
-import { roomState } from '../features/room/room-state';
-import { isLowPower } from '../lib/motion';
-import { useUiStore } from '../stores/ui';
+import { APP_TIMEZONE, isWidgetImplemented } from '@sls/shared';
 import { Alert, Button, Skeleton } from '@sls/ui';
 import { CustomizePanel } from '../features/dashboard/CustomizePanel';
 import { DayHero } from '../features/dashboard/DayHero';
@@ -50,22 +45,6 @@ export function DashboardPage() {
     const payload = payloads.get(w.id);
     return payload !== undefined && isDrawn(payload);
   });
-  // The room is the default where the device can carry it; anyone can ask for it, or put it away.
-  const { homeView, setHomeView } = useUiStore();
-  const [able, setAble] = useState(can3D);
-  const wantsRoom = able && (homeView ? homeView === 'room' : !isLowPower(navigator));
-  const showRoom = wantsRoom && data !== undefined;
-  const minute = Math.floor(now.getTime() / 60_000);
-  const room = useMemo(() => {
-    if (!data || !showRoom) return null;
-    const shown = new Set(data.layout.filter((w) => w.visible).map((w) => w.id));
-    return roomState(
-      data.widgets.filter((w) => shown.has(w.id)),
-      new Date(minute * 60_000),
-      timeZone,
-    );
-  }, [data, showRoom, minute, timeZone]);
-
   const spans = fillRows(drawn.map((w) => ({ id: w.id, size: w.size })));
 
   return (
@@ -77,24 +56,6 @@ export function DashboardPage() {
         schedule={scheduleToday}
         figures={heroFigures(live.flatMap((w) => payloads.get(w.id) ?? []))}
         progress={progress}
-        onRoom={able && !showRoom && data ? () => setHomeView('room') : undefined}
-        room={
-          room
-            ? (next) => (
-                <RoomStage
-                  state={room}
-                  date={todayLocal(now, timeZone)}
-                  minutes={minutesIntoLocalDay(now, timeZone)}
-                  onFail={() => setAble(false)}
-                  onSimple={() => setHomeView('simple')}
-                >
-                  {next}
-                </RoomStage>
-              )
-            : wantsRoom && dashboard.isPending
-              ? () => <div aria-hidden className={STAGE_HEIGHT} />
-              : undefined
-        }
         actions={
           <Button
             variant={customizing ? 'default' : 'outline'}

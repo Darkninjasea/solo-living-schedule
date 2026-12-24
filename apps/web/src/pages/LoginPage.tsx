@@ -53,7 +53,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      scene
+      scene="always"
       stage={stage}
       phase={login.isPending ? 'waiting' : formError ? 'refused' : 'idle'}
     >

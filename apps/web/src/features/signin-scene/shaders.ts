@@ -144,3 +144,26 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
+
+/** Light spilling from the lit hours onto the metal and the air around them. */
+export const SPILL_VERTEX = /* glsl */ `
+varying vec2 vAt;
+void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+export const SPILL_FRAGMENT = /* glsl */ `
+varying vec2 vAt;
+uniform vec3 uTint;
+uniform float uUpTo, uHead, uEnergy, uGain;
+void main() {
+  float r = length(vAt);
+  float at = fract(atan(vAt.x, vAt.y) / 6.2831853);
+  // The light's ends blur with distance from the tube, as real light does.
+  float d = abs(r - 2.88);
+  float blur = 0.004 + d * 0.075;
+  float lit = smoothstep(uUpTo + blur, uUpTo - blur, at) * smoothstep(-0.004, blur, at);
+  float rest = lit * (0.1 + 0.9 * pow(at / max(uUpTo, 0.02), 2.4));
+  float chase = exp(-fract(uHead - at) * 5.2) * 1.7 + 0.22;
+  float fall = exp(-d * 13.0) * 0.5 + exp(-d * 4.2) * 0.2;
+  fall *= smoothstep(4.1, 3.3, r) * smoothstep(1.7, 2.3, r);
+  gl_FragColor = vec4(uTint * mix(rest, chase, uEnergy) * fall * uGain, 1.0);
+  #include <colorspace_fragment>
+}`;

@@ -25,6 +25,7 @@ export function SignInStage({
   meridiem,
   intro,
   onFail,
+  onEnter,
   ref,
 }: {
   phase: SignInPhase;
@@ -34,6 +35,8 @@ export function SignInStage({
   meridiem: string;
   intro: boolean;
   onFail: () => void;
+  /** The flight has begun: everything in front of the scene should clear the view. */
+  onEnter: () => void;
   ref?: Ref<SignInStageHandle>;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -43,9 +46,9 @@ export function SignInStage({
   const waitingSince = useRef(0);
   const [ready, setReady] = useState(false);
 
-  const latest = useRef({ phase, minutes, intro, onFail });
+  const latest = useRef({ phase, minutes, intro, onFail, onEnter });
   useLayoutEffect(() => {
-    latest.current = { phase, minutes, intro, onFail };
+    latest.current = { phase, minutes, intro, onFail, onEnter };
   });
 
   useImperativeHandle(
@@ -57,6 +60,7 @@ export function SignInStage({
         if (!s || prefersReducedMotion() || document.hidden) return false;
         const left = SHOWN_FOR - (performance.now() - waitingSince.current);
         if (left > 0) await new Promise((done) => setTimeout(done, left));
+        latest.current.onEnter();
         await s.enter();
         return true;
       },
@@ -73,8 +77,10 @@ export function SignInStage({
       e.preventDefault();
       if (!left) latest.current.onFail();
     };
-    void import('./scene')
-      .then((m) => {
+    // The numerals on the bezel are drawn in the app's own type, so that has to be here first.
+    const type = document.fonts.load('600 40px "Sora Variable", Sora').catch(() => undefined);
+    void Promise.all([import('./scene'), type])
+      .then(([m]) => {
         if (left || !node || !host.current) return;
         const s = m.createSignInScene({
           canvas: node,
@@ -135,11 +141,11 @@ export function SignInStage({
       <div
         ref={clock}
         className={cn(
-          'absolute flex size-[calc(var(--ring,120px)*1.3)] -translate-1/2 flex-col items-center justify-center rounded-full bg-[radial-gradient(circle,rgb(4_12_28/0.62),rgb(4_12_28/0.4))] text-foreground [text-shadow:0_1px_18px_rgb(4_10_24/0.55)]',
+          'absolute flex size-[calc(var(--ring,120px)*1.19)] -translate-1/2 flex-col items-center justify-center rounded-full bg-[radial-gradient(circle,rgb(4_12_28/0.62),rgb(4_12_28/0.4))] text-foreground [text-shadow:0_1px_18px_rgb(4_10_24/0.55)]',
           !ready && 'opacity-0',
         )}
       >
-        <p className="font-display text-[calc(var(--ring,120px)*0.42)] leading-none font-light tracking-[-0.055em] tabular">
+        <p className="font-display text-[calc(var(--ring,120px)*0.4)] leading-none font-light tracking-[-0.055em] tabular">
           {time}
         </p>
         <p className="mt-[calc(var(--ring,120px)*0.08)] text-[max(0.8125rem,calc(var(--ring,120px)*0.075))]">

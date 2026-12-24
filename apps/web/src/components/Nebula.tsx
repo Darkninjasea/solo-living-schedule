@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
 import { cn } from '@sls/ui';
 import { isLowPower, prefersReducedMotion } from '../lib/motion';
+import { useUiStore } from '../stores/ui';
 
 const light = (color: string) => `radial-gradient(closest-side, ${color}, transparent)`;
 
@@ -23,8 +24,7 @@ export function Nebula() {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
-  // The sign-in scene covers this page; drawing under it would only cost battery.
-  const covered = pathname === '/login';
+  const covered = useUiStore((s) => s.covered);
   useEffect(() => {
     const node = canvas.current;
     if (covered || !node || prefersReducedMotion() || isLowPower(navigator)) return;

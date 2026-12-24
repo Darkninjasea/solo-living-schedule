@@ -77,9 +77,12 @@ Four drawings carry real figures. Each has its numbers in words beside it.
 
 `apps/web/src/features/signin-scene` draws the Day Dial as a metal and glass ring over Manila Bay, with three.js. Nothing is downloaded but the code: sky, water and ring are all made on the device. The sky follows Manila time (`sky.ts`).
 
-- **Waiting:** the inner rings open into a gyroscope for as long as the server takes.
+- **Waiting:** the inner rings open into a gyroscope and drops of water rise from the bay in a spiral, for as long as the server takes.
 - **Refused:** the light turns amber and the rings settle. This is never held back.
-- **Signed in:** the camera flies through the ring and `ArrivalRing` clears the light. The wait is shown for at least 1.1 seconds (`SHOWN_FOR`) and the flight takes about 0.9, so a very fast sign-in takes up to 2 seconds longer than it could.
+- **Signed in:** the form fades, the camera flies through the ring and `ArrivalRing` clears the light. The wait is shown for at least 1.1 seconds (`SHOWN_FOR`) and the flight takes about 1.1, so a very fast sign-in takes up to about 2.2 seconds longer than it could.
+- **The bay** (`bay.ts`) has a paraw that drifts by, with a lantern after dark, and gulls by day.
 - **Typing** sends a small ripple across the water.
 
 It is a separate download (about 150 kB compressed) that the form never waits for, and it is left out of the offline files. Low-power devices, browsers without WebGL 2 and a failed download get the drawn dial. Reduced motion shows one still picture and adds no time. It stops drawing in a hidden tab, and lowers its own sharpness if frames run slow.
+
+Sign-in and the welcome page use it on every screen. The other account pages use it on computers only (`scene="wide"` in `AuthLayout`), because their forms need the room on a phone.

@@ -31,7 +31,7 @@ export function WelcomePage() {
   const status = useSetupStatus();
   const inviteOnly = status.data?.registration === 'invite-only';
   return (
-    <AuthLayout>
+    <AuthLayout scene="always">
       <h1 className="font-display text-[1.75rem] leading-tight font-semibold tracking-[-0.03em]">
         Run your life on your own, or together.
       </h1>
@@ -99,7 +99,7 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout>
+    <AuthLayout phase={send.isPending ? 'waiting' : send.isError ? 'refused' : 'idle'}>
       <span className="icon-chip grid place-items-center rounded-control mb-5 size-12" aria-hidden>
         <KeyRound className="size-5" />
       </span>

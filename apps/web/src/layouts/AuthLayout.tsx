@@ -12,6 +12,7 @@ import {
 } from '../features/signin-scene/SignInStage';
 import { isLowPower } from '../lib/motion';
 import { useParallax } from '../hooks/useParallax';
+import { useUiStore } from '../stores/ui';
 import { useNow } from '../hooks/useNow';
 
 /** The opening animation plays once per visit, not again between sign-in, sign-up and reset. */
@@ -21,14 +22,17 @@ let introPlayed = false;
 export function AuthLayout({
   children,
   aside,
-  scene = false,
+  scene = 'wide',
   phase = 'idle',
   stage,
 }: {
   children: ReactNode;
   aside?: ReactNode;
-  /** Use the realistic 3D scene where the device can draw it well; the drawn dial otherwise. */
-  scene?: boolean;
+  /**
+   * The realistic 3D scene, where the device can draw it well; the drawn dial otherwise.
+   * 'wide' keeps it to computers: on a phone a long form needs the room more.
+   */
+  scene?: 'always' | 'wide';
   /** Where signing in stands. A refusal moves the card a little, once. */
   phase?: SignInPhase;
   stage?: Ref<SignInStageHandle>;
@@ -42,7 +46,20 @@ export function AuthLayout({
   const at = useNow(60_000);
   const { hour, minute } = getZonedParts(at, APP_TIMEZONE);
   const now = hour + minute / 60;
-  const [real, setReal] = useState(() => scene && !isLowPower(navigator) && can3D());
+  const [real, setReal] = useState(
+    () =>
+      (scene === 'always' || window.matchMedia('(min-width: 1024px)').matches) &&
+      !isLowPower(navigator) &&
+      can3D(),
+  );
+  // The scene covers the living background; drawing under it would only cost battery.
+  const setCovered = useUiStore((s) => s.setCovered);
+  useEffect(() => {
+    setCovered(real);
+    return () => setCovered(false);
+  }, [real, setCovered]);
+  const [leaving, setLeaving] = useState(false);
+  const clear = cn('transition-opacity duration-500 ease-out', leaving && 'opacity-0');
   const time = `${hour % 12 || 12}:${String(minute).padStart(2, '0')}`;
   const meridiem = hour < 12 ? 'AM' : 'PM';
   const waiting = phase === 'waiting';
@@ -62,11 +79,17 @@ export function AuthLayout({
           meridiem={meridiem}
           intro={intro}
           onFail={() => setReal(false)}
+          onEnter={() => setLeaving(true)}
         />
       ) : (
         <NightSky />
       )}
-      <section className="relative hidden min-w-0 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:p-12">
+      <section
+        className={cn(
+          clear,
+          'relative hidden min-w-0 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:p-12',
+        )}
+      >
         <BrandMark className={cn('relative', real && '[&_span]:text-foreground')} />
         {real ? (
           <div className="flex-1" />
@@ -100,6 +123,7 @@ export function AuthLayout({
       {/* On a computer the form has a full-height panel of its own, not a box in empty space. */}
       <section
         className={cn(
+          clear,
           !real && 'sm:justify-center',
           'relative flex flex-col items-center px-4 py-6 sm:px-8 lg:justify-center lg:overflow-hidden lg:border-l lg:border-[rgb(150_200_255/0.2)] lg:bg-[rgb(8_20_38/0.72)] lg:px-16 lg:shadow-[inset_1px_0_0_rgb(214_232_255/0.06)] lg:backdrop-blur-xl',
         )}

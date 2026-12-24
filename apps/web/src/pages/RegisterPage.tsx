@@ -95,7 +95,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout phase={register.isPending ? 'waiting' : formError ? 'refused' : 'idle'}>
       <span className="icon-chip grid place-items-center rounded-control mb-5 size-12" aria-hidden>
         <UserRoundPlus className="size-5" />
       </span>

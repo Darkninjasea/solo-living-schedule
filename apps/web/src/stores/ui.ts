@@ -49,6 +49,9 @@ interface UiState {
   alertsOpen: boolean;
   setAlertsOpen: (open: boolean) => void;
   /** Just signed in: the day's ring completes over the dashboard, or the light of the 3D scene clears (ArrivalRing). */
+  /** The sign-in scene fills the page, so the living background can rest. */
+  covered: boolean;
+  setCovered: (covered: boolean) => void;
   arriving: Arrival;
   setArriving: (arriving: Arrival) => void;
 }
@@ -82,6 +85,8 @@ export const useUiStore = create<UiState>((set) => ({
   setSearchOpen: (searchOpen) => set({ searchOpen }),
   alertsOpen: false,
   setAlertsOpen: (alertsOpen) => set({ alertsOpen }),
+  covered: false,
+  setCovered: (covered) => set({ covered }),
   arriving: false,
   setArriving: (arriving) => set({ arriving }),
 }));

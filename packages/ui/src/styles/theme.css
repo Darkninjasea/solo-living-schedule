@@ -4,6 +4,15 @@
  * Palette is fixed by the specification (§2). Keep tokens.ts in sync.
  */
 
+/* The app plays full motion for everyone (lib/motion.ts), so this only applies without that mark. */
+@custom-variant motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    :root:not(.full-motion) & {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --color-background: #050914;
   --color-foreground: #f2f8ff;
@@ -434,7 +443,7 @@
 
 /* A slight lean towards the pointer (lib/pointer sets the angles). Mouse and trackpad only. */
 @utility tilt {
-  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) and (pointer: fine) {
     &:hover {
       transform: perspective(1100px) rotateX(var(--lean-x, 0deg)) rotateY(var(--lean-y, 0deg));
     }
@@ -653,7 +662,7 @@ h2[data-motion='in'] {
 /* Decoration that moves slower than the page. --depth is how many pixels over a full scroll. */
 @utility parallax {
   @supports (animation-timeline: scroll()) {
-    @media (prefers-reduced-motion: no-preference) and (min-width: 48rem) {
+    @media (min-width: 48rem) {
       animation: parallax linear both;
       animation-timeline: scroll(root);
     }

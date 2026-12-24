@@ -66,7 +66,7 @@ Four drawings carry real figures. Each has its numbers in words beside it.
   context, and menus slip under the next section.
 - Nothing waits for an animation. The opening light and the ring after signing in lie over content
   that is already usable and never catch a click.
-- **Reduced motion**: every animation and transition ends at once, and scripts skip theirs.
+- **Reduced motion**: not followed; the owner chose full motion for everyone. Remove the `full-motion` mark in `lib/motion.ts` and every animation follows the device again.
 - **Low power** (two or fewer cores, 2 GB of memory or less, or data saver): `html.low-power` turns
   off live blur and repeating motion.
 - Live blur is only for what floats over moving content: frame bars, dialogs, menus, toasts. Cards
@@ -85,6 +85,6 @@ Four drawings carry real figures. Each has its numbers in words beside it.
 - **The bay** (`bay.ts`) has a paraw that drifts by, with a lantern after dark, and gulls by day.
 - **Typing** sends a small ripple across the water.
 
-It is a separate download (about 150 kB compressed) that the form never waits for, and it is left out of the offline files. Low-power devices, browsers without WebGL 2 and a failed download get the drawn dial. When the device asks for less motion (on Windows, "Animation effects" off) the scene is calm, not still: water, light and colour move, while the camera, the rings and the lightning do not. A button under the form plays the full animation instead; the choice is remembered on that device (`full-motion` in `lib/motion.ts`). Every shader is built before the first frame, because building one on Windows can stop the picture for seconds. It stops drawing in a hidden tab, and lowers its own sharpness if frames run slow. If even its lightest form would make typing lag, it gives way to the drawn dial.
+It is a separate download (about 150 kB compressed) that the form never waits for, and it is left out of the offline files. Low-power devices, browsers without WebGL 2 and a failed download get the drawn dial. The full animation always plays, also when the device asks for less motion: the owner's choice, for the whole app (`full-motion` in `lib/motion.ts`). The calm version is still in `scene.ts`, used only if that mark is removed. Every shader is built before the first frame, because building one on Windows can stop the picture for seconds. It stops drawing in a hidden tab, and lowers its own sharpness if frames run slow. If even its lightest form would make typing lag, it gives way to the drawn dial.
 
 Sign-in and the welcome page use it on every screen. The other account pages use it on computers only (`scene="wide"` in `AuthLayout`), because their forms need the room on a phone.

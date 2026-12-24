@@ -51,7 +51,7 @@ test.describe('on a device that can draw it', () => {
     expect(errors).toEqual([]);
   });
 
-  test('still moves and answers when the device asks for less motion', async ({ page }) => {
+  test('plays in full when the device asks for less motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/login');
     const scene = page.getByTestId('signin-scene');
@@ -64,13 +64,7 @@ test.describe('on a device that can draw it', () => {
     await page.getByLabel('Password', { exact: true }).fill('not the password');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(scene).toHaveAttribute('data-phase', 'refused', { timeout: 30_000 });
-
-    // The choice is theirs, and it is remembered.
-    await page.getByRole('button', { name: 'Play the full animation' }).click();
-    await expect(page.locator('html')).toHaveClass(/full-motion/);
-    await page.reload();
-    await expect(page.getByRole('button', { name: 'Use calmer animation' })).toBeVisible();
-    await expect(page.locator('html')).toHaveClass(/full-motion/);
+    await expect(page.getByRole('button', { name: /animation/ })).toHaveCount(0);
   });
 
   test('a scene that cannot load leaves the drawn dial and a working form', async ({ page }) => {

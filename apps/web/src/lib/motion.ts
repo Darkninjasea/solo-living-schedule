@@ -8,37 +8,17 @@ import { useLayoutEffect, useRef } from 'react';
 export const DURATION = { micro: 140, base: 220, panel: 320, slow: 700 } as const;
 export const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-/** What the device itself asks for. On Windows this is the "Animation effects" switch. */
-export function deviceReducesMotion(): boolean {
+/**
+ * The owner chose full motion for everyone, whatever the device asks for (Windows' "Animation
+ * effects" switch included). `applyMotionProfile` marks the page with `full-motion`; without that
+ * mark, this and the rules in theme.css go back to following the device.
+ */
+export function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true &&
+    !document.documentElement.classList.contains('full-motion')
   );
-}
-
-const FULL_MOTION = 'sls-full-motion';
-
-/** The person chose full motion for this app, whatever the device asks for everywhere else. */
-export function wantsFullMotion(): boolean {
-  try {
-    return localStorage.getItem(FULL_MOTION) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function setFullMotion(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(FULL_MOTION, '1');
-    else localStorage.removeItem(FULL_MOTION);
-  } catch {
-    // Private windows may refuse: the choice then lasts for this visit only.
-  }
-  document.documentElement.classList.toggle('full-motion', on);
-}
-
-export function prefersReducedMotion(): boolean {
-  return deviceReducesMotion() && !document.documentElement.classList.contains('full-motion');
 }
 
 interface DeviceHints extends Navigator {
@@ -57,7 +37,7 @@ export function isLowPower(nav: Pick<DeviceHints, 'hardwareConcurrency'> & Parti
 
 /** Marks the page once at start, so theme.css can drop live blur and repeating motion. */
 export function applyMotionProfile(): void {
-  document.documentElement.classList.toggle('full-motion', wantsFullMotion());
+  document.documentElement.classList.add('full-motion');
   document.documentElement.classList.toggle('low-power', isLowPower(navigator as DeviceHints));
 }
 

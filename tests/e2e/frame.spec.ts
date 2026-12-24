@@ -123,17 +123,18 @@ test('alerts open beside the page and lead to the full history', async ({ page }
   await expect(panel).toHaveCount(0);
 });
 
-test('reduced motion shows the final state at once', async ({ browser }) => {
+test('full motion plays even when the device asks for less', async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await context.newPage();
   await page.goto('/login');
-  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-  // Anything that repeats or lingers would keep this above zero.
-  await expect
-    .poll(() =>
-      page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length),
-    )
-    .toBe(0);
+  await expect(page.locator('html')).toHaveClass(/full-motion/);
+  const button = page.getByRole('button', { name: 'Sign in' });
+  await expect(button).toBeVisible();
+  // The rule that would cut every transition to nothing does not apply.
+  const slowest = await button.evaluate((el) =>
+    Math.max(...getComputedStyle(el).transitionDuration.split(',').map(parseFloat)),
+  );
+  expect(slowest).toBeGreaterThan(0.05);
   await context.close();
 });
 

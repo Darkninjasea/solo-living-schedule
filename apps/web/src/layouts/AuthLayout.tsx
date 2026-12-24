@@ -11,12 +11,7 @@ import {
   type SignInPhase,
   type SignInStageHandle,
 } from '../features/signin-scene/SignInStage';
-import {
-  deviceReducesMotion,
-  isLowPower,
-  prefersReducedMotion,
-  setFullMotion,
-} from '../lib/motion';
+import { isLowPower } from '../lib/motion';
 import { useParallax } from '../hooks/useParallax';
 import { useUiStore } from '../stores/ui';
 import { useNow } from '../hooks/useNow';
@@ -67,7 +62,6 @@ export function AuthLayout({
   const [ready, setReady] = useState(false);
   // The drawn dial holds the place while the scene is prepared, which can take a while on a PC.
   const drawn = !real || !ready;
-  const [calm, setCalm] = useState(prefersReducedMotion);
   const [leaving, setLeaving] = useState(false);
   const clear = cn('transition-opacity duration-500 ease-out', leaving && 'opacity-0');
   const time = `${hour % 12 || 12}:${String(minute).padStart(2, '0')}`;
@@ -83,8 +77,6 @@ export function AuthLayout({
       {drawn && <NightSky />}
       {real ? (
         <SignInStage
-          // The scene is built for one kind of motion, so changing it starts a new one.
-          key={calm ? 'calm' : 'full'}
           ref={stage}
           phase={phase}
           minutes={hour * 60 + minute}
@@ -190,19 +182,6 @@ export function AuthLayout({
           >
             {children}
           </div>
-          {deviceReducesMotion() && (
-            <button
-              type="button"
-              className="mx-auto mt-4 flex min-h-11 items-center rounded-md px-4 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
-              onClick={() => {
-                setFullMotion(calm);
-                setReady(false);
-                setCalm(!calm);
-              }}
-            >
-              {calm ? 'Play the full animation' : 'Use calmer animation'}
-            </button>
-          )}
         </div>
       </section>
     </main>

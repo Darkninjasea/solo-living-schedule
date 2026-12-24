@@ -76,6 +76,8 @@ import { createMachine } from './machine';
 import { skyAt } from './sky';
 
 export interface SignInScene {
+  /** Resolves when everything is prepared, the parts not yet seen included. */
+  prepared: Promise<void>;
   setTime: (minutes: number) => void;
   /** A key was pressed: one small ripple under the ring. */
   touch: () => void;
@@ -91,7 +93,8 @@ export interface SignInSceneOptions {
   host: HTMLElement;
   /** The time in words, kept in the middle of the ring. */
   clock: HTMLElement | null;
-  still: boolean;
+  /** Less motion was asked for: lights, water and colour still move; the camera and rings do not. */
+  calm: boolean;
   touchScreen: boolean;
   intro: boolean;
   minutes: number;
@@ -825,7 +828,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   let composer: EffectComposer | null = null;
   let bloom: UnrealBloomPass | null = null;
   let lens: ShaderPass | null = null;
-  if (!o.touchScreen && !o.still) {
+  if (!o.touchScreen) {
     composer = new EffectComposer(
       renderer,
       new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 }),
@@ -854,7 +857,9 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   const resize = () => {
     width = Math.max(1, o.host.clientWidth);
     height = Math.max(1, o.host.clientHeight);
-    const ratio = Math.min(window.devicePixelRatio || 1, quality);
+    // A large screen is sharp enough with fewer extra dots, and they are what costs most.
+    const budget = Math.sqrt((o.touchScreen ? 1.6e6 : 2.6e6) / (width * height));
+    const ratio = Math.min(window.devicePixelRatio || 1, quality, Math.max(0.6, budget));
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     composer?.setPixelRatio(ratio);
@@ -909,9 +914,11 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
     pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
   };
-  if (!o.still) window.addEventListener('pointermove', onPointer, { passive: true });
+  if (!o.calm) window.addEventListener('pointermove', onPointer, { passive: true });
 
   let running = true;
+  let isPrepared = false;
+  let isDisposed = false;
   let frame = 0;
   let last = 0;
   let born = -1;
@@ -919,7 +926,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
   let crawling = 0;
   let lightest = false;
   const tint = new Color();
-  const AMBER = new Color('#ffb347');
+  const ALARM = new Color('#ff4a26');
   const WHITE = new Color('#ffffff');
   const tick = (now: number) => {
     frame = 0;
@@ -937,7 +944,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     const gone = last === 0 ? 16 : now - last;
     const dt = Math.min(0.05, gone / 1000);
     last = now;
-    if (!o.still && now - born > 1200) {
+    if (now - born > 1200) {
       crawling = gone > 160 ? crawling + 1 : 0;
       if (crawling >= 3 && !lightest) {
         // Far too slow: everything optional goes at once, so typing is never held up.
@@ -969,26 +976,29 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
       }
     }
     const t = now / 1000;
-    const age = o.still ? 1e6 : now - born;
+    const age = now - born;
     const arrive = o.intro ? MathUtils.smootherstep(age, 0, 2200) : 1;
     const working = mode === 'idle' ? 0 : 1;
     const ease = (rate: number) => 1 - Math.exp(-dt * rate);
     energy += (working - energy) * ease(working ? 2.6 : 3.4);
     open += (working - open) * ease(working ? 2.2 : 2.8);
-    trouble = Math.max(0, trouble - dt * 1.1);
-    spin += dt * energy * energy * 3.4;
+    trouble = Math.max(0, trouble - dt * 0.55);
+    // Full for the first moment, then it lets go.
+    const alarm = MathUtils.smoothstep(trouble, 0, 0.7);
+    if (!o.calm) spin += dt * energy * energy * 3.4;
 
     // The hours: lit up to now, brightest at now; a light runs around them while it works.
     const upTo = hour * (o.intro ? MathUtils.smoothstep(age, 350, 1900) : 1);
     const head = (t * 1.35) % 1;
-    tint.copy(CYAN).lerp(AMBER, Math.min(1, trouble * 1.5));
-    const flicker = 1 + trouble * Math.sin(t * 34) * 0.35;
+    tint.copy(CYAN).lerp(ALARM, alarm);
+    // Slow enough (under three a second) to be safe for people sensitive to flashing.
+    const flicker = 1 + alarm * Math.sin(t * 15) * 0.3;
     for (let i = 0; i < HOURS; i++) {
       const on = MathUtils.clamp(upTo - i, 0, 1);
       const rest = on * (0.3 + 1.1 * ((i + 1) / Math.max(1, hour)) ** 2.4);
       const behind = (((head - i / HOURS) % 1) + 1) % 1;
       const chase = Math.exp(-behind * 5.2) * 1.7 + 0.3;
-      const power = MathUtils.lerp(rest, chase, energy) * flicker;
+      const power = Math.max(MathUtils.lerp(rest, chase, energy), alarm * 1.25) * flicker;
       // The wire burns nearly white; its colour is in the glow around it.
       wires[i]!.color.copy(tint)
         .lerp(WHITE, 0.28)
@@ -999,7 +1009,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     su.uUpTo!.value = upTo / 24;
     su.uHead!.value = head;
     su.uEnergy!.value = energy;
-    su.uGain!.value = (0.75 + night * 0.35) * flicker * arrive;
+    su.uGain!.value = (0.75 + night * 0.35 + alarm * 0.9) * flicker * arrive;
     const orbit = ((MathUtils.lerp(upTo / 24, head, energy > 0.5 ? 1 : 0) % 1) + 1) % 1;
     const beadAngle = energy > 0.5 ? orbit * TAU : (upTo / 24) * TAU;
     bead.position.x = Math.sin(beadAngle) * 2.88;
@@ -1027,28 +1037,30 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     let through = 0;
     if (mode === 'enter') {
       if (entered < 0) entered = now;
-      const k = MathUtils.clamp((now - entered) / 1250, 0, 1);
-      through = k * k * k;
+      const k = MathUtils.clamp((now - entered) / (o.calm ? 800 : 1250), 0, 1);
+      through = o.calm ? 0 : k * k * k;
       burst = MathUtils.smoothstep(k, 0.5, 1) ** 1.5;
       if (k >= 0.86 && done) {
         done();
         done = null;
       }
     }
-    drops.update(t, dt, energy, burst);
+    drops.update(t, dt, o.calm ? 0 : energy, burst);
     (drops.uniforms.uCore!.value as Vector3).copy(core.position);
     (drops.uniforms.uGlow!.value as Color).copy(tint).multiplyScalar(energy * 1.5 + burst * 2);
     crystalMaterial.opacity = Math.max(0, 1 - energy * 2) * 0.4;
     crystal.visible = crystalMaterial.opacity > 0.01;
-    const sway = o.still ? 0 : t;
+    const sway = o.calm ? 0 : t;
     paraw.boat.position.set(boatAt + Math.sin(sway * 0.02) * 1.5, Math.sin(sway * 0.8) * 0.05, -75);
     paraw.boat.rotation.z = Math.sin(sway * 0.7) * 0.025;
     paraw.boat.rotation.x = -0.05 + Math.sin(sway * 0.53) * 0.03;
-    if (birds.mesh.visible) birds.update(o.still ? 20 : t, spread);
+    if (birds.mesh.visible) birds.update(o.calm ? 20 : t, spread);
     machine.update({
-      t: o.still ? 0 : t,
+      t,
       dt,
-      energy,
+      // A refusal throws the armour open for a moment, even when the answer came at once.
+      energy: Math.max(energy, alarm * 0.62),
+      calm: o.calm,
       burst,
       tint,
       day: upTo / 24,
@@ -1056,14 +1068,14 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
       night,
       arrive,
     });
-    (wu.uPulse!.value as Color).copy(tint).multiplyScalar(energy);
+    (wu.uPulse!.value as Color).copy(tint).multiplyScalar(Math.max(energy, alarm));
     heart.material.opacity = Math.min(1, energy * 0.14 + burst);
     heart.scale.setScalar(0.3 + energy * 1.1 * beat + burst * 9);
     aura.material.opacity = energy * 0.08 + burst * 0.35;
     aura.scale.setScalar(5 + energy * 2.4 + burst * 8);
-    core.intensity = energy * 11 * beat + burst * 90;
+    core.intensity = Math.max(energy, alarm) * 11 * beat + burst * 90;
     core.color.copy(tint);
-    sparkMaterial.opacity = energy * 0.85;
+    sparkMaterial.opacity = o.calm ? 0 : energy * 0.85;
     if (energy > 0.01) {
       for (let i = 0; i < SPARKS; i++) {
         const s = spark[i]!;
@@ -1092,11 +1104,13 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
       if (k > 1) u.set(0, 0);
       else u.set(0.3 + k * 11, l.power * (1 - k) ** 1.6);
     });
-    wu.time!.value = o.still ? 3 : t;
+    wu.time!.value = o.calm ? t * 0.45 : t;
 
-    ring.position.y = CENTER + (o.still ? 0 : Math.sin(t * 0.55) * 0.045);
+    ring.position.y = CENTER + (o.calm ? 0 : Math.sin(t * 0.55) * 0.045);
+    // Shaken like a locked door.
+    ring.rotation.z = o.calm ? 0 : Math.sin(t * 40) * 0.022 * alarm * alarm;
     ring.rotation.y =
-      drift.x * 0.09 + (o.still ? -0.1 : Math.sin(t * 0.21) * 0.05 - 0.05) * (1 - energy * 0.6);
+      drift.x * 0.09 + (o.calm ? -0.1 : Math.sin(t * 0.21) * 0.05 - 0.05) * (1 - energy * 0.6);
     ring.rotation.x = drift.y * 0.04;
 
     drift.x += (pointer.x - drift.x) * ease(2.4);
@@ -1130,25 +1144,54 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     if (o.clock) o.clock.style.opacity = String(Math.max(0, arrive - energy * 1.7));
     if (composer) composer.render(dt);
     else renderer.render(scene, camera);
-    if (!o.still) frame = requestAnimationFrame(tick);
+    frame = requestAnimationFrame(tick);
   };
   const wake = () => {
-    if (running && frame === 0) frame = requestAnimationFrame(tick);
+    if (running && isPrepared && frame === 0) frame = requestAnimationFrame(tick);
   };
 
   const observer = new ResizeObserver(resize);
   observer.observe(o.host);
   resize();
-  applyTime(o.minutes);
+
+  /**
+   * Building the shaders can take seconds on Windows. It is all done here, off to the side, so
+   * the first frame moves at once and pressing "Sign in" never waits for a part not yet seen.
+   */
+  const compile = (
+    what: Scene,
+    eye: OrthographicCamera | PerspectiveCamera,
+    to: WebGLRenderTarget | null,
+  ) => {
+    renderer.setRenderTarget(to);
+    const wait = renderer.compileAsync(what, eye);
+    renderer.setRenderTarget(null);
+    return wait;
+  };
+  const prepare = async () => {
+    sheet.material = cloudMaterial;
+    const cloudReady = compile(painter, flat, clouds[0]);
+    sheet.material = skyMaterial;
+    await Promise.all([cloudReady, compile(painter, flat, seen)]);
+    if (isDisposed) return;
+    applyTime(o.minutes);
+    // Once as the water's mirror sees it, once as the screen does.
+    await compile(scene, camera, seen);
+    if (!composer && !isDisposed) await compile(scene, camera, null);
+    if (isDisposed) return;
+    isPrepared = true;
+    wake();
+  };
 
   return {
+    prepared: prepare(),
     setTime,
     touch: () => {
-      if (!o.still && mode === 'idle') ripple(0.09);
+      if (mode === 'idle') ripple(0.09);
     },
     wait: () => {
-      if (o.still) return;
       mode = 'wait';
+      trouble = 0;
       entered = -1;
       ripple(0.34);
     },
@@ -1156,11 +1199,11 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
       if (mode === 'idle') return;
       mode = 'idle';
       trouble = 1;
-      wake();
+      ripple(0.4);
     },
     enter: () =>
       new Promise((resolve) => {
-        if (o.still || !running || document.hidden) return resolve();
+        if (!running || !isPrepared || document.hidden) return resolve();
         mode = 'enter';
         entered = -1;
         done = resolve;
@@ -1174,6 +1217,7 @@ export function createSignInScene(o: SignInSceneOptions): SignInScene {
     },
     dispose: () => {
       running = false;
+      isDisposed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener('pointermove', onPointer);

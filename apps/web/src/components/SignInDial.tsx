@@ -40,6 +40,7 @@ export function SignInDial({
   meridiem,
   animate = false,
   waiting = false,
+  refused = false,
   className,
 }: {
   /** 0 to 24, fractions included. */
@@ -49,13 +50,23 @@ export function SignInDial({
   animate?: boolean;
   /** The server is answering: a light runs around the hours. */
   waiting?: boolean;
+  /** The server said no: the whole ring turns red, then lets go. */
+  refused?: boolean;
   className?: string;
 }) {
   const lit = Math.floor(hour);
   const [nx, ny] = point(hour * 15, R_HOURS);
   return (
-    <div aria-hidden className={cn('pointer-events-none relative aspect-square', className)}>
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} fill="none" className="size-full overflow-visible">
+    <div
+      aria-hidden
+      className={cn('pointer-events-none relative aspect-square', className)}
+      data-refused={refused || undefined}
+    >
+      <svg
+        viewBox={`0 0 ${SIZE} ${SIZE}`}
+        fill="none"
+        className={cn('size-full overflow-visible', refused && 'animate-dial-shake')}
+      >
         <defs>
           <radialGradient id="signin-now" cx={nx} cy={ny} r="58" gradientUnits="userSpaceOnUse">
             <stop offset="0" stopColor="var(--color-primary)" stopOpacity="0.55" />
@@ -90,11 +101,39 @@ export function SignInDial({
           );
         })}
         {waiting && (
-          <path
-            d={arc(0, 52)}
-            stroke="var(--color-foreground)"
-            strokeWidth="14"
-            className="origin-center animate-spin"
+          <g fill="none">
+            <path
+              d={arc(0, 96)}
+              stroke="var(--color-primary)"
+              strokeOpacity="0.45"
+              strokeWidth="30"
+              className="origin-center animate-spin"
+            />
+            <path
+              d={arc(44, 96)}
+              stroke="var(--color-foreground)"
+              strokeWidth="14"
+              className="origin-center animate-spin"
+            />
+            <circle
+              cx={C}
+              cy={C}
+              r="226"
+              stroke="var(--color-primary)"
+              strokeWidth="3"
+              strokeDasharray="160 96"
+              className="origin-center animate-spin [animation-direction:reverse] [animation-duration:2.2s]"
+            />
+          </g>
+        )}
+        {refused && (
+          <circle
+            cx={C}
+            cy={C}
+            r={R_HOURS}
+            stroke="var(--color-destructive)"
+            strokeWidth="18"
+            className="motion-keep animate-dial-refused opacity-0"
           />
         )}
         {LABELS.map((l) => {

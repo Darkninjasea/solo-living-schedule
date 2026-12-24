@@ -6,11 +6,17 @@ import { NightSky } from '../components/NightSky';
 import { SignInDial } from '../components/SignInDial';
 import { can3D } from '../features/signin-scene/can-3d';
 import {
+  DialStage,
   SignInStage,
   type SignInPhase,
   type SignInStageHandle,
 } from '../features/signin-scene/SignInStage';
-import { isLowPower } from '../lib/motion';
+import {
+  deviceReducesMotion,
+  isLowPower,
+  prefersReducedMotion,
+  setFullMotion,
+} from '../lib/motion';
 import { useParallax } from '../hooks/useParallax';
 import { useUiStore } from '../stores/ui';
 import { useNow } from '../hooks/useNow';
@@ -58,6 +64,10 @@ export function AuthLayout({
     setCovered(real);
     return () => setCovered(false);
   }, [real, setCovered]);
+  const [ready, setReady] = useState(false);
+  // The drawn dial holds the place while the scene is prepared, which can take a while on a PC.
+  const drawn = !real || !ready;
+  const [calm, setCalm] = useState(prefersReducedMotion);
   const [leaving, setLeaving] = useState(false);
   const clear = cn('transition-opacity duration-500 ease-out', leaving && 'opacity-0');
   const time = `${hour % 12 || 12}:${String(minute).padStart(2, '0')}`;
@@ -70,8 +80,11 @@ export function AuthLayout({
       ref={root}
       className="relative isolate grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(26rem,36rem)]"
     >
+      {drawn && <NightSky />}
       {real ? (
         <SignInStage
+          // The scene is built for one kind of motion, so changing it starts a new one.
+          key={calm ? 'calm' : 'full'}
           ref={stage}
           phase={phase}
           minutes={hour * 60 + minute}
@@ -80,9 +93,10 @@ export function AuthLayout({
           intro={intro}
           onFail={() => setReal(false)}
           onEnter={() => setLeaving(true)}
+          onReady={() => window.setTimeout(() => setReady(true), 400)}
         />
       ) : (
-        <NightSky />
+        <DialStage ref={stage} phase={phase} />
       )}
       <section
         className={cn(
@@ -96,7 +110,7 @@ export function AuthLayout({
             real && '[&_span]:text-foreground [text-shadow:0_1px_12px_rgb(4_10_24/0.9)]',
           )}
         />
-        {real ? (
+        {!drawn ? (
           <div className="flex-1" />
         ) : (
           <div className="relative grid flex-1 place-items-center py-8 before:absolute before:size-[min(70vh,46rem)] before:translate-x-[calc(var(--tilt-x,0)*16px)] before:translate-y-[calc(var(--tilt-y,0)*16px)] before:rounded-full before:bg-[radial-gradient(circle,rgb(86_160_255/0.16),transparent_66%)] before:transition-transform before:duration-(--duration-slow) before:ease-out-soft">
@@ -105,12 +119,13 @@ export function AuthLayout({
               time={time}
               meridiem={meridiem}
               waiting={waiting}
+              refused={phase === 'refused'}
               animate={intro}
               className="w-[min(100%,58vh,38rem)] translate-x-[calc(var(--tilt-x,0)*-10px)] translate-y-[calc(var(--tilt-y,0)*-10px)] transition-transform duration-(--duration-slow) ease-out-soft"
             />
           </div>
         )}
-        {real && (
+        {!drawn && (
           // A soft shade over the near water, so the words stay readable at any hour.
           <span
             aria-hidden
@@ -175,6 +190,19 @@ export function AuthLayout({
           >
             {children}
           </div>
+          {deviceReducesMotion() && (
+            <button
+              type="button"
+              className="mx-auto mt-4 flex min-h-11 items-center rounded-md px-4 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              onClick={() => {
+                setFullMotion(calm);
+                setReady(false);
+                setCalm(!calm);
+              }}
+            >
+              {calm ? 'Play the full animation' : 'Use calmer animation'}
+            </button>
+          )}
         </div>
       </section>
     </main>

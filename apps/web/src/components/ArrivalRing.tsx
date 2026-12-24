@@ -23,7 +23,7 @@ export function ArrivalRing() {
       <div
         aria-hidden
         data-testid="arrival"
-        className="pointer-events-none fixed inset-0 z-50 animate-arrival-light bg-[radial-gradient(circle_at_50%_45%,#ffffff,#a6f4ff_38%,#2aa8e0_100%)] motion-reduce:hidden"
+        className="pointer-events-none fixed inset-0 z-50 motion-keep animate-arrival-light bg-[radial-gradient(circle_at_50%_45%,#ffffff,#a6f4ff_38%,#2aa8e0_100%)]"
       />
     );
   const { hour, minute } = getZonedParts(new Date(), APP_TIMEZONE);

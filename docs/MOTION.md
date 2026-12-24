@@ -78,13 +78,13 @@ Four drawings carry real figures. Each has its numbers in words beside it.
 `apps/web/src/features/signin-scene` draws the Day Dial as a metal and glass ring over Manila Bay, with three.js. Nothing is downloaded but the code: sky, water and ring are all made on the device. The sky follows Manila time (`sky.ts`).
 
 - **Waiting:** the inner rings open into a gyroscope and drops of water rise from the bay in a spiral, for as long as the server takes.
-- **Refused:** the light turns amber and the rings settle. This is never held back.
+- **Refused:** the machine turns red, throws its armour open, shakes and lets go, over about 1.8 seconds. This is never held back.
 - **Signed in:** the form fades, the camera flies through the ring and `ArrivalRing` clears the light. The wait is shown for at least 1.1 seconds (`SHOWN_FOR`) and the flight takes about 1.1, so a very fast sign-in takes up to about 2.2 seconds longer than it could.
 - **The machine** (`machine.ts`, `machine-shaders.ts`) works in stages: the armour plates unlock, the plasma core ignites, then the projected instruments brighten. The instruments show real time: the day so far, daylight hours, and the minutes of this hour. At rest they stay faint.
 - **Sky and water** (`shaders.ts`): clouds are true volumes lit by the sun, painted into a picture once a minute, not every frame. The water reads its reflection several times along the line of sight, so reflections stretch as they do on a real bay. Drops refract the sky.
 - **The bay** (`bay.ts`) has a paraw that drifts by, with a lantern after dark, and gulls by day.
 - **Typing** sends a small ripple across the water.
 
-It is a separate download (about 150 kB compressed) that the form never waits for, and it is left out of the offline files. Low-power devices, browsers without WebGL 2 and a failed download get the drawn dial. Reduced motion shows one still picture and adds no time. It stops drawing in a hidden tab, and lowers its own sharpness if frames run slow. If even its lightest form would make typing lag, it gives way to the drawn dial.
+It is a separate download (about 150 kB compressed) that the form never waits for, and it is left out of the offline files. Low-power devices, browsers without WebGL 2 and a failed download get the drawn dial. When the device asks for less motion (on Windows, "Animation effects" off) the scene is calm, not still: water, light and colour move, while the camera, the rings and the lightning do not. A button under the form plays the full animation instead; the choice is remembered on that device (`full-motion` in `lib/motion.ts`). Every shader is built before the first frame, because building one on Windows can stop the picture for seconds. It stops drawing in a hidden tab, and lowers its own sharpness if frames run slow. If even its lightest form would make typing lag, it gives way to the drawn dial.
 
 Sign-in and the welcome page use it on every screen. The other account pages use it on computers only (`scene="wide"` in `AuthLayout`), because their forms need the room on a phone.

@@ -106,6 +106,8 @@
 
   --animate-auth-rise: auth-rise 420ms var(--ease-out-soft) both;
   --animate-nudge: nudge 260ms ease-in-out;
+  --animate-dial-refused: dial-refused 1.4s ease-out;
+  --animate-dial-shake: nudge 130ms ease-in-out 4;
   --animate-dial-segment: fade-in 180ms ease-out both;
   --animate-dial-node: dial-node 300ms var(--ease-out-soft) both;
   --animate-dial-pulse: dial-pulse 500ms ease-out forwards;
@@ -115,6 +117,16 @@
     from {
       opacity: 0;
       transform: translateY(12px);
+    }
+  }
+  @keyframes dial-refused {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    12%,
+    55% {
+      opacity: 1;
     }
   }
   @keyframes nudge {
@@ -841,9 +853,10 @@ h2[data-motion='in'] {
   }
 
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    /* Spinners and the sign-in light still turn: they say that something is happening. */
+    :root:not(.full-motion) *:not(.animate-spin, .motion-keep),
+    :root:not(.full-motion) *::before,
+    :root:not(.full-motion) *::after {
       animation-duration: 0.01ms !important;
       animation-delay: 0ms !important;
       animation-iteration-count: 1 !important;

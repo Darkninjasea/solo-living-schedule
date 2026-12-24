@@ -74,6 +74,8 @@ export interface MachineState {
   minute: number;
   night: number;
   arrive: number;
+  /** No lightning: it jumps about. */
+  calm: boolean;
 }
 
 export function createMachine(shell: Material, trim: Material, fine: boolean) {
@@ -232,7 +234,7 @@ export function createMachine(shell: Material, trim: Material, fine: boolean) {
       // A new path several times a second, each on its own beat.
       const beat = Math.floor(t * (7 + i) + i * 0.37);
       const roll = Math.abs(Math.sin(beat * 12.9898 + i * 78.233) * 43758.5453) % 1;
-      m.visible = ignite > 0.25 && roll > 0.32;
+      m.visible = !s.calm && ignite > 0.25 && roll > 0.32;
       m.rotation.z = roll * 97 + i;
       m.material.uniforms.uSeed!.value = roll * 50;
     });

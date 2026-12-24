@@ -13,6 +13,7 @@ export interface SignInStageHandle {
 
 /** A quick server would end the wait before it could be seen. Only a success is held this long. */
 export const SHOWN_FOR = 1100;
+const DIAL_SHOWN_FOR = 700;
 
 /**
  * The realistic sign-in scene, behind the form. Decoration: the form never waits for it to load,
@@ -26,6 +27,7 @@ export function SignInStage({
   intro,
   onFail,
   onEnter,
+  onReady,
   ref,
 }: {
   phase: SignInPhase;
@@ -37,6 +39,8 @@ export function SignInStage({
   onFail: () => void;
   /** The flight has begun: everything in front of the scene should clear the view. */
   onEnter: () => void;
+  /** The first moving frame is about to show. */
+  onReady: () => void;
   ref?: Ref<SignInStageHandle>;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -46,9 +50,9 @@ export function SignInStage({
   const waitingSince = useRef(0);
   const [ready, setReady] = useState(false);
 
-  const latest = useRef({ phase, minutes, intro, onFail, onEnter });
+  const latest = useRef({ phase, minutes, intro, onFail, onEnter, onReady });
   useLayoutEffect(() => {
-    latest.current = { phase, minutes, intro, onFail, onEnter };
+    latest.current = { phase, minutes, intro, onFail, onEnter, onReady };
   });
 
   useImperativeHandle(
@@ -57,7 +61,7 @@ export function SignInStage({
       touch: () => scene.current?.touch(),
       enter: async () => {
         const s = scene.current;
-        if (!s || prefersReducedMotion() || document.hidden) return false;
+        if (!s || document.hidden) return false;
         const left = SHOWN_FOR - (performance.now() - waitingSince.current);
         if (left > 0) await new Promise((done) => setTimeout(done, left));
         latest.current.onEnter();
@@ -70,6 +74,7 @@ export function SignInStage({
 
   useEffect(() => {
     let left = false;
+    let abandon: (() => void) | undefined;
     const node = canvas.current;
     const run = () => scene.current?.setRunning(!document.hidden);
     // The graphics chip was taken away (a phone short of memory): the drawn dial takes over.
@@ -80,13 +85,13 @@ export function SignInStage({
     // The numerals on the bezel are drawn in the app's own type, so that has to be here first.
     const type = document.fonts.load('600 40px "Sora Variable", Sora').catch(() => undefined);
     void Promise.all([import('./scene'), type])
-      .then(([m]) => {
+      .then(async ([m]) => {
         if (left || !node || !host.current) return;
         const s = m.createSignInScene({
           canvas: node,
           host: host.current,
           clock: clock.current,
-          still: prefersReducedMotion(),
+          calm: prefersReducedMotion(),
           touchScreen: window.matchMedia('(pointer: coarse)').matches,
           intro: latest.current.intro && !prefersReducedMotion(),
           minutes: latest.current.minutes,
@@ -94,12 +99,18 @@ export function SignInStage({
             if (!left) latest.current.onFail();
           },
         });
-        scene.current = s;
         node.addEventListener('webglcontextlost', lost);
+        // Left while it was being prepared: nobody else will clear it away.
+        abandon = () => s.dispose();
+        await s.prepared;
+        if (left) return;
+        abandon = undefined;
+        scene.current = s;
         document.addEventListener('visibilitychange', run);
         if (latest.current.phase === 'waiting') s.wait();
         run();
         setReady(true);
+        latest.current.onReady();
       })
       .catch(() => {
         if (!left) latest.current.onFail();
@@ -108,6 +119,7 @@ export function SignInStage({
       left = true;
       node?.removeEventListener('webglcontextlost', lost);
       document.removeEventListener('visibilitychange', run);
+      abandon?.();
       scene.current?.dispose();
       scene.current = null;
     };
@@ -130,7 +142,7 @@ export function SignInStage({
       data-testid="signin-scene"
       data-ready={ready}
       data-phase={phase}
-      className="pointer-events-none fixed inset-x-0 top-0 h-lvh overflow-hidden bg-background"
+      className="pointer-events-none fixed inset-x-0 top-0 h-lvh overflow-hidden"
     >
       <canvas
         ref={canvas}
@@ -140,7 +152,12 @@ export function SignInStage({
         )}
       />
       {/* Shade under the name, so it stays readable against a midday sky. */}
-      <span className="absolute top-0 left-0 h-36 w-72 bg-[radial-gradient(ellipse_at_0%_0%,rgb(4_10_24/0.8),transparent_70%)] lg:h-52 lg:w-96" />
+      <span
+        className={cn(
+          !ready && 'hidden',
+          'absolute top-0 left-0 h-36 w-72 bg-[radial-gradient(ellipse_at_0%_0%,rgb(4_10_24/0.8),transparent_70%)] lg:h-52 lg:w-96',
+        )}
+      />
       <div
         ref={clock}
         className={cn(
@@ -157,4 +174,28 @@ export function SignInStage({
       </div>
     </div>
   );
+}
+
+/**
+ * The same handle for a device that gets the drawn dial: a very fast answer is still held long
+ * enough for the light to be seen running round it.
+ */
+export function DialStage({ phase, ref }: { phase: SignInPhase; ref?: Ref<SignInStageHandle> }) {
+  const since = useRef(0);
+  useEffect(() => {
+    if (phase === 'waiting') since.current = performance.now();
+  }, [phase]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      touch: () => undefined,
+      enter: async () => {
+        const left = DIAL_SHOWN_FOR - (performance.now() - since.current);
+        if (left > 0) await new Promise((done) => setTimeout(done, left));
+        return false;
+      },
+    }),
+    [],
+  );
+  return null;
 }

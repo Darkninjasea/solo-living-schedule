@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Loader2, LockKeyhole, TriangleAlert } from 'lucide-react';
 import { loginSchema } from '@sls/validation';
 import { Alert, Button, Field } from '@sls/ui';
 import { useLogin, useSetupStatus } from '../hooks/useAuth';
 import { useFormErrors } from '../hooks/useFormErrors';
+import type { SignInStageHandle } from '../features/signin-scene/SignInStage';
 import { AuthLayout } from '../layouts/AuthLayout';
 import { ApiError, errorMessage } from '../services/api';
 import { preloadPath } from './registry';
@@ -12,7 +13,11 @@ import { useUiStore } from '../stores/ui';
 import { postLoginPath } from '../services/navigation';
 
 export function LoginPage() {
-  const login = useLogin();
+  const stage = useRef<SignInStageHandle>(null);
+  const flew = useRef(false);
+  const login = useLogin(async () => {
+    flew.current = (await stage.current?.enter()) ?? false;
+  });
   const navigate = useNavigate();
   const location = useLocation();
   const { errors, validate } = useFormErrors();
@@ -33,7 +38,7 @@ export function LoginPage() {
     if (!parsed) return;
     login.mutate(parsed, {
       onSuccess: () => {
-        setArriving(true);
+        setArriving(flew.current ? 'light' : 'ring');
         navigate(destination, { replace: true });
       },
       onError: (error) => {
@@ -47,7 +52,11 @@ export function LoginPage() {
   };
 
   return (
-    <AuthLayout refused={formError !== null && !login.isPending}>
+    <AuthLayout
+      scene
+      stage={stage}
+      phase={login.isPending ? 'waiting' : formError ? 'refused' : 'idle'}
+    >
       <h1 className="font-display text-[1.75rem] leading-tight font-semibold tracking-[-0.03em] lg:text-[2.25rem]">
         Sign in
       </h1>
@@ -55,7 +64,12 @@ export function LoginPage() {
         Welcome back. Pick up where you left off.
       </p>
 
-      <form noValidate onSubmit={onSubmit} className="mt-6 flex flex-col gap-5">
+      <form
+        noValidate
+        onSubmit={onSubmit}
+        onInput={() => stage.current?.touch()}
+        className="mt-6 flex flex-col gap-5"
+      >
         {formError && (
           <Alert variant={formError.locked ? 'warning' : 'destructive'} className="animate-fade-in">
             {formError.locked ? <LockKeyhole aria-hidden /> : <TriangleAlert aria-hidden />}

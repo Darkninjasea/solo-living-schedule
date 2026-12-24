@@ -39,6 +39,7 @@ export function SignInDial({
   time,
   meridiem,
   animate = false,
+  waiting = false,
   className,
 }: {
   /** 0 to 24, fractions included. */
@@ -46,6 +47,8 @@ export function SignInDial({
   time: string;
   meridiem: string;
   animate?: boolean;
+  /** The server is answering: a light runs around the hours. */
+  waiting?: boolean;
   className?: string;
 }) {
   const lit = Math.floor(hour);
@@ -86,6 +89,14 @@ export function SignInDial({
             </g>
           );
         })}
+        {waiting && (
+          <path
+            d={arc(0, 52)}
+            stroke="var(--color-foreground)"
+            strokeWidth="14"
+            className="origin-center animate-spin"
+          />
+        )}
         {LABELS.map((l) => {
           const [x, y] = point(l.deg, R_TICKS - (l.deg % 180 ? 50 : 36));
           return (

@@ -53,6 +53,8 @@ function serviceWorker(buildId: string): Plugin {
     generateBundle(_options, bundle) {
       const files = Object.keys(bundle)
         .filter((f) => !f.endsWith('.map') && f !== 'index.html' && f !== 'sw.js')
+        // The 3D sign-in scene is useless offline, so it is not saved ahead of time.
+        .filter((f) => !/\/scene-[^/]*\.js$/.test(f))
         .map((f) => `/${f}`);
       const precache = ['/', '/favicon.svg', '/apple-touch-icon.png', ...files];
       const source = readFileSync(new URL('./sw/sw.template.js', import.meta.url), 'utf8')

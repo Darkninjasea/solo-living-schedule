@@ -42,10 +42,18 @@ export function useSetupStatus() {
   });
 }
 
-export function useLogin() {
+/**
+ * `beforeEntering` runs once the server has said yes and before the app opens. It only decides
+ * how the page leaves: a refusal never waits for it.
+ */
+export function useLogin(beforeEntering?: () => Promise<void>) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: LoginInput) => authApi.login(input),
+    mutationFn: async (input: LoginInput) => {
+      const me = await authApi.login(input);
+      await beforeEntering?.();
+      return me;
+    },
     onSuccess: (data) => {
       setSpace('personal');
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });

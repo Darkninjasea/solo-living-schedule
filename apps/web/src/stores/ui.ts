@@ -48,10 +48,13 @@ interface UiState {
   /** Notification panel. */
   alertsOpen: boolean;
   setAlertsOpen: (open: boolean) => void;
-  /** Just signed in: the day's ring completes over the dashboard (ArrivalRing). */
-  arriving: boolean;
-  setArriving: (arriving: boolean) => void;
+  /** Just signed in: the day's ring completes over the dashboard, or the light of the 3D scene clears (ArrivalRing). */
+  arriving: Arrival;
+  setArriving: (arriving: Arrival) => void;
 }
+
+/** How signing in ends: the drawn ring, or the light the sign-in scene flew into. */
+export type Arrival = false | 'ring' | 'light';
 
 export const useUiStore = create<UiState>((set) => ({
   navOpen: false,

@@ -18,6 +18,14 @@ export function ArrivalRing() {
     return () => clearTimeout(timer);
   }, [arriving, setArriving]);
   if (!arriving) return null;
+  if (arriving === 'light')
+    return (
+      <div
+        aria-hidden
+        data-testid="arrival"
+        className="pointer-events-none fixed inset-0 z-50 animate-arrival-light bg-[radial-gradient(circle_at_50%_45%,#ffffff,#a6f4ff_38%,#2aa8e0_100%)] motion-reduce:hidden"
+      />
+    );
   const { hour, minute } = getZonedParts(new Date(), APP_TIMEZONE);
   const rest = LENGTH * (1 - (hour + minute / 60) / 24);
   return (

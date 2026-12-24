@@ -23,9 +23,11 @@ export function Nebula() {
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
+  // The sign-in scene covers this page; drawing under it would only cost battery.
+  const covered = pathname === '/login';
   useEffect(() => {
     const node = canvas.current;
-    if (!node || prefersReducedMotion() || isLowPower(navigator)) return;
+    if (covered || !node || prefersReducedMotion() || isLowPower(navigator)) return;
     let stop: (() => void) | undefined;
     let left = false;
     // After the page itself: the first screen never waits for decoration.
@@ -39,7 +41,7 @@ export function Nebula() {
       clearTimeout(timer);
       stop?.();
     };
-  }, []);
+  }, [covered]);
 
   return (
     <div

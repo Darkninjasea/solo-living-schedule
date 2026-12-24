@@ -58,6 +58,13 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
+      // The realistic sign-in scene, drawn in software here.
+      name: 'signin-scene',
+      testMatch: 'signin-scene.spec.ts',
+      dependencies: ['owner-journey'],
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
       name: 'kitchen',
       testMatch: 'kitchen.spec.ts',
       dependencies: ['owner-journey'],

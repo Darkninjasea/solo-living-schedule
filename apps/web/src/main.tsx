@@ -10,6 +10,8 @@ import { reloadForUpdateOnce } from './components/stale-chunks';
 
 // After a deploy, an open page may ask for code files that no longer exist: reload once.
 window.addEventListener('vite:preloadError', (event) => {
+  // The sign-in scene is decoration with its own fallback: never reload over a half-typed form.
+  if (/\/scene-[^/]*\.js/.test(event.payload.message)) return;
   if (reloadForUpdateOnce()) event.preventDefault();
 });
 

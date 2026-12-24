@@ -1,0 +1,826 @@
+/**
+ * The sign-in scene: the day dial as a machined titanium ring over Manila Bay. Everything is made
+ * here (no pictures or models are downloaded). `wait` powers it up while the server answers,
+ * `enter` flies through it, `refuse` lets it settle again. Loaded only when it will be shown.
+ */
+import {
+  ACESFilmicToneMapping,
+  AdditiveBlending,
+  BackSide,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DataTexture,
+  DirectionalLight,
+  Group,
+  HalfFloatType,
+  InstancedMesh,
+  LatheGeometry,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  MathUtils,
+  Matrix4,
+  Mesh,
+  MeshPhysicalMaterial,
+  type MeshStandardMaterial,
+  EquirectangularReflectionMapping,
+  OrthographicCamera,
+  PerspectiveCamera,
+  PlaneGeometry,
+  PMREMGenerator,
+  PointLight,
+  Points,
+  PointsMaterial,
+  Quaternion,
+  RepeatWrapping,
+  RGBAFormat,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderer,
+  WebGLRenderTarget,
+  CanvasTexture,
+  type Object3D,
+  type Texture,
+} from 'three';
+import { Water } from 'three/addons/objects/Water.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { DOME_FRAGMENT, DOME_VERTEX, SKY_FRAGMENT, SKY_VERTEX } from './shaders';
+import { skyAt } from './sky';
+
+export interface SignInScene {
+  setTime: (minutes: number) => void;
+  /** A key was pressed: one small ripple under the ring. */
+  touch: () => void;
+  wait: () => void;
+  refuse: () => void;
+  /** Resolves as the light fills the screen. */
+  enter: () => Promise<void>;
+  setRunning: (on: boolean) => void;
+  dispose: () => void;
+}
+export interface SignInSceneOptions {
+  canvas: HTMLCanvasElement;
+  host: HTMLElement;
+  /** The time in words, kept in the middle of the ring. */
+  clock: HTMLElement | null;
+  still: boolean;
+  touchScreen: boolean;
+  intro: boolean;
+  minutes: number;
+}
+
+const R = 3.1;
+const CENTER = 3.42;
+const CYAN = new Color('#19dcff');
+const TAU = Math.PI * 2;
+
+const seeded = (seed: number) => {
+  let s = seed;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+};
+
+/** Wind on water: many small waves added up so that the edges meet. */
+function waveNormals(): DataTexture {
+  const N = 256;
+  const r = seeded(17);
+  const waves = Array.from({ length: 34 }, (_, i) => {
+    const f = 1 + Math.floor((i / 34) ** 1.5 * 30);
+    const a = r() * TAU;
+    const [kx, ky] = [Math.round(Math.cos(a) * f), Math.round(Math.sin(a) * f)];
+    const len = Math.hypot(kx, ky) || 1;
+    return { kx: kx || 1, ky, p: r() * TAU, s: (0.55 + r() * 0.6) / len ** 0.72 };
+  });
+  const sin = Float32Array.from({ length: N }, (_, i) => Math.sin((i / N) * TAU));
+  const data = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      let dx = 0;
+      let dy = 0;
+      for (const w of waves) {
+        const at = ((((w.kx * x + w.ky * y + (w.p / TAU) * N) | 0) % N) + N + N / 4) % N;
+        const c = sin[at]! * w.s * 0.14;
+        dx += c * w.kx * 0.5;
+        dy += c * w.ky * 0.5;
+      }
+      const inv = 1 / Math.hypot(dx, dy, 1);
+      const o = (y * N + x) * 4;
+      data[o] = (dx * inv * 0.5 + 0.5) * 255;
+      data[o + 1] = (dy * inv * 0.5 + 0.5) * 255;
+      data[o + 2] = (inv * 0.5 + 0.5) * 255;
+      data[o + 3] = 255;
+    }
+  const t = new DataTexture(data, N, N, RGBAFormat);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.generateMipmaps = true;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.magFilter = LinearFilter;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** Fine turned lines in the metal, as a lathe leaves them. */
+function turnedMetal(): Texture {
+  const c = document.createElement('canvas');
+  c.width = 8;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  const r = seeded(5);
+  for (let y = 0; y < 256; y++) {
+    const v = Math.round(120 + r() * 90);
+    g.fillStyle = `rgb(${v} ${v} ${v})`;
+    g.fillRect(0, y, 8, 1);
+  }
+  const t = new CanvasTexture(c);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+function glowTexture(): Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const f = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  f.addColorStop(0, 'rgb(255 255 255 / 1)');
+  f.addColorStop(0.12, 'rgb(255 255 255 / 0.62)');
+  f.addColorStop(0.35, 'rgb(255 255 255 / 0.16)');
+  f.addColorStop(1, 'rgb(255 255 255 / 0)');
+  g.fillStyle = f;
+  g.fillRect(0, 0, 128, 128);
+  return new CanvasTexture(c);
+}
+
+/** A ring turned from a flat outline: [radius, depth] pairs, facing the camera. */
+function turned(outline: Array<[number, number]>, segments = 220): LatheGeometry {
+  const g = new LatheGeometry(
+    [...outline, outline[0]!].map(([x, y]) => new Vector2(x, y)),
+    segments,
+  );
+  g.rotateX(Math.PI / 2);
+  return g;
+}
+
+export function createSignInScene(o: SignInSceneOptions): SignInScene {
+  const renderer = new WebGLRenderer({
+    canvas: o.canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.92;
+  renderer.outputColorSpace = SRGBColorSpace;
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(34, 1, 0.05, 900);
+
+  // ── Sky ────────────────────────────────────────────────────────────────
+  const flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const skyMaterial = new ShaderMaterial({
+    vertexShader: SKY_VERTEX,
+    fragmentShader: SKY_FRAGMENT,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: Object.fromEntries(
+      [
+        ['uArea', new Vector4()],
+        ['uZenith', new Vector3()],
+        ['uMid', new Vector3()],
+        ['uHorizon', new Vector3()],
+        ['uSun', new Vector3()],
+        ['uCloud', new Vector3()],
+        ['uShade', new Vector3()],
+        ['uToward', new Vector3()],
+        ['uPower', 1],
+        ['uNight', 0],
+        ['uMoon', 0],
+        ['uStudio', 0],
+      ].map(([k, value]) => [k as string, { value }]),
+    ),
+  });
+  const painter = new Scene();
+  const sheet = new Mesh(new PlaneGeometry(2, 2), skyMaterial);
+  sheet.frustumCulled = false;
+  painter.add(sheet);
+  const picture = (w: number, h: number) =>
+    new WebGLRenderTarget(w, h, { type: HalfFloatType, depthBuffer: false });
+  // What the camera can see, sharp; and the whole sphere, small, for the metal to reflect.
+  const SEEN = new Vector4(-0.98, 0.98, -0.06, 0.92);
+  const seen = picture(o.touchScreen ? 2048 : 2560, o.touchScreen ? 1024 : 1280);
+  const around = picture(512, 256);
+  around.texture.mapping = EquirectangularReflectionMapping;
+  const dome = new Mesh(
+    new SphereGeometry(400, 48, 32),
+    new ShaderMaterial({
+      vertexShader: DOME_VERTEX,
+      fragmentShader: DOME_FRAGMENT,
+      side: BackSide,
+      depthWrite: false,
+      uniforms: { uMap: { value: seen.texture }, uArea: { value: SEEN } },
+    }),
+  );
+  dome.frustumCulled = false;
+  scene.add(dome);
+  const pmrem = new PMREMGenerator(renderer);
+  let env: WebGLRenderTarget | null = null;
+
+  // ── Water ──────────────────────────────────────────────────────────────
+  const water = new Water(new PlaneGeometry(1600, 1600), {
+    textureWidth: o.touchScreen ? 512 : 1024,
+    textureHeight: o.touchScreen ? 512 : 1024,
+    waterNormals: waveNormals(),
+    waterColor: 0x04141f,
+    distortionScale: 1,
+  });
+  water.rotation.x = -Math.PI / 2;
+  const waterMaterial = water.material as ShaderMaterial;
+  const wu = waterMaterial.uniforms;
+  wu.size!.value = 15;
+  const ripples = [0, 1, 2, 3].map(() => new Vector2(0, 0));
+  Object.assign(wu, { uRipples: { value: ripples }, uHaze: { value: new Vector3() } });
+  waterMaterial.fragmentShader = waterMaterial.fragmentShader
+    .replace(
+      'uniform vec3 waterColor;',
+      'uniform vec3 waterColor;\nuniform vec2 uRipples[4];\nuniform vec3 uHaze;',
+    )
+    .replace(
+      'vec3 diffuseLight = vec3(0.0);',
+      `float away = length( worldPosition.xz );
+      vec2 outward = worldPosition.xz / max( away, 0.001 );
+      for ( int i = 0; i < 4; i ++ ) {
+        float s = away - uRipples[ i ].x;
+        surfaceNormal.xz += outward * sin( s * 7.0 ) * exp( - s * s * 1.6 ) * uRipples[ i ].y;
+      }
+      float seenFrom = length( eye - worldPosition.xyz );
+      // Far waves blend into a calm sheet, as they do to the eye.
+      surfaceNormal = normalize( mix( surfaceNormal, vec3( 0.0, 1.0, 0.0 ), smoothstep( 14.0, 170.0, seenFrom ) * 0.86 ) );
+      vec3 diffuseLight = vec3(0.0);`,
+    )
+    .replace(
+      'vec3 outgoingLight = albedo;',
+      'vec3 outgoingLight = mix( albedo, uHaze, smoothstep( 90.0, 620.0, seenFrom ) * 0.72 );',
+    );
+  scene.add(water);
+
+  // ── The ring ───────────────────────────────────────────────────────────
+  const ring = new Group();
+  ring.position.y = CENTER;
+  scene.add(ring);
+  const lines = turnedMetal();
+  const titanium = new MeshPhysicalMaterial({
+    color: '#a9b4c2',
+    metalness: 1,
+    roughness: 0.42,
+    roughnessMap: lines,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.22,
+  });
+  const dark = new MeshPhysicalMaterial({
+    color: '#1a2230',
+    metalness: 1,
+    roughness: 0.36,
+    roughnessMap: lines,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.12,
+  });
+  const chrome = new MeshPhysicalMaterial({ color: '#e6edf6', metalness: 1, roughness: 0.07 });
+  const gold = new MeshPhysicalMaterial({
+    color: '#e0b67c',
+    metalness: 1,
+    roughness: 0.2,
+    roughnessMap: lines,
+  });
+  const part = (g: BufferGeometry, m: MeshStandardMaterial, to: Object3D = ring) => {
+    const mesh = new Mesh(g, m);
+    to.add(mesh);
+    return mesh;
+  };
+  // Outer case with chamfered edges and a channel cut in its face for the light.
+  part(
+    turned([
+      [2.6, -0.2],
+      [3.04, -0.2],
+      [3.1, -0.14],
+      [3.1, 0.12],
+      [3.02, 0.22],
+      [2.99, 0.225],
+      [2.985, 0.13],
+      [2.775, 0.13],
+      [2.77, 0.225],
+      [2.74, 0.22],
+      [2.6, 0.14],
+    ]),
+    titanium,
+  );
+  part(
+    turned([
+      [2.775, 0.132],
+      [2.985, 0.132],
+      [2.985, 0.1],
+      [2.775, 0.1],
+    ]),
+    dark,
+  );
+  part(new TorusGeometry(3.1, 0.022, 14, 240), chrome).position.z = 0.02;
+  part(new TorusGeometry(2.6, 0.03, 14, 240), chrome).position.z = 0.06;
+
+  // A hidden bezel of marks: one each quarter hour, longer on the hour.
+  const marks = new InstancedMesh(new BoxGeometry(0.014, 1, 0.012), chrome, 96);
+  {
+    const m = new Matrix4();
+    const q = new Quaternion();
+    for (let i = 0; i < 96; i++) {
+      const a = (i / 96) * TAU;
+      const len = i % 24 === 0 ? 0.105 : i % 4 === 0 ? 0.075 : 0.036;
+      const at = 2.725 - len / 2;
+      q.setFromAxisAngle(new Vector3(0, 0, 1), -a);
+      m.compose(
+        new Vector3(Math.sin(a) * at, Math.cos(a) * at, 0.192 + (at - 2.67) * 0.57),
+        q,
+        new Vector3(i % 4 === 0 ? 1.35 : 1, len, 1),
+      );
+      marks.setMatrixAt(i, m);
+    }
+  }
+  ring.add(marks);
+
+  // Twenty-four glass hours. Midnight is at the top and the day runs clockwise.
+  const HOURS = 24;
+  const gap = 0.021;
+  const hours = Array.from({ length: HOURS }, (_, i) => {
+    const m = new MeshPhysicalMaterial({
+      color: '#0b1a2a',
+      emissive: CYAN,
+      emissiveIntensity: 0,
+      roughness: 0.09,
+      metalness: 0,
+      clearcoat: 1,
+      clearcoatRoughness: 0.03,
+    });
+    const arc = TAU / HOURS - gap * 2;
+    const g = new TorusGeometry(2.88, 0.072, 14, 16, arc);
+    const mesh = part(g, m);
+    mesh.rotation.z = Math.PI / 2 - ((i + 1) / HOURS) * TAU + gap;
+    mesh.position.z = 0.165;
+    return m;
+  });
+  const bead = part(
+    new SphereGeometry(0.125, 40, 28),
+    new MeshPhysicalMaterial({
+      color: '#ffffff',
+      emissive: '#dff8ff',
+      emissiveIntensity: 1.6,
+      roughness: 0.05,
+      clearcoat: 1,
+    }),
+  );
+  bead.position.z = 0.2;
+
+  // Three thin rings lie flat inside the dial, and open into a gyroscope while it works.
+  const gimbal = (r: number, w: number, m: MeshPhysicalMaterial) => {
+    const g = new Group();
+    part(
+      turned([
+        [r - w, -0.045],
+        [r, -0.045],
+        [r + 0.012, -0.03],
+        [r + 0.012, 0.03],
+        [r, 0.045],
+        [r - w, 0.045],
+        [r - w - 0.012, 0.03],
+        [r - w - 0.012, -0.03],
+      ]),
+      m,
+      g,
+    );
+    for (const s of [-1, 1]) {
+      const pin = part(new SphereGeometry(0.07, 20, 14), chrome, g);
+      pin.position.set(s * (r + 0.02), 0, 0);
+    }
+    ring.add(g);
+    return g;
+  };
+  const gimbals = [
+    { g: gimbal(2.46, 0.1, titanium), axis: new Vector3(1, 0, 0), speed: 1 },
+    { g: gimbal(2.26, 0.055, gold), axis: new Vector3(0, 1, 0), speed: -1.35 },
+    { g: gimbal(2.1, 0.09, dark), axis: new Vector3(0.7, 0.7, 0).normalize(), speed: 1.7 },
+  ];
+
+  // ── Light ──────────────────────────────────────────────────────────────
+  const sun = new DirectionalLight('#fff', 1);
+  const front = new DirectionalLight('#cfe2ff', 0.5);
+  front.position.set(-6, 9, 12);
+  const core = new PointLight(CYAN, 0, 26, 1.7);
+  core.position.y = CENTER;
+  scene.add(sun, front, core);
+  const soft = glowTexture();
+  const glow = (color: string, size: number, z = 0) => {
+    const s = new Sprite(
+      new SpriteMaterial({
+        map: soft,
+        color,
+        blending: AdditiveBlending,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0,
+      }),
+    );
+    s.scale.setScalar(size);
+    s.position.z = z;
+    ring.add(s);
+    return s;
+  };
+  const heart = glow('#ffffff', 1);
+  const aura = glow('#19cfff', 6, -0.3);
+  const beadGlow = glow('#7fe9ff', 1.1, 0.3);
+
+  // Sparks drawn into the heart while it works.
+  const SPARKS = o.touchScreen ? 260 : 620;
+  const sparks = new BufferGeometry();
+  const sparkAt = new Float32Array(SPARKS * 3);
+  sparks.setAttribute('position', new BufferAttribute(sparkAt, 3));
+  const r = seeded(29);
+  const spark = Array.from({ length: SPARKS }, () => ({
+    a: r() * TAU,
+    d: r(),
+    tilt: (r() - 0.5) * 1.5,
+    v: 0.16 + r() * 0.3,
+  }));
+  const sparkMaterial = new PointsMaterial({
+    map: soft,
+    color: '#8fecff',
+    size: 0.085,
+    transparent: true,
+    opacity: 0,
+    blending: AdditiveBlending,
+    depthWrite: false,
+  });
+  const dust = new Points(sparks, sparkMaterial);
+  dust.frustumCulled = false;
+  ring.add(dust);
+
+  // ── Time ───────────────────────────────────────────────────────────────
+  let hour = 0;
+  let night = 0;
+  const v3 = (name: string, v: readonly number[]) =>
+    (skyMaterial.uniforms[name]!.value as Vector3).set(v[0]!, v[1]!, v[2]!);
+  const paint = (target: WebGLRenderTarget, area: Vector4, studio: number) => {
+    (skyMaterial.uniforms.uArea!.value as Vector4).copy(area);
+    skyMaterial.uniforms.uStudio!.value = studio;
+    renderer.setRenderTarget(target);
+    renderer.render(painter, flat);
+    renderer.setRenderTarget(null);
+  };
+  const setTime = (minutes: number) => {
+    const s = skyAt(minutes);
+    hour = minutes / 60;
+    night = s.night;
+    for (const [k, v] of [
+      ['uZenith', s.zenith],
+      ['uMid', s.mid],
+      ['uHorizon', s.horizon],
+      ['uSun', s.sun],
+      ['uCloud', s.cloud],
+      ['uShade', s.shade],
+      ['uToward', s.toward],
+    ] as const)
+      v3(k, v);
+    skyMaterial.uniforms.uPower!.value = s.sunPower;
+    skyMaterial.uniforms.uNight!.value = s.night;
+    skyMaterial.uniforms.uMoon!.value = s.moon ? 1 : 0;
+    paint(seen, SEEN, 0);
+    paint(
+      around,
+      new Vector4(-Math.PI, Math.PI, -Math.PI / 2, Math.PI / 2),
+      0.2 + (1 - s.night) * 0.3,
+    );
+    env?.dispose();
+    env = pmrem.fromEquirectangular(around.texture);
+    scene.environment = env.texture;
+    scene.environmentIntensity = 1 + s.night * 0.5;
+    sun.position.set(...s.toward).multiplyScalar(60);
+    sun.color.setRGB(s.sun[0], s.sun[1], s.sun[2]);
+    sun.intensity = s.sunPower * 1.5;
+    front.intensity = 0.7 - s.night * 0.3;
+    (wu.sunDirection!.value as Vector3).set(...s.toward).normalize();
+    (wu.sunColor!.value as Color)
+      .setRGB(s.sun[0], s.sun[1], s.sun[2])
+      .multiplyScalar(s.moon ? 0.28 : 0.75);
+    (wu.waterColor!.value as Color).setRGB(
+      0.002 + s.mid[0] * 0.05,
+      0.008 + s.mid[1] * 0.1,
+      0.014 + s.mid[2] * 0.12,
+    );
+    (wu.uHaze!.value as Vector3).set(s.horizon[0], s.horizon[1], s.horizon[2]).multiplyScalar(0.8);
+    const a = (hour / 24) * TAU;
+    bead.position.set(Math.sin(a) * 2.88, Math.cos(a) * 2.88, 0.2);
+    beadGlow.position.set(bead.position.x, bead.position.y, 0.34);
+    wake();
+  };
+
+  // ── Framing: the ring sits beside the form on a computer, above it on a phone ──
+  let width = 1;
+  let height = 1;
+  let distance = 20;
+  let quality = o.touchScreen ? 1.35 : 1.6;
+  const place = { x: 0, y: 0, r: 100 };
+  let composer: EffectComposer | null = null;
+  let bloom: UnrealBloomPass | null = null;
+  if (!o.touchScreen && !o.still) {
+    composer = new EffectComposer(
+      renderer,
+      new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 }),
+    );
+    composer.addPass(new RenderPass(scene, camera));
+    bloom = new UnrealBloomPass(new Vector2(4, 4), 0.2, 0.5, 1.05);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+  }
+  const resize = () => {
+    width = Math.max(1, o.host.clientWidth);
+    height = Math.max(1, o.host.clientHeight);
+    const ratio = Math.min(window.devicePixelRatio || 1, quality);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(width, height, false);
+    composer?.setPixelRatio(ratio);
+    composer?.setSize(width, height);
+    if (width >= 1024) {
+      // The form's panel is 36rem wide (AuthLayout).
+      const free = width - 576;
+      place.r = Math.min(height * 0.315, free * 0.4);
+      place.x = free * 0.5;
+      place.y = height * 0.435;
+    } else {
+      // The same sum as the space AuthLayout leaves, so a short phone still shows the button.
+      place.r = Math.max(52, Math.min(width * 0.32, 192, height * 0.4 - 192));
+      place.x = width / 2;
+      place.y = 84 + place.r;
+    }
+    camera.aspect = width / height;
+    distance = (R * height) / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * place.r);
+    if (o.clock) {
+      o.clock.style.left = `${place.x}px`;
+      o.clock.style.top = `${place.y}px`;
+      o.clock.style.setProperty('--ring', `${place.r}px`);
+    }
+    wake();
+  };
+
+  // ── State ──────────────────────────────────────────────────────────────
+  type Mode = 'idle' | 'wait' | 'enter';
+  let mode: Mode = 'idle';
+  let energy = 0;
+  let spin = 0;
+  let open = 0;
+  let trouble = 0;
+  let entered = -1;
+  let done: (() => void) | null = null;
+  let lastRipple = 0;
+  const live = ripples.map(() => ({ born: -1e9, power: 0 }));
+  const ripple = (power: number) => {
+    const oldest = live.reduce((a, b) => (a.born < b.born ? a : b));
+    oldest.born = performance.now();
+    oldest.power = power;
+    wake();
+  };
+  const pointer = { x: 0, y: 0 };
+  const drift = { x: 0, y: 0 };
+  const onPointer = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
+  };
+  if (!o.still) window.addEventListener('pointermove', onPointer, { passive: true });
+
+  let running = true;
+  let frame = 0;
+  let last = 0;
+  let born = -1;
+  let slow = 0;
+  const tint = new Color();
+  const AMBER = new Color('#ffb347');
+  const tick = (now: number) => {
+    frame = 0;
+    if (!running) return;
+    // Calm water is fine at 30 frames a second; anything that moves gets them all.
+    if (mode === 'idle' && energy < 0.02 && now - born > 3500 && now - last < 30) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    if (born < 0) born = now;
+    const gone = last === 0 ? 16 : now - last;
+    const dt = Math.min(0.05, gone / 1000);
+    last = now;
+    if (!o.still && now - born > 1200) {
+      slow = gone > 45 ? slow + 1 : Math.max(0, slow - 0.4);
+      if (slow > 16 && quality > 0.7) {
+        // First the glow pass goes, then some sharpness. It should never stutter.
+        slow = 0;
+        if (composer) {
+          composer.dispose();
+          composer = null;
+          bloom = null;
+        } else quality = Math.max(0.65, quality - 0.3);
+        resize();
+      }
+    }
+    const t = now / 1000;
+    const age = o.still ? 1e6 : now - born;
+    const arrive = o.intro ? MathUtils.smootherstep(age, 0, 2200) : 1;
+    const working = mode === 'idle' ? 0 : 1;
+    const ease = (rate: number) => 1 - Math.exp(-dt * rate);
+    energy += (working - energy) * ease(working ? 2.6 : 3.4);
+    open += (working - open) * ease(working ? 2.2 : 2.8);
+    trouble = Math.max(0, trouble - dt * 1.1);
+    spin += dt * energy * energy * 3.4;
+
+    // The hours: lit up to now, brightest at now; a light runs around them while it works.
+    const upTo = hour * (o.intro ? MathUtils.smoothstep(age, 350, 1900) : 1);
+    const head = (t * 1.35) % 1;
+    tint.copy(CYAN).lerp(AMBER, Math.min(1, trouble * 1.5));
+    hours.forEach((m, i) => {
+      const on = MathUtils.clamp(upTo - i, 0, 1);
+      const rest = on * (0.16 + 1.15 * ((i + 1) / Math.max(1, hour)) ** 2.4);
+      const behind = (((head - i / HOURS) % 1) + 1) % 1;
+      const chase = Math.exp(-behind * 5.2) * 3.4 + 0.35;
+      m.emissive.copy(tint);
+      m.emissiveIntensity =
+        MathUtils.lerp(rest, chase, energy) * (1 + trouble * Math.sin(t * 34) * 0.35);
+    });
+    const orbit = ((MathUtils.lerp(upTo / 24, head, energy > 0.5 ? 1 : 0) % 1) + 1) % 1;
+    const beadAngle = energy > 0.5 ? orbit * TAU : (upTo / 24) * TAU;
+    bead.position.x = Math.sin(beadAngle) * 2.88;
+    bead.position.y = Math.cos(beadAngle) * 2.88;
+    beadGlow.position.x = bead.position.x;
+    beadGlow.position.y = bead.position.y;
+    beadGlow.material.opacity = (0.5 + Math.sin(t * 2.2) * 0.1) * arrive;
+    beadGlow.scale.setScalar(0.95 + energy * 0.7);
+
+    // Flat at rest, a gyroscope at work.
+    gimbals.forEach(({ g, axis, speed }, i) => {
+      const lean = Math.sin(t * 0.35 + i * 2) * 0.035 * (1 - energy);
+      const full = spin * speed;
+      // Coming to rest, each ring finishes its turn instead of snapping back.
+      const settled = Math.round(full / Math.PI) * Math.PI;
+      g.quaternion.setFromAxisAngle(
+        axis,
+        MathUtils.lerp(settled, full, Math.min(1, open * 1.3)) + lean,
+      );
+      g.rotateZ(t * 0.05 * (i % 2 ? -1 : 1));
+    });
+
+    const beat = 0.86 + Math.sin(t * 7) * 0.14;
+    let burst = 0;
+    let through = 0;
+    if (mode === 'enter') {
+      if (entered < 0) entered = now;
+      const k = MathUtils.clamp((now - entered) / 1050, 0, 1);
+      through = k * k * k;
+      burst = MathUtils.smoothstep(k, 0.25, 1);
+      if (k >= 0.86 && done) {
+        done();
+        done = null;
+      }
+    }
+    heart.material.opacity = Math.min(1, energy * 0.95);
+    heart.scale.setScalar(0.3 + energy * 1.25 * beat + burst * 9);
+    aura.material.opacity = energy * 0.16 + burst * 0.35;
+    aura.scale.setScalar(5 + energy * 2.4 + burst * 8);
+    core.intensity = energy * 13 * beat + burst * 90;
+    core.color.copy(tint);
+    sparkMaterial.opacity = energy * 0.85;
+    if (energy > 0.01) {
+      for (let i = 0; i < SPARKS; i++) {
+        const s = spark[i]!;
+        s.d -= dt * s.v * (0.5 + energy + burst * 3);
+        if (s.d < 0) s.d += 1;
+        const rad = 0.15 + s.d * 3.9;
+        const a = s.a + (1 - s.d) * 3.4 + t * 0.5;
+        sparkAt[i * 3] = Math.cos(a) * rad;
+        sparkAt[i * 3 + 1] = Math.sin(a) * rad;
+        sparkAt[i * 3 + 2] = s.tilt * s.d * 1.7;
+      }
+      sparks.getAttribute('position').needsUpdate = true;
+    }
+    if (bloom) bloom.strength = 0.16 + night * 0.1 + energy * 0.1 + burst * 0.5;
+    renderer.toneMappingExposure =
+      (0.9 + burst * 0.5) * (o.intro ? MathUtils.smoothstep(age, 0, 1100) : 1);
+
+    if (mode === 'wait' && now - lastRipple > 620) {
+      lastRipple = now;
+      ripple(0.2);
+    }
+    ripples.forEach((u, i) => {
+      const l = live[i]!;
+      const k = (now - l.born) / 2600;
+      if (k > 1) u.set(0, 0);
+      else u.set(0.3 + k * 11, l.power * (1 - k) ** 1.6);
+    });
+    wu.time!.value = o.still ? 3 : t * 0.42;
+
+    ring.position.y = CENTER + (o.still ? 0 : Math.sin(t * 0.55) * 0.045);
+    ring.rotation.y =
+      drift.x * 0.09 + (o.still ? -0.1 : Math.sin(t * 0.21) * 0.05 - 0.05) * (1 - energy * 0.6);
+    ring.rotation.x = drift.y * 0.04;
+
+    drift.x += (pointer.x - drift.x) * ease(2.4);
+    drift.y += (pointer.y - drift.y) * ease(2.4);
+    const glide = 1 - arrive;
+    const pull = energy * (width >= 1024 ? 0.08 : 0.03);
+    const z = distance * (1 - pull) * (1 + glide * 0.42);
+    camera.position.set(
+      drift.x * 0.55 * (1 - through) + glide * 1.6,
+      MathUtils.lerp(0.98 - drift.y * 0.14 + glide * 1.1, CENTER, through),
+      MathUtils.lerp(z, -1.2, through),
+    );
+    camera.rotation.set(
+      0,
+      ((drift.x * 0.55 + glide * 1.6) / Math.max(8, distance)) * (1 - through),
+      0,
+    );
+    // The horizon stays level; the picture is shifted so that the ring lands where it should.
+    const unit = place.r / R;
+    const cy = place.y + (CENTER - 0.98) * unit;
+    camera.setViewOffset(
+      width,
+      height,
+      (width / 2 - place.x) * (1 - through),
+      (height / 2 - cy) * (1 - through),
+      width,
+      height,
+    );
+    camera.updateProjectionMatrix();
+    if (o.clock) o.clock.style.opacity = String(Math.max(0, arrive - energy * 1.7));
+    if (composer) composer.render(dt);
+    else renderer.render(scene, camera);
+    if (!o.still) frame = requestAnimationFrame(tick);
+  };
+  const wake = () => {
+    if (running && frame === 0) frame = requestAnimationFrame(tick);
+  };
+
+  const observer = new ResizeObserver(resize);
+  observer.observe(o.host);
+  resize();
+  setTime(o.minutes);
+
+  return {
+    setTime,
+    touch: () => {
+      if (!o.still && mode === 'idle') ripple(0.09);
+    },
+    wait: () => {
+      if (o.still) return;
+      mode = 'wait';
+      entered = -1;
+      ripple(0.34);
+    },
+    refuse: () => {
+      if (mode === 'idle') return;
+      mode = 'idle';
+      trouble = 1;
+      wake();
+    },
+    enter: () =>
+      new Promise((resolve) => {
+        if (o.still || !running || document.hidden) return resolve();
+        mode = 'enter';
+        entered = -1;
+        done = resolve;
+        // If drawing stops for any reason, signing in still goes on.
+        setTimeout(resolve, 1700);
+      }),
+    setRunning: (on) => {
+      running = on;
+      last = 0;
+      if (on) wake();
+    },
+    dispose: () => {
+      running = false;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('pointermove', onPointer);
+      done?.();
+      scene.traverse((c) => {
+        if (c instanceof Mesh || c instanceof Points) (c.geometry as BufferGeometry).dispose();
+      });
+      composer?.dispose();
+      env?.dispose();
+      pmrem.dispose();
+      seen.dispose();
+      around.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+  };
+}

@@ -45,7 +45,9 @@ export function PrivacyPage() {
         </p>
         <p>
           The companies that host the app, its database and its email process the data on their
-          behalf, and may do so outside your country.
+          behalf, and may do so outside your country. If you turn on alerts, they pass through your
+          browser maker's service (such as Google or Apple), encrypted so that only your device can
+          read them.
         </p>
       </Part>
       <Part title="Your choices">

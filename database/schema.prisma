@@ -54,6 +54,7 @@ model User {
   emailVerifications      EmailVerification[]
   passwordResets          PasswordReset[]
   sessions                Session[]
+  pushDevices             PushDevice[]
   auditLogs               AuditLog[]
   auditSubjectLogs        AuditLog[]                @relation("auditSubject")
   historyOwned            RecordHistory[]           @relation("historyOwner")
@@ -231,9 +232,33 @@ model Session {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  pushDevices PushDevice[]
+
   @@index([userId, lastSeenAt])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+/// A browser that asked for alerts while the app is closed (Web Push). It lives as long as its
+/// sign-in: a signed-out device gets nothing.
+model PushDevice {
+  id           String    @id @default(uuid(7)) @db.Char(36)
+  userId       String    @map("user_id") @db.Char(36)
+  sessionId    String    @map("session_id") @db.Char(36)
+  /// SHA-256 of the endpoint, which is too long for a unique index of its own.
+  endpointHash String    @unique @map("endpoint_hash") @db.Char(64)
+  endpoint     String    @db.VarChar(1024)
+  p256dh       String    @db.VarChar(120)
+  authSecret   String    @map("auth_secret") @db.VarChar(40)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  lastSentAt   DateTime? @map("last_sent_at") @db.DateTime(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionId])
+  @@map("push_devices")
 }
 
 // ── Security ─────────────────────────────────────────────────────────────────
@@ -533,6 +558,8 @@ model Notification {
   dedupeKey    String           @map("dedupe_key") @db.VarChar(191)
   scheduledFor DateTime?        @map("scheduled_for") @db.DateTime(3)
   readAt       DateTime?        @map("read_at") @db.DateTime(3)
+  /// When it was handed to the person's devices as an alert; NULL if it never was.
+  pushedAt     DateTime?        @map("pushed_at") @db.DateTime(3)
   /// Who caused it (the other person in the workspace); NULL for reminders and automations.
   actorId      String?          @map("actor_id") @db.Char(36)
   createdAt    DateTime         @default(now()) @map("created_at") @db.DateTime(3)
@@ -544,6 +571,7 @@ model Notification {
   @@index([actorId])
   @@index([userId, readAt])
   @@index([userId, createdAt])
+  @@index([pushedAt, createdAt])
   @@map("notifications")
 }
 

@@ -312,3 +312,10 @@ mysql -u sls -p solo_living_schedule < sls-backup.sql
 
 Such a dump is not encrypted (health and sleep notes inside it still are, with `HEALTH_DATA_KEY`),
 so store it encrypted. `.gitignore` excludes `backups/`, `*.sql.gz` and `*.slsbackup`.
+
+## Phone alerts (`20261225000000_push`)
+
+- `push_devices`: one row per browser that turned alerts on: its push address, its two keys, and the
+  sign-in it belongs to. Signing out deletes it. Never part of a backup.
+- `notifications.pushed_at`: when a notification was handed to the person's devices; each is sent at
+  most once, and never when it is more than 30 minutes old or already read.

@@ -9,7 +9,10 @@ the web app on Vercel's CDN and a MySQL-compatible database (TiDB Cloud Starter)
 
 Differences from an always-running server:
 
-- Reminders and automations run while someone uses the app, and once a day from Vercel's cron.
+- Reminders, alerts and automations run while someone uses the app, once a day from Vercel's cron,
+  and whenever `/api/tick` is opened. For reminders on time, have a free scheduler (such as
+  cron-job.org) open `https://<your-app>/api/tick` every minute. It needs no password: it takes no
+  input, tells nothing, and does its work at most about once a minute however often it is opened.
 - Changes made by a partner appear within about a minute instead of at once.
 - No automatic backup files: download backups by hand. Vercel limits a request to 4.5 MB, so
   restoring a larger backup needs a normal server.

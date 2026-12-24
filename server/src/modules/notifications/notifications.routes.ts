@@ -3,6 +3,8 @@ import {
   idParamSchema,
   notificationListQuerySchema,
   notificationPreferencesSchema,
+  pushEndpointSchema,
+  pushSubscriptionSchema,
 } from '@sls/validation';
 import { getAuth } from '../../middleware/auth.ts';
 import type { Services } from '../../services/index.ts';
@@ -25,6 +27,29 @@ export function createNotificationsRouter(services: Services): Router {
   router.patch('/preferences', async (req, res) => {
     const patch = parseWith(notificationPreferencesSchema, req.body);
     res.json({ preferences: await services.collab.setPreferences(userId(req), patch) });
+  });
+
+  // Alerts on this phone or computer while the app is closed.
+  router.get('/push', async (req, res) => {
+    res.json({
+      publicKey: services.push.publicKey,
+      devices: await services.push.devices(userId(req)),
+    });
+  });
+  router.put('/push', async (req, res) => {
+    const input = parseWith(pushSubscriptionSchema, req.body);
+    const { user, session } = getAuth(req);
+    await services.push.subscribe(user.id, session.id, input);
+    res.status(204).end();
+  });
+  router.post('/push/test', async (req, res) => {
+    const { endpoint } = parseWith(pushEndpointSchema, req.body);
+    res.json({ result: await services.push.test(userId(req), endpoint) });
+  });
+  router.delete('/push', async (req, res) => {
+    const { endpoint } = parseWith(pushEndpointSchema, req.body);
+    await services.push.unsubscribe(userId(req), endpoint);
+    res.status(204).end();
   });
 
   // Lightweight endpoint the clients poll for the badge.

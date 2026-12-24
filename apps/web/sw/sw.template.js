@@ -64,3 +64,42 @@ self.addEventListener('fetch', (event) => {
     ),
   );
 });
+
+// ── Alerts while the app is closed ──────────────────────────────────────────
+
+self.addEventListener('push', (event) => {
+  let message = {};
+  try {
+    message = event.data ? event.data.json() : {};
+  } catch {
+    // Still shown below: a push must always end in something visible.
+  }
+  event.waitUntil(
+    self.registration.showNotification(message.title || 'SOLO LIVING SCHEDULE', {
+      body: message.body || undefined,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/badge-96.png',
+      // The same notification twice replaces itself.
+      tag: message.id || 'sls',
+      data: { link: message.link || '/notifications' },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  // Only ever a page of this app.
+  const url = new URL(event.notification.data?.link || '/', self.location.origin);
+  const target = url.origin === self.location.origin ? url.href : self.location.origin;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => 'focus' in w);
+      if (!open) return self.clients.openWindow(target);
+      open.postMessage({
+        type: 'sls-open',
+        path: new URL(target).pathname + new URL(target).search,
+      });
+      return open.focus();
+    }),
+  );
+});

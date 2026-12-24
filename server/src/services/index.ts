@@ -17,6 +17,8 @@ import { NutritionService } from '../modules/kitchen/nutrition.service.ts';
 import { RecipeService } from '../modules/kitchen/recipes.service.ts';
 import { TransactionService } from '../modules/finance/transactions.service.ts';
 import { NotificationService } from '../modules/notifications/notifications.service.ts';
+import { PushService } from '../modules/notifications/push.service.ts';
+import { BackupNotices } from '../modules/backup/backup-notices.ts';
 import { ReminderService } from '../modules/notifications/reminders.service.ts';
 import { ScheduleService } from '../modules/schedules/schedules.service.ts';
 import { SettingsService } from '../modules/settings/settings.service.ts';
@@ -66,6 +68,7 @@ export interface Services {
   search: SearchService;
   notifications: NotificationService;
   reminders: ReminderService;
+  push: PushService;
   paymentMethods: PaymentMethodService;
   transactions: TransactionService;
   bills: BillService;
@@ -104,7 +107,12 @@ export interface Services {
 
 export function createServices(
   ctx: AppContext,
-  options: { healthAi?: HealthAiProvider | null; ai?: AiProvider | null; mailer?: Mailer } = {},
+  options: {
+    healthAi?: HealthAiProvider | null;
+    ai?: AiProvider | null;
+    mailer?: Mailer;
+    pushFetch?: typeof fetch;
+  } = {},
 ): Services {
   const audit = new AuditService(ctx);
   const mailer = options.mailer ?? createMailer(ctx);
@@ -157,7 +165,9 @@ export function createServices(
       sleep,
       health,
       wellness,
+      new BackupNotices(ctx),
     ]),
+    push: new PushService(ctx, options.pushFetch),
     paymentMethods,
     transactions,
     bills,

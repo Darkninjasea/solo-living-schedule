@@ -373,6 +373,10 @@ hours, and skips occurrences that have already ended.
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `GET /notifications?page=1&pageSize=20&unreadOnly=false` | Paginated `{ id, type, title, body, link, scheduledFor, readAt, createdAt }` plus `unreadCount` |
 | `GET /notifications/unread-count`                        | `{ count }` (the clients poll this every 30 seconds)                                            |
+| `GET /notifications/push`                                | `{ publicKey, devices }`: the server's push identity and how many of your devices get alerts    |
+| `PUT /notifications/push`                                | `{ endpoint, keys: { p256dh, auth } }` from the browser → `204`. Known push services only       |
+| `POST /notifications/push/test`                          | `{ endpoint }` → `{ result: "sent" \| "gone" \| "failed" }`                                     |
+| `DELETE /notifications/push`                             | `{ endpoint }` → `204`                                                                          |
 | `PATCH /notifications/:id/read`                          | `{ notification }` (idempotent)                                                                 |
 | `POST /notifications/read-all`                           | `{ updated }`                                                                                   |
 

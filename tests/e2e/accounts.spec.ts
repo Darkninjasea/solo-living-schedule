@@ -89,7 +89,7 @@ test('two independent accounts connect in Partner mode', async ({ browser }) => 
 
   // Cara sees his task in her list, and him as her partner.
   await cara.goto('/tasks');
-  await expect(cara.getByText('Pick up the laundry')).toBeVisible();
+  await expect(cara.getByRole('main').getByText('Pick up the laundry')).toBeVisible();
   await expect(cara.getByText('Dan’s private errand')).toHaveCount(0);
   await cara.goto('/settings#partner');
   await expect(cara.locator('#partner').getByText('Dan Cruz').first()).toBeVisible();

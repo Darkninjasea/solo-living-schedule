@@ -101,7 +101,7 @@ The same React app can also be built to run inside Claude as an artifact
 request to `src/local/router.ts` instead of the network; that router validates with the same Zod
 schemas and runs a port of the Phase 2 services (`src/local/services.ts`) against an in-memory
 store kept in step with Claude's private per-user storage. The screens are unchanged apart from
-features that need a server (password, devices, security activity, sign-out, system alerts).
+features that need a server (password, devices, security activity, sign-out, alerts).
 Details, limits and how to republish are in [CLAUDE_EDITION.md](CLAUDE_EDITION.md).
 
 **Keeping the editions in step.** Every rule both editions use belongs in `@sls/shared` or

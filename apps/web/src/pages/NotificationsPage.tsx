@@ -36,12 +36,11 @@ import {
   type NotificationDTO,
   type NotificationType,
 } from '@sls/shared';
-import { Button, SegmentedControl, Skeleton, Switch, cn, toast } from '@sls/ui';
-import { getBrowserAlerts, setBrowserAlerts } from '../features/notifications/useNotifications';
+import { Button, SegmentedControl, Skeleton, cn, toast } from '@sls/ui';
+import { PushCard } from '../features/notifications/PushCard';
 import { errorMessage } from '../services/api';
 import { notificationsApi } from '../services/endpoints';
 import { queryKeys } from '../services/query-client';
-import { IS_CLAUDE } from '../services/platform';
 
 const TYPE_ICONS: Record<NotificationType, LucideIcon> = {
   EVENT_REMINDER: CalendarClock,
@@ -73,42 +72,6 @@ const TYPE_ICONS: Record<NotificationType, LucideIcon> = {
 };
 
 const PAGE_SIZE = 20;
-
-function BrowserAlertsToggle() {
-  const supported = typeof window !== 'undefined' && 'Notification' in window;
-  const [on, setOn] = useState(getBrowserAlerts);
-  const denied = supported && Notification.permission === 'denied';
-
-  const change = async (next: boolean) => {
-    if (next && Notification.permission !== 'granted') {
-      const result = await Notification.requestPermission();
-      if (result !== 'granted') {
-        toast.error('Alerts are blocked for this site', {
-          description: 'Allow notifications in your browser settings.',
-        });
-        return;
-      }
-    }
-    setBrowserAlerts(next);
-    setOn(next);
-  };
-
-  // Claude shows the app in a frame that can't raise system alerts; in-app alerts still work.
-  if (!supported || IS_CLAUDE) return null;
-  return (
-    <label className="flex items-center gap-3 text-sm">
-      <Switch checked={on} disabled={denied} onCheckedChange={change} />
-      <span>
-        Show system alerts on this device while the app is open
-        {denied && (
-          <span className="block text-xs text-muted-foreground">
-            Blocked in your browser settings.
-          </span>
-        )}
-      </span>
-    </label>
-  );
-}
 
 export function NotificationsPage() {
   const qc = useQueryClient();
@@ -170,6 +133,8 @@ export function NotificationsPage() {
         </Button>
       </header>
 
+      <PushCard />
+
       <div className="flex flex-wrap items-center justify-between gap-4">
         <SegmentedControl
           label="Show"
@@ -183,7 +148,6 @@ export function NotificationsPage() {
             { value: 'unread', label: `Unread${data ? ` (${data.unreadCount})` : ''}` },
           ]}
         />
-        <BrowserAlertsToggle />
       </div>
 
       {list.isPending ? (

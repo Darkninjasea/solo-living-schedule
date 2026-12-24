@@ -763,6 +763,20 @@ export const notificationPrefsApi = {
     }),
 };
 
+export type PushTestResult = 'sent' | 'gone' | 'failed';
+export const pushApi = {
+  get: () => api<{ publicKey: string; devices: number }>('/notifications/push'),
+  subscribe: (subscription: unknown) =>
+    api<void>('/notifications/push', { method: 'PUT', body: subscription }),
+  test: (endpoint: string) =>
+    api<{ result: PushTestResult }>('/notifications/push/test', {
+      method: 'POST',
+      body: { endpoint },
+    }),
+  unsubscribe: (endpoint: string) =>
+    api<void>('/notifications/push', { method: 'DELETE', body: { endpoint } }),
+};
+
 export const togetherApi = {
   overview: () => api<TogetherOverview>('/together'),
   timeline: (start: string, end: string) =>

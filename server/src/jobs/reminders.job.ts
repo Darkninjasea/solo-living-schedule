@@ -19,6 +19,16 @@ export function runRemindersOnce(services: Services, now?: Date) {
   });
 }
 
+/** Sends whatever is new to people's phones and computers; safe to run at any time. */
+export async function deliverAlertsOnce(ctx: AppContext, services: Services): Promise<void> {
+  try {
+    const { sent } = await services.push.deliver();
+    if (sent > 0) ctx.logger.info({ sent }, 'Alerts sent to devices');
+  } catch (error) {
+    ctx.logger.error({ err: error }, 'Alerts could not be sent');
+  }
+}
+
 export function startRemindersJob(
   ctx: AppContext,
   services: Services,
@@ -35,6 +45,7 @@ export function startRemindersJob(
         if (result.created > 0)
           ctx.logger.info({ created: result.created }, 'Reminder notifications created');
       }
+      await deliverAlertsOnce(ctx, services);
     } catch (error) {
       ctx.logger.error({ err: error }, 'Reminder job crashed');
     } finally {

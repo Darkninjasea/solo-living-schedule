@@ -125,7 +125,7 @@ export function BackupPage() {
         <p className="mt-3 max-w-prose text-muted-foreground">
           {IS_DEVICE
             ? 'Keep a safe copy of everything in the app, move it to another phone or computer, and put a copy back.'
-            : 'Encrypted copies of everything in the app, made automatically every day and whenever you ask, and a checked way to put one back.'}
+            : 'Encrypted copies of everything in the app, and a checked way to put one back.'}
         </p>
       </header>
       {IS_DEVICE ? (
@@ -345,6 +345,9 @@ function DeviceRestoreSection() {
 // ── Download a backup ───────────────────────────────────────────────────────
 
 function ExportSection() {
+  const qc = useQueryClient();
+  const overview = useQuery({ queryKey: queryKeys.backup, queryFn: backupApi.overview });
+  const last = overview.data?.lastDownloadedAt;
   const [form, setForm] = useState({
     passphrase: '',
     repeat: '',
@@ -364,6 +367,7 @@ function ExportSection() {
     onSuccess: (blob) => {
       const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
       saveBlob(`sls-backup-${stamp}.slsbackup`, blob);
+      void qc.invalidateQueries({ queryKey: queryKeys.backup });
       toast.success('Backup downloaded. Keep the passphrase somewhere safe.');
       setForm((f) => ({ ...f, password: '' }));
     },
@@ -387,6 +391,11 @@ function ExportSection() {
       title="Download a backup"
       description="A single encrypted file with all your records. You choose the passphrase; without it nobody can open the file, you included."
     >
+      {last !== undefined && (
+        <p className="mb-5 text-sm">
+          {last ? `Last downloaded ${when(last)}.` : "You haven't downloaded a backup yet."}
+        </p>
+      )}
       <form noValidate onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <Field
           id="backup-passphrase"
@@ -508,7 +517,7 @@ function AutomaticSection({ onRestore }: { onRestore: (f: BackupFileDTO) => void
           <span>
             Automatic backups are off on this server: it has no backup key. Set{' '}
             <code>BACKUP_KEY</code> (32 random bytes, base64) and restart. Downloaded backups still
-            work.
+            work, and the app reminds you every week to make one.
           </span>
         </Alert>
       ) : (

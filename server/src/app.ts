@@ -86,6 +86,8 @@ export interface CreateAppOptions {
   ai?: AiProvider | null;
   /** Replaces email sending (tests read links from an in-memory outbox). */
   mailer?: Mailer;
+  /** Tests watch what would be sent to the push services. */
+  pushFetch?: typeof fetch;
 }
 
 /** Minimal CORS for explicitly allow-listed origins only (credentials included). */
@@ -124,6 +126,7 @@ export function createApp(
     healthAi: options.healthAi,
     ai: options.ai,
     mailer: options.mailer,
+    pushFetch: options.pushFetch,
   });
   const limiters = createRateLimiters(config);
   const app = express();

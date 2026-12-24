@@ -44,13 +44,35 @@ function claudePage(): Plugin {
 
 /**
  * Writes sw.js for the web build: the build's id and the list of files to keep for offline use
- * (every script, style and font of this build, the page, and the icons).
+ * (every script, style and font of this build, the page, and the icons). Also adds what makes the
+ * site installable, which iPhones need before they allow alerts.
  */
 function serviceWorker(buildId: string): Plugin {
   return {
     name: 'sls-service-worker',
     apply: 'build',
+    transformIndexHtml(html) {
+      return html.replace('<title>', `${WEB_HEAD}\n    <title>`);
+    },
     generateBundle(_options, bundle) {
+      const dir = new URL('./device/', import.meta.url);
+      const manifest = JSON.parse(readFileSync(new URL('manifest.webmanifest', dir), 'utf8'));
+      // The same app card as the on-device edition, at this site's own addresses.
+      Object.assign(manifest, { id: '/', start_url: '/', scope: '/' });
+      for (const s of manifest.shortcuts) s.url = `/${s.url.replace('./#', '')}`;
+      this.emitFile({
+        type: 'asset',
+        fileName: 'manifest.webmanifest',
+        source: JSON.stringify(manifest),
+      });
+      const icons = readdirSync(new URL('icons/', dir));
+      for (const icon of icons) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `icons/${icon}`,
+          source: readFileSync(new URL(`icons/${icon}`, dir)),
+        });
+      }
       const files = Object.keys(bundle)
         .filter((f) => !f.endsWith('.map') && f !== 'index.html' && f !== 'sw.js')
         // The 3D sign-in scene is useless offline, so it is not saved ahead of time.
@@ -64,6 +86,12 @@ function serviceWorker(buildId: string): Plugin {
     },
   };
 }
+
+const WEB_HEAD = `<link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Solo Living" />`;
 
 const DEVICE_HEAD = `
     <link rel="manifest" href="./manifest.webmanifest" />

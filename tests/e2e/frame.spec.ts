@@ -181,3 +181,46 @@ test('one day on its own is drawn under its sky; the week is not', async ({ page
   await expect(page.locator('[data-testid^="day-column-"]')).toHaveCount(7);
   await expect(page.getByTestId('sky-light')).toHaveCount(0);
 });
+
+test('alerts can be turned on, tested and turned off, and one opens its page', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ permissions: ['notifications'] });
+  // The browser maker's push service isn't reachable from a test, so its part is played here.
+  await context.addInitScript(() => {
+    let on: unknown = null;
+    PushManager.prototype.getSubscription = async () => on as PushSubscription;
+    PushManager.prototype.subscribe = async (options) => {
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/e2e';
+      const key = options!.applicationServerKey as Uint8Array;
+      on = {
+        endpoint,
+        options: { applicationServerKey: key.buffer },
+        toJSON: () => ({
+          endpoint,
+          keys: { p256dh: `B${'A'.repeat(86)}`, auth: 'A'.repeat(22) },
+        }),
+        unsubscribe: async () => {
+          on = null;
+          return true;
+        },
+      };
+      return on as PushSubscription;
+    };
+  });
+  const page = await context.newPage();
+  await signIn(page);
+  await page.goto('/notifications');
+  await page.getByRole('button', { name: 'Turn on alerts' }).click();
+  await expect(page.getByRole('button', { name: 'Send a test' })).toBeVisible();
+  await page.evaluate(() =>
+    navigator.serviceWorker.dispatchEvent(
+      new MessageEvent('message', { data: { type: 'sls-open', path: '/tasks' } }),
+    ),
+  );
+  await expect(page).toHaveURL(/\/tasks$/);
+  await page.goBack();
+  await page.getByRole('button', { name: 'Turn off' }).click();
+  await expect(page.getByRole('button', { name: 'Turn on alerts' })).toBeVisible();
+  await context.close();
+});

@@ -80,6 +80,43 @@ export const notificationPreferencesSchema = z
   .refine((p) => Object.keys(p).length > 0, 'Nothing to update');
 export type NotificationPreferencesInput = z.infer<typeof notificationPreferencesSchema>;
 
+/** The browser makers' push services. The server only ever sends to these. */
+const PUSH_HOSTS = [
+  /^fcm\.googleapis\.com$/,
+  /^(.+\.)?push\.services\.mozilla\.com$/,
+  /^.+\.notify\.windows\.com$/,
+  /^(.+\.)?push\.apple\.com$/,
+];
+const pushEndpoint = z
+  .string()
+  .max(1024)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return (
+        url.protocol === 'https:' &&
+        url.port === '' &&
+        url.username === '' &&
+        PUSH_HOSTS.some((host) => host.test(url.hostname))
+      );
+    } catch {
+      return false;
+    }
+  }, 'This browser uses a push service the app does not know');
+export const pushEndpointSchema = z.object({ endpoint: pushEndpoint }).strict();
+export const pushSubscriptionSchema = z
+  .object({
+    endpoint: pushEndpoint,
+    keys: z
+      .object({
+        // An uncompressed P-256 point (65 bytes) and a 16-byte secret.
+        p256dh: z.string().regex(/^[A-Za-z0-9_-]{87}=?$/),
+        auth: z.string().regex(/^[A-Za-z0-9_-]{22}(==)?$/),
+      })
+      .strict(),
+  })
+  .strict();
+
 export const noteInputSchema = z
   .object({
     kind: z.enum(NOTE_KINDS, { message: 'Choose a kind of note' }),

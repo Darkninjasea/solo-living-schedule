@@ -33,11 +33,13 @@ export const isSensitiveTable = (table: string) =>
 
 /**
  * Never inside a backup: Prisma's history, sign-in sessions (a restore signs everyone out), the
+ * devices that get alerts (they belong to a sign-in), the
  * offline-queue keys, and the backup tables themselves, so a restore can't undo the consent or lose track of files.
  */
 const NEVER_BACKED_UP = new Set([
   '_prisma_migrations',
   'sessions',
+  'push_devices',
   'idempotency_keys',
   'backup_settings',
   'backup_records',
@@ -294,6 +296,7 @@ export class BackupService {
             }
           }
           await conn.query('SET FOREIGN_KEY_CHECKS = 1');
+          await conn.query('DELETE FROM `push_devices`');
           await this.assertNoBrokenLinks(conn);
           await conn.query('DELETE FROM `sessions`');
           await conn.commit();
@@ -438,12 +441,17 @@ export class BackupService {
   }
 
   async overview(): Promise<BackupOverviewDTO> {
-    const [s, records] = await Promise.all([
+    const [s, records, lastExport] = await Promise.all([
       this.settings(),
       this.ctx.prisma.backupRecord.findMany({
         where: { status: { not: 'DELETED' } },
         orderBy: { createdAt: 'desc' },
         take: 50,
+      }),
+      this.ctx.prisma.auditLog.findFirst({
+        where: { action: AUDIT_ACTIONS.backupExported },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
       }),
     ]);
     return {
@@ -459,6 +467,7 @@ export class BackupService {
         keepWeekly: this.config.keepWeekly,
       },
       files: records.map(toFileDTO),
+      lastDownloadedAt: lastExport?.createdAt.toISOString() ?? null,
     };
   }
 

@@ -5,7 +5,6 @@ import { toast } from '@sls/ui';
 import { notificationsApi } from '../../services/endpoints';
 import { queryKeys } from '../../services/query-client';
 
-const BROWSER_ALERTS_KEY = 'sls.browserAlerts';
 export const UNREAD_POLL_MS = 30_000;
 
 export function useUnreadCount() {
@@ -17,30 +16,9 @@ export function useUnreadCount() {
   });
 }
 
-/** Per-device preference: also show system notifications while the app is open. */
-export function getBrowserAlerts(): boolean {
-  try {
-    return (
-      localStorage.getItem(BROWSER_ALERTS_KEY) === 'on' &&
-      'Notification' in window &&
-      Notification.permission === 'granted'
-    );
-  } catch {
-    return false;
-  }
-}
-
-export function setBrowserAlerts(on: boolean): void {
-  try {
-    localStorage.setItem(BROWSER_ALERTS_KEY, on ? 'on' : 'off');
-  } catch {
-    // Storage can be unavailable (private mode); the toggle then lasts for this page only.
-  }
-}
-
 /**
  * Watches the unread count. When it rises, shows the newest notifications as in-app toasts
- * (and as system notifications when the owner turned that on for this device).
+ * (alerts outside the app come from the server: features/notifications/push.ts).
  */
 /** In the desktop app, a clicked Windows notification opens its screen. */
 export function useDesktopNavigation() {
@@ -84,12 +62,6 @@ export function useNotificationWatcher() {
           void window.slsDesktop
             .notify({ title: n.title, body: n.body, link: n.link })
             .catch(() => undefined);
-        } else if (getBrowserAlerts()) {
-          try {
-            new Notification(n.title, { body: n.body ?? undefined, tag: n.id });
-          } catch {
-            // Some browsers only allow notifications from a service worker; the toast still shows.
-          }
         }
       }
     })().catch(() => undefined);

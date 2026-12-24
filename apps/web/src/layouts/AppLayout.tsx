@@ -12,6 +12,7 @@ import {
   useDesktopNavigation,
   useNotificationWatcher,
 } from '../features/notifications/useNotifications';
+import { usePushUpkeep } from '../features/notifications/push';
 import { OfflineStatus, useOutboxSync } from '../features/offline/useOffline';
 import { useLiveUpdates } from '../features/partner/useLiveUpdates';
 import { useNavEntries } from '../components/useNavEntries';
@@ -27,6 +28,7 @@ let entrancePlayed = false;
 export function AppLayout() {
   useNotificationWatcher();
   useDesktopNavigation();
+  usePushUpkeep();
   useLiveUpdates();
   useSpaceFromLink();
   useOutboxSync();

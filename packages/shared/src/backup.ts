@@ -38,6 +38,8 @@ export interface BackupOverviewDTO {
     keepWeekly: number;
   };
   files: BackupFileDTO[];
+  /** When the administrator last downloaded a backup; null if never. */
+  lastDownloadedAt: string | null;
 }
 
 export interface BackupPreviewDTO {
